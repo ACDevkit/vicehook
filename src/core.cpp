@@ -306,13 +306,19 @@ void purgeDead() {
     }
 }
 
+// The fiber this thread runs. Not the GetCurrentFiber inline: that reads gs:[0x20], and Wine on macOS keeps the
+// thread block's own address (gs:[0x30]), its TLS pointer and its PEB where Windows has them and nothing else
+// (a probe printed the other fields: other values). Read wrong, scriptWait takes itself to be outside a script and
+// returns at once: the first script never gives the game's script thread back and the title stays black.
+void* currentFiber() { return reinterpret_cast<NT_TIB*>(NtCurrentTeb())->FiberData; }
+
 void runScripts() {
     {
         std::lock_guard<std::mutex> lock(g_scriptsLock);
         for (auto s : g_pending) g_scripts.push_back(s);
         g_pending.clear();
     }
-    g_tickFiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr);
+    g_tickFiber = IsThreadAFiber() ? currentFiber() : ConvertThreadToFiber(nullptr);
     if (!g_tickFiber) return;
     ULONGLONG now = GetTickCount64();
     for (auto s : g_scripts) {
@@ -676,7 +682,7 @@ VH_API void scriptUnregister(HMODULE module) {
 
 VH_API void scriptWait(DWORD ms) {
     Script* s = g_current;
-    if (!s || GetCurrentFiber() != s->fiber) return;  // not inside a script fiber
+    if (!s || currentFiber() != s->fiber) return;  // not inside a script fiber
     s->wakeAt = GetTickCount64() + ms;
     SwitchToFiber(g_tickFiber);
 }
