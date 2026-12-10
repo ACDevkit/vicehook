@@ -20,6 +20,10 @@ game runs through the larp compatibility layer. Two things did not work there:
    log says which painter is in use ("painting without Direct2D").
    `tests/softtest.cpp` renders a sample menu with it to a BMP.
 
+There is also a little more logging of input (`input:` lines: whether the
+game's window is in front, and the first key and pad presses that arrive), to
+tell "the key never arrived" from "the menu did nothing with it".
+
 ## Building on a Mac
 
 The released `ViceHook.dll` is built with MSVC. On a Mac this branch builds
