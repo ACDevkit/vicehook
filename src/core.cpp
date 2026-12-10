@@ -267,6 +267,22 @@ void pollKeyboard() {
     bool alt = keyDownRaw(VK_MENU);
     WORD pad = focus ? padButtonsRaw() : 0;
     uint8_t triggers = focus ? padTriggersRaw() : 0;
+    // What reaches plugins, for the log: whether the game's window is in front (keys and pads are read only
+    // then), and the first key and pad presses seen. Enough to tell "the key never arrived" from "the menu did
+    // nothing with it".
+    static int focusWas = -1, focusLogs = 0, pressLogs = 0;
+    if (int(focus) != focusWas && focusLogs < 40) {
+        focusWas = focus;
+        focusLogs++;
+        HWND fg = GetForegroundWindow();
+        wchar_t cls[64] = {};
+        if (fg) GetClassNameW(fg, cls, 64);
+        DWORD pid = 0;
+        GetWindowThreadProcessId(fg, &pid);
+        vhLog("input: keys and pads are %s (in front: window %p, class %ls, process %lu; this game is %lu)",
+              focus ? "read" : "NOT read, the game's window is not in front", static_cast<void*>(fg), cls,
+              static_cast<unsigned long>(pid), static_cast<unsigned long>(GetCurrentProcessId()));
+    }
     for (int vk = 1; vk < 255; vk++) {
         bool down;
         if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
@@ -279,6 +295,11 @@ void pollKeyboard() {
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
+        if (down && pressLogs < 120) {
+            pressLogs++;
+            vhLog("input: %s 0x%02X pressed (%zu handlers%s)", vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT ? "pad button" : "key",
+                  vk, hs.size(), consoleOpen() ? ", the console is open" : "");
+        }
         // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
         if (down && vk == VK_OEM_3) { consoleToggle(); continue; }
         if (down && vk == VK_INSERT) { requestReload(); continue; }
@@ -306,13 +327,19 @@ void purgeDead() {
     }
 }
 
+// The fiber this thread runs. Not the GetCurrentFiber inline: that reads gs:[0x20], and Wine on macOS keeps the
+// thread block's own address (gs:[0x30]), its TLS pointer and its PEB where Windows has them and nothing else
+// (a probe printed the other fields: other values). Read wrong, scriptWait takes itself to be outside a script and
+// returns at once: the first script never gives the game's script thread back and the title stays black.
+void* currentFiber() { return reinterpret_cast<NT_TIB*>(NtCurrentTeb())->FiberData; }
+
 void runScripts() {
     {
         std::lock_guard<std::mutex> lock(g_scriptsLock);
         for (auto s : g_pending) g_scripts.push_back(s);
         g_pending.clear();
     }
-    g_tickFiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr);
+    g_tickFiber = IsThreadAFiber() ? currentFiber() : ConvertThreadToFiber(nullptr);
     if (!g_tickFiber) return;
     ULONGLONG now = GetTickCount64();
     for (auto s : g_scripts) {
@@ -676,7 +703,7 @@ VH_API void scriptUnregister(HMODULE module) {
 
 VH_API void scriptWait(DWORD ms) {
     Script* s = g_current;
-    if (!s || GetCurrentFiber() != s->fiber) return;  // not inside a script fiber
+    if (!s || currentFiber() != s->fiber) return;  // not inside a script fiber
     s->wakeAt = GetTickCount64() + ms;
     SwitchToFiber(g_tickFiber);
 }
