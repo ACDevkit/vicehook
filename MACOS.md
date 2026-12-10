@@ -42,6 +42,6 @@ MinHook is https://github.com/TsudaKageyu/minhook (v1.3.3 was used).
 larp itself uses F5 to F10, so a plugin's menu key is better put elsewhere
 (F1 to F3 are free). CJK text shows only if Wine has a font for it.
 
-Tested with Kerosene 0.10.0-alpha on a MacBook Pro M4 Max, macOS 27.2.1,
-CrossOver Wine 11: scripts tick, teleports and native calls work, the menu
-opens and can be used.
+Tested with Kerosene 0.10.0-alpha and 0.10.1-alpha on a MacBook Pro M4 Max,
+macOS 27.2.1, CrossOver Wine 11: scripts tick, teleports and native calls
+work, the menu opens and can be used.
