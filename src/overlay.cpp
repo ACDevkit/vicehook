@@ -167,14 +167,11 @@ bool setPerMonitorDpi() {
     return fn && fn(reinterpret_cast<HANDLE>(static_cast<intptr_t>(-4))) != nullptr;
 }
 
-HWND makeOverlay(HWND owner, HINSTANCE inst) {
+// No owner (0.3.4, #47): an owner on another thread attaches the two threads' input, and the game was greyed out as
+// "not responding" while this thread painted. Topmost keeps it above the game; it's hidden when the game isn't in view.
+HWND makeOverlay(HINSTANCE inst) {
     const DWORD ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
-    HWND w = CreateWindowExW(ex, L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr, inst, nullptr);
-    if (!w && owner) {
-        vhLog("overlay: could not create the window over %p (error %lu), trying without an owner", static_cast<void*>(owner),
-              static_cast<unsigned long>(GetLastError()));
-        w = CreateWindowExW(ex, L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
-    }
+    HWND w = CreateWindowExW(ex, L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
     if (!w) vhLog("overlay: could not create the window (error %lu)", static_cast<unsigned long>(GetLastError()));
     return w;
 }
@@ -366,8 +363,7 @@ DWORD WINAPI overlayThread(void*) {
         }
         if (want != target || !overlay || !IsWindow(overlay)) {
             if (overlay) DestroyWindow(overlay);
-            // After three failures in a row the window is made without an owner.
-            overlay = makeOverlay(failures >= 3 ? nullptr : want, wc.hInstance);
+            overlay = makeOverlay(wc.hInstance);
             shown = false;
             if (!overlay) { target = nullptr; continue; }
             target = want;
