@@ -307,10 +307,19 @@ void tickAimedShots(Ped p) {
     if (S.explosiveAmmo) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
 }
 
+bool forcePhonePrompts = false;
 void tickHeld() {
     Ped p = me();
     updatePerformance(p);
     tickSpawned(p);
+    static int lastPhone = -1;
+    const bool phone = forcePhonePrompts || (p.valid() && getGameVersion() == 1794606036 &&
+        PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(p, FALSE));
+    if (lastPhone != int(phone)) {
+        SetEnvironmentVariableW(L"VICE_PHONE_ACTIVE",phone ? L"1" : L"0");
+        logLine(phone ? "Phone keyboard prompts ON" : "Phone keyboard prompts OFF");
+        lastPhone = int(phone);
+    }
     if (!p.valid()) return;
     ULONGLONG now = GetTickCount64();
     // Every frame.
@@ -422,7 +431,8 @@ void build() {
     g_pages.resize(10);
     g_pages[MAIN] = {"ViceMenu", {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
                                   link("Teleport", TELEPORT_P), link("Time", TIME_P), link("Weather", WEATHER_P),
-                                  link("World", WORLD_P), link("Misc", MISC_P)}};
+                                  link("World", WORLD_P), link("Misc", MISC_P),
+                                  toggle("Force phone key prompts", &forcePhonePrompts)}};
     g_pages[PLAYER_P] = {"Player", {
         toggle("God mode", &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
@@ -611,13 +621,13 @@ volatile LONG g_held[8];
 
 Key keyOf(DWORD vk) {
     switch (vk) {
-        case VK_F4: return K_OPEN;
-        case VK_NUMPAD8: return K_UP;
-        case VK_NUMPAD2: return K_DOWN;
-        case VK_NUMPAD4: return K_LEFT;
-        case VK_NUMPAD6: return K_RIGHT;
-        case VK_NUMPAD5: return K_SELECT;
-        case VK_NUMPAD0: return K_BACK;
+        case VK_INSERT: case VK_F4: return K_OPEN;
+        case VK_UP: case VK_NUMPAD8: return K_UP;
+        case VK_DOWN: case VK_NUMPAD2: return K_DOWN;
+        case VK_LEFT: case VK_NUMPAD4: return K_LEFT;
+        case VK_RIGHT: case VK_NUMPAD6: return K_RIGHT;
+        case VK_RETURN: case VK_NUMPAD5: return K_SELECT;
+        case VK_BACK: case VK_NUMPAD0: return K_BACK;
         case VK_GAMEPAD_DPAD_UP: return K_UP;
         case VK_GAMEPAD_DPAD_DOWN: return K_DOWN;
         case VK_GAMEPAD_DPAD_LEFT: return K_LEFT;
@@ -629,12 +639,26 @@ Key keyOf(DWORD vk) {
 }
 
 bool g_rbHeld;
+bool menuKeyDown[256]{};
+bool drainMenuKeys;
+ULONGLONG drainUntil;
+
+bool captureMenuInput(bool wasOpen, bool open, ULONGLONG now) {
+    if (open) { drainMenuKeys = false; return true; }
+    if (wasOpen) { drainMenuKeys = true; drainUntil = now + 2000; }
+    if (!drainMenuKeys) return false;
+    bool held = g_rbHeld;
+    for (bool key : menuKeyDown) held |= key;
+    if (!held || now >= drainUntil) drainMenuKeys = false;
+    return wasOpen || drainMenuKeys;
+}
 
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
     Key k = keyOf(vk);
     if (k == K_RIGHT && vk == VK_GAMEPAD_DPAD_RIGHT && g_rbHeld) k = K_OPEN;  // RB + d-pad right
     if (k == K_NONE) return;
+    if (vk < 256) menuKeyDown[vk] = !isUpNow;
     g_held[k] = !isUpNow;
     if (!isUpNow) InterlockedIncrement(&g_pressed[k]);
 }
@@ -726,7 +750,7 @@ void draw() {
         if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
     }
     drawRect(X, y, W, 0.026f, 0x07080CF0);
-    drawText("Num 8/2 or d-pad move  4/6 change  5 or A select  0 or B back", X + W / 2, y + 0.005f, 0.014f, kDim, 1);
+    drawText("Arrows move  Enter select  Backspace back  Insert close", X + W / 2, y + 0.005f, 0.014f, kDim, 1);
 }
 
 void drawHud() {
@@ -820,15 +844,15 @@ void scriptMain() {
     build();
     if (selftestAsked()) selftest();
     char hello[96];
-    snprintf(hello, sizeof(hello), "ViceMenu ready on game build %u: F4 opens the menu", getGameVersion());
+    snprintf(hello, sizeof(hello), "ViceMenu ready on game build %u: Insert opens the menu", getGameVersion());
     notify(hello);
     for (;;) {
+        const bool wasOpen = g_open;
         handleInput();
+        if (captureMenuInput(wasOpen, g_open, GetTickCount64()))
+            blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
         tickHeld();
-        if (g_open) {
-            draw();
-            blockGameInput(VH_BLOCK_PAD_NAV);
-        }
+        if (g_open) draw();
         drawHud();
         WAIT(0);
     }

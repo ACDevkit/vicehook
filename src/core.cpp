@@ -279,9 +279,9 @@ void pollKeyboard() {
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
-        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
+        // ViceHook's own keys: ` (left of 1) opens the console, Insert opens ViceMenu.
         if (down && vk == VK_OEM_3) { consoleToggle(); continue; }
-        if (down && vk == VK_INSERT) { requestReload(); continue; }
+        // Insert opens the local trainer.
         if (consoleOpen()) {
             if (down) consoleKey(vk);
             continue;
@@ -646,7 +646,7 @@ DWORD WINAPI start(void*) {
     }
     AddDllDirectory(g_dir.c_str());
     loadPlugins();
-    vhLog("ready: ` opens the console, Insert reloads the plugins");
+    vhLog("ready: ` opens the console, Insert opens ViceMenu");
     return 0;
 }
 

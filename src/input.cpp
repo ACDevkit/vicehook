@@ -245,6 +245,11 @@ void pollPads() {
 
 }  // namespace
 
+// Include the native PlayStation path, which doesn't use XInput or SDL.
+extern "C" __declspec(dllexport) BOOL WINAPI ViceMenuOwnsInput() {
+    return blocked(VH_BLOCK_KEYBOARD) && blocked(VH_BLOCK_PAD_NAV);
+}
+
 void inputStart() {
     if (!hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState")),
               reinterpret_cast<void*>(&hkKey), &g_key))
