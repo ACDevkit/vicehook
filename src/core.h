@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -34,11 +35,27 @@ void requestReload();              // plugins reload at the end of this tick
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
 
+// Timings (0.3.4): with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share
+// (keys and pads, plugins, the end of the frame) and the overlay's repaints are timed and logged every 10 s.
+extern std::atomic<bool> g_perfLog;
+double perfMs();  // a steady clock in milliseconds (QueryPerformanceCounter)
+struct PerfStat {
+    double sum = 0, max = 0;
+    long n = 0;
+    void add(double ms) {
+        sum += ms;
+        if (ms > max) max = ms;
+        n++;
+    }
+    double avg() const { return n ? sum / n : 0; }
+};
+
 // overlay.cpp
 void overlayStart();
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
 // input.cpp
 void inputStart();         // after MH_Initialize
@@ -46,6 +63,7 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
+PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
 

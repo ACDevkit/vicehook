@@ -68,3 +68,6 @@ set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp)
 target_compile_options(overlaytest PRIVATE /EHa)
+
+# The overlay's changed-area logic on its own (src/overlay_dirty.h): build/Release/dirtytest.exe
+add_executable(dirtytest tests/dirtytest.cpp)

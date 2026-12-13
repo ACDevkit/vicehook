@@ -493,7 +493,7 @@ void help() {
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
-             "reload                reload the plugins (also the Insert key)",
+             "reload                reload the plugins (also the reload key: Insert unless ViceHook.ini moves it)",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
         print(s, kDim);

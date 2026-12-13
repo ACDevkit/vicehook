@@ -206,18 +206,37 @@ void merge(const XINPUT_GAMEPAD& g) {
     stickInto(g_merged.sThumbRX, g_merged.sThumbRY, g.sThumbRX, g.sThumbRY);
 }
 
+PerfStat g_padPerf;  // script thread (perf_log)
+void pollPadsNow(ULONGLONG now);
+
 void pollPads() {
     ULONGLONG now = GetTickCount64();
     if (now == g_padPolled) return;
     g_padPolled = now;
+    if (!g_perfLog.load(std::memory_order_relaxed)) return pollPadsNow(now);
+    const double t = perfMs();
+    pollPadsNow(now);
+    g_padPerf.add(perfMs() - t);
+}
+
+void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
+    // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second apart
+    // (they all go empty together, and asked together they cost one frame about 4 ms every 2 s: a hitch on a steady beat
+    // for anyone with no Xbox pad, Kerosene's #119); after that each keeps its own 2 s beat, so no frame pays for more
+    // than one.
+    ULONGLONG spread = 0;
     if (g_pad)
         for (DWORD i = 0; i < XUSER_MAX_COUNT; i++) {
             if (!g_padOn[i] && now < g_padRetry[i]) continue;
             g_padOn[i] = g_pad(i, &g_padState[i]) == ERROR_SUCCESS;
-            if (!g_padOn[i]) g_padRetry[i] = now + 2000;
-            else merge(g_padState[i].Gamepad);
+            if (!g_padOn[i]) {
+                g_padRetry[i] = now + 2000 + spread;
+                spread += 500;
+            } else {
+                merge(g_padState[i].Gamepad);
+            }
         }
     sdlFind(now);
     for (int i = 0; i < kSdlMax; i++) {
@@ -272,6 +291,12 @@ uint8_t padTriggersRaw() {
     if (g_merged.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) t |= 1;
     if (g_merged.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) t |= 2;
     return t;
+}
+
+PerfStat inputPerfTake() {
+    PerfStat p = g_padPerf;
+    g_padPerf = PerfStat();
+    return p;
 }
 
 void inputEndFrame() {
