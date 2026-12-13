@@ -403,19 +403,9 @@ void unpin(const std::vector<std::string>& t) {
     print("released pin " + std::to_string(k), kOk);
 }
 
-// The calling script program, as the task builder (0x192D3C0) finds it: [[gs:0x58][0] + 0x1478]->vtbl[4]().
-uint64_t currentProgram() {
-    __try {
-        // VIctory moves the game's TLS slots 16 entries up: its thunk for the game's gs:[0x58] adds 0x80.
-        auto block = *reinterpret_cast<uint8_t**>(__readgsqword(0x58) + 0x80);
-        auto ctx = *reinterpret_cast<uint8_t**>(block + 0x1478);
-        if (!ctx) return 0;
-        auto fn = (*reinterpret_cast<uint64_t* (***)(void*)>(ctx))[4];
-        return reinterpret_cast<uint64_t>(fn(ctx));
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return 0;
-    }
-}
+// The calling script program, as the task builder (0x192D3C0) finds it: [block + 0x1478]->vtbl[4](), through
+// the game's TLS slot (spawn.cpp finds it: it differs between layers and runs).
+uint64_t currentProgram() { return vhScriptProgram(); }
 
 // tasktypes [token]: the program's type ranges (24-byte entries: +0x00 module, +0x10 first token, +0x14 end),
 // or the 136-byte type record a token selects. Read-only.

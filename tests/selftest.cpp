@@ -131,6 +131,9 @@ int wmain(int argc, wchar_t** argv) {
         expect(n == 6820 && rva(kPlayerPedId) == 0x4504480 && rva(kGetFrameCount) == 0x3E85700 &&
                    rva(0xF9F5FD94F97BC258ull) == 0x3C13760,  // SET_ENTITY_COORDS
                "native scan");
+        expect(namesGamePdb(g_base), "the game is known by its PDB name");
+        expect(!namesGamePdb(reinterpret_cast<uint8_t*>(GetModuleHandleW(L"kernel32.dll"))),
+               "another module is not taken for the game");
     }
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

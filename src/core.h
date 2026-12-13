@@ -43,7 +43,7 @@ void overlayEndFrame();    // script thread, after: publishes the frame's draw l
 // input.cpp
 void inputStart();         // after MH_Initialize
 bool keyDownRaw(int vk);   // never blocked
-WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every connected pad, never blocked
+WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
 
@@ -63,6 +63,10 @@ std::vector<std::string> consoleTokens(const std::string& line);
 bool consoleArgs(const char* params, const std::vector<std::string>& args, size_t first,
                  const std::function<bool(const std::string& word, char type, uint64_t out[2])>& lookup,
                  std::vector<uint64_t>& cells, std::string& error);
+
+// spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
+uint64_t vhScriptProgram();  // the calling script program, or 0
+uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
 
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>

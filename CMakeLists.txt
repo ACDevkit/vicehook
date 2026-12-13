@@ -28,6 +28,12 @@ add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/tra
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 
+# The loader for a layer with no mods folder (larp): xinput1_4.dll beside the layer's program hands XInput
+# on to the system's and loads ViceHook.dll from the mods folder (loader/xinput1_4.cpp)
+add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def)
+set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4)
+target_compile_options(ViceHookLoader PRIVATE /W4)
+
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp)
 target_link_libraries(ViceMenu PRIVATE ViceHook)
@@ -37,6 +43,7 @@ target_compile_options(ViceMenu PRIVATE /W4 /bigobj)
 # Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
+install(TARGETS ViceHookLoader RUNTIME DESTINATION bin/larp)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md LICENSE NOTICE.md DESTINATION .)
 
@@ -61,3 +68,9 @@ set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp)
 target_compile_options(overlaytest PRIVATE /EHa)
+
+# Offline vehicle tests. Keep assertions active in release builds.
+add_executable(spawnertest tests/spawner.cpp)
+add_executable(catalogtest menu/catalog_check.cpp)
+target_compile_options(spawnertest PRIVATE /UNDEBUG)
+target_compile_options(catalogtest PRIVATE /UNDEBUG)
