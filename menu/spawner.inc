@@ -64,8 +64,18 @@ struct SpawnRecord {
     ULONGLONG born;
     int retries = 0;
     bool started = false;
+    unsigned trackerPass = 0;
 };
 std::vector<SpawnRecord> spawned;
+// Factory presets can attach parts several frames after creation. Item IDs and
+// remove-part native from Kerosene src/trackers.cpp (MIT). Preserve the preset.
+void removeSpawnTracker(Vehicle car) {
+    constexpr uint64_t removePart = 0xBAF45734DD937C4Eull;
+    if (!nativeExists(removePart))
+        return;
+    for (uint32_t item : {0x8BC8BE8Du, 0x3A402C7Eu, 0xBCD8A25Fu, 0x6CFDDD3Eu, 0x2147F71Cu, 0x8C570222u})
+        vh::invoke<void>(removePart, car, uint64_t(item));
+}
 void prepareKeys(Vehicle car) {
     VEHICLE::SET_VEHICLE_DOORS_LOCKED(car, 1);
     for (uint64_t id : {0xE0EF4FFB6A7C23C7ull, 0xEF7185CF3B34C7C6ull})
@@ -81,17 +91,29 @@ void tickSpawned(Ped player) {
         const auto age = now - s.born;
         bool retry = s.retries < 2 && age >= (s.retries ? 4000 : 1000);
         bool entering = !s.started && current == s.car;
-        if (!retry && !entering)
+        constexpr ULONGLONG passes[] = {250, 1500, 5000};
+        unsigned next = s.trackerPass;
+        while (next < 3 && age >= passes[next])
+            ++next;
+        const bool lateParts = next != s.trackerPass;
+        if (!retry && !entering && !lateParts)
             continue;
         if (!ENTITY::DOES_ENTITY_EXIST(s.car)) {
+            s.trackerPass = 3;
             s.retries = 2;
             continue;
+        }
+        if (lateParts) {
+            removeSpawnTracker(s.car);
+            s.trackerPass = next;
         }
         if (retry) {
             prepareKeys(s.car);
             s.retries = age >= 4000 ? 2 : 1;
         }
         if (entering && VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.car, -1) == player) {
+            if (!lateParts)
+                removeSpawnTracker(s.car);
             if (!retry)
                 prepareKeys(s.car);
             VEHICLE::SET_VEHICLE_ENGINE_ON(s.car, TRUE, TRUE, FALSE);
@@ -231,6 +253,7 @@ void spawnModel(uint64_t key, const std::string &name, float distance) {
     if (ok) {
         ENTITY::SET_ENTITY_VISIBLE(copy, TRUE);
         spawned.push_back({copy, radius, GetTickCount64()});
+        removeSpawnTracker(copy);
         prepareKeys(copy);
     }
     release();

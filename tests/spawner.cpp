@@ -30,7 +30,10 @@ Vector3 loc[20]{};
 int keys[20]{}, locks[20]{}, starts[20]{}, serial = 2;
 bool blocked = false, available = true;
 float angle = 0;
-bool nativeExists(Any) { return true; }
+bool partSupport = true;
+std::set<Any> removed[20];
+int partCalls[20]{};
+bool nativeExists(Any id) { return partSupport || id != 0xBAF45734DD937C4Eull; }
 int GetCurrentProcess() { return 1; }
 bool ReadProcessMemory(int, void *src, void *dst, size_t n, void *) {
     memcpy(dst, src, n);
@@ -63,6 +66,11 @@ void SET_VEHICLE_CHEAT_POWER_INCREASE(Entity v, float f) { powers[v.a] = f; }
 Ped GET_PED_IN_VEHICLE_SEAT(Vehicle, int) { return driver ? me() : Entity{}; }
 } // namespace VEHICLE
 namespace vh {
+template <class T> T invoke(Any id, Vehicle v, Any item) {
+    assert(id == 0xBAF45734DD937C4Eull);
+    removed[v.a].insert(item);
+    ++partCalls[v.a];
+}
 template <class T> T invoke(Any id, Vehicle v, int f) {
     assert(!f && (id == 0xE0EF4FFB6A7C23C7ull || id == 0xEF7185CF3B34C7C6ull));
     keys[v.a]++;
@@ -139,7 +147,8 @@ int main() {
     serial = 2;
     loaded = true;
     active = {};
-    keys[3] = locks[3] = 0;
+    keys[3] = locks[3] = partCalls[3] = 0;
+    removed[3].clear();
     nearbyList[2] = 1;
     nearbyList[5] = 2;
     nearbyList[6] = 1;
@@ -151,10 +160,18 @@ int main() {
     };
     run();
     assert(created && fabs(loc[3].x) > 5 && locks[3] == 1 && keys[3] == 2);
-    timeMs += 1000;
+    const std::set<Any> expected{0x8BC8BE8D, 0x3A402C7E, 0xBCD8A25F, 0x6CFDDD3E, 0x2147F71C, 0x8C570222};
+    assert(removed[3] == expected && partCalls[3] == 6);
+    timeMs += 250;
+    tickSpawned(me());
+    assert(partCalls[3] == 12);
+    timeMs += 750;
     tickSpawned(me());
     assert(keys[3] == 4);
-    timeMs += 3000;
+    timeMs += 500;
+    tickSpawned(me());
+    assert(partCalls[3] == 18);
+    timeMs += 2500;
     tickSpawned(me());
     assert(keys[3] == 6);
     run();
@@ -165,11 +182,17 @@ int main() {
     active = {3, 1};
     driver = false;
     tickSpawned(me());
-    assert(!starts[3]);
+    assert(!starts[3] && partCalls[3] == 24);
     driver = true;
     tickSpawned(me());
     tickSpawned(me());
     assert(starts[3] == 1 && !starts[4]);
+    assert(partCalls[3] == 30 && partCalls[2] == 0);
+    partSupport = false;
+    removeSpawnTracker(active);
+    assert(partCalls[3] == 30);
+    partSupport = true;
+    puts("PASS: tracker items, delayed passes, first driver, unrelated traffic, missing native");
     active = {};
     loc[2] = {100, 100};
     loc[3] = {100, 100};
