@@ -564,7 +564,7 @@ void tickGuarded() {
 
 void hkPlayerPedId(NativeContext* ctx) {
     bool idle = false;
-    if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
+    if (ctx->argc >= 0 && !workout::inProgress() && g_ticking.compare_exchange_strong(idle, true)) {
         t_ours = true;
         tickGuarded();
         t_ours = false;
@@ -768,6 +768,7 @@ DWORD WINAPI start(void*) {
     if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
+    workout::install();
 
     inputStart();
     overlayStart();

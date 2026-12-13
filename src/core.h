@@ -8,6 +8,10 @@
 #include <vector>
 
 void vhLog(const char* fmt, ...);
+namespace workout {
+void install();
+bool inProgress();
+}
 
 // core.cpp
 struct NativeInfo {
