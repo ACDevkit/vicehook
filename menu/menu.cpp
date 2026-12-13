@@ -179,6 +179,8 @@ void fixTyres() {
     for (int t = 0; t < 8; t++) VEHICLE::SET_VEHICLE_TYRE_FIXED(v, t);
 }
 
+#include "spawner.inc"
+
 void repairVehicle() {
     Vehicle v = myVehicle();
     if (!v.valid()) return notify("Not in a vehicle");
@@ -307,6 +309,8 @@ void tickAimedShots(Ped p) {
 
 void tickHeld() {
     Ped p = me();
+    updatePerformance(p);
+    tickSpawned(p);
     if (!p.valid()) return;
     ULONGLONG now = GetTickCount64();
     // Every frame.
@@ -415,7 +419,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P };
 
 void build() {
-    g_pages.resize(9);
+    g_pages.resize(10);
     g_pages[MAIN] = {"ViceMenu", {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
                                   link("Teleport", TELEPORT_P), link("Time", TIME_P), link("Weather", WEATHER_P),
                                   link("World", WORLD_P), link("Misc", MISC_P)}};
@@ -460,6 +464,10 @@ void build() {
         }),
     }};
     g_pages[VEHICLE_P] = {"Vehicle", {
+        link("Vehicle spawner", 9),
+        toggle("Auto boost road cars", &autoPerformance, setPerformance),
+        action("Remember current vehicle", rememberCar),
+        action("Spawn remembered vehicle", spawnCar),
         action("Repair and clean", [] { repairVehicle(); if (myVehicle().valid()) notify("Vehicle repaired"); }),
         toggle("Indestructible", &S.vehGod, [](bool on) {
             Vehicle v = myVehicle();
@@ -471,6 +479,7 @@ void build() {
         }),
         toggle("Auto repair", &S.vehAutoRepair),
         choice("Engine power", &S.power, floats(kPower, "x%.0f"), [](int i) {
+            if (autoPerformance) { autoPerformance = false; setPerformance(false); }
             Vehicle v = myVehicle();
             if (i == 0 && v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, 1.0f);
         }),
@@ -574,6 +583,22 @@ void build() {
             notify(b);
         }),
     }};
+    g_pages[9].title = "Vehicle spawner";
+    int page = -1;
+    for (const auto& model : catalog) {
+        if (page < 0 || g_pages[page].title != model.group) {
+            page = int(g_pages.size());
+            g_pages.push_back(Page{model.group,{}});
+            g_pages[9].items.push_back(link(model.group,page));
+        }
+        std::string label=model.name;
+        label[0]=char(toupper(static_cast<unsigned char>(label[0])));
+        g_pages[page].items.push_back(action(label,[model,label] {
+            spawnModel(model.key,label,model.distance);
+        }));
+    }
+    for (auto& item:g_pages[9].items)
+        item.label += " (" + std::to_string(g_pages[item.page].items.size()) + ")";
     g_cursor.assign(g_pages.size(), 0);
 }
 

@@ -68,3 +68,9 @@ set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp)
 target_compile_options(overlaytest PRIVATE /EHa)
+
+# Offline vehicle tests. Keep assertions active in release builds.
+add_executable(spawnertest tests/spawner.cpp)
+add_executable(catalogtest menu/catalog_check.cpp)
+target_compile_options(spawnertest PRIVATE /UNDEBUG)
+target_compile_options(catalogtest PRIVATE /UNDEBUG)
