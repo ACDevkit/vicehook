@@ -23,11 +23,13 @@
 
 #include "MinHook.h"
 #include "core.h"
+#include "version.h"
 #include "../sdk/inc/main.h"
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000304;  // 0.3.4: the overlay without an owner, raised only when covered, out of scalers' capture, repainted only where it changed
+// The version, from src/version.h (0x00MMmmpp). 0.3.5: version info on ViceHook.dll and the loader. 0.3.4: the overlay without an owner, raised only when covered, out of scalers' capture, repainted only where it changed
+constexpr uint32_t kHookVersion = (VICEHOOK_VERSION_MAJOR << 16) | (VICEHOOK_VERSION_MINOR << 8) | VICEHOOK_VERSION_PATCH;
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;

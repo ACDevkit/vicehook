@@ -24,13 +24,17 @@ add_library(minhook STATIC
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp)
+add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp
+  src/version.rc)  # version info (src/version.h): publisher, product, version
+target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 
 # The loader for a layer with no mods folder (larp): xinput1_4.dll beside the layer's program hands XInput
 # on to the system's and loads ViceHook.dll from the mods folder (loader/xinput1_4.cpp)
-add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def)
+add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def
+  loader/xinput1_4.rc)  # version info (src/version.h): ViceHook's, not Microsoft's
+target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4)
 target_compile_options(ViceHookLoader PRIVATE /W4)
 
