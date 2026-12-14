@@ -11,6 +11,8 @@
 
 Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 
+GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceHook's page there](https://gta6mods.sh/m/vicehook))
+
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
@@ -31,6 +33,39 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 
 To uninstall, delete the two files. ViceHook writes `ViceHook.log` in the same folder:
 look there first if something doesn't work.
+
+### Other layers
+
+Layers built on VIctory work the same way: copy the same files into that layer's `mods` folder.
+ViceHook finds the game by its own debug record (`game_scarlett_master.pdb`), whatever the layer
+names the module, and `ViceHook.log` says which module it found.
+
+| Layer | Mods folder | Tested |
+|---|---|---|
+| VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
+| foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
+| darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
+| larp (listed as CNF) | `mods` in larp's folder, plus the loader in `bin` (below) | yes |
+| GIMZZY's larp build (a fork of larp) | the same as larp | yes |
+
+Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
+directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
+there. The keyboard works. darner uses F1 for its own settings menu.
+
+**larp** maps the game the same way (`larp-image-*`) but loads no mods folder, so ViceHook ships a
+small loader for it: `xinput1_4.dll` (from `bin\larp` in the release, or the `ViceHookLoader` target).
+larp's program imports that DLL, and Windows takes the copy beside the program first:
+
+1. Copy `xinput1_4.dll` into larp's `bin` folder, beside `larp.exe`.
+2. Make a `mods` folder in larp's own folder (beside `bin`, `series-x.cmd` and `options.ini`) and copy
+   `ViceHook.dll` and your `.asi` plugins into it.
+3. Start the game with `series-x.cmd` as usual.
+
+The loader hands every XInput call on to the system's `xinput1_4.dll` unchanged, loads
+`mods\ViceHook.dll`, and writes one line to `mods\ViceHookLoader.log`. Without a `ViceHook.dll` in `mods`
+it does nothing else; delete it from `bin` to undo. larp reads controllers through SDL 3, not XInput, and
+ViceHook reads the same SDL gamepads (PlayStation pads included), so pad buttons reach plugins and
+`blockGameInput` keeps them from the game as with XInput pads. larp uses F9 and F10 itself.
 
 ## ViceMenu
 
@@ -122,6 +157,31 @@ copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods
 game runs, then press Insert. `GetModuleFileName` still gives a plugin its path in the mods folder.
 A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
 
+The keys can be changed (0.3.3): `ViceHook.ini` beside `ViceHook.dll`,
+
+```ini
+[keys]
+reload_key=Insert
+console_key=`
+```
+
+with a key name (`F12`, `Page Down`, `Num 7`, `K`), a virtual-key code (`0x2D`) or `none` for no key at all. OptiScaler's
+overlay is on Insert too, so with it one press opened the overlay and reloaded every plugin: `reload_key=none` (or another
+key) fixes that. A plugin can change them too (`setHookKey`; Kerosene's Settings > Hotkeys > Reload Plugins does), which
+writes the file. The two can't share a key, and their presses never reach plugins.
+
+Timings (0.3.4), for a performance report:
+
+```ini
+[debug]
+perf_log=1
+```
+
+writes two lines to `ViceHook.log` every 10 s: the game thread's share each frame (keys and pads, the plugins' scripts,
+ViceHook's end of the frame) and the overlay's repaints (how many, of a part or the whole window, painting and
+handing-over times, pixels painted). A plugin can switch them on with `setPerfLog(TRUE)` (Kerosene's `perf_log=1` in its
+`settings.ini` does).
+
 ## Writing plugins
 
 The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
@@ -156,13 +216,18 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
-| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); Xbox pad buttons arrive as `VK_GAMEPAD_*` |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
+| `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout |
+| `gameInView()` | TRUE while the game is in front, or another program is (Discord on a second monitor) but nothing of it covers the game: pads still reach `keyboardHandler` then, keys don't (look it up with `GetProcAddress`) |
+| `getHookKey(which)` / `setHookKey(which, vk)` | ViceHook's own keys (0.3.3): `VH_KEY_CONSOLE`, `VH_KEY_RELOAD`; `vk` 0 is none; saved in `ViceHook.ini` (look them up with `GetProcAddress`) |
+| `requestPluginReload()` | every plugin reloads after this frame's scripts, the caller too (0.3.3; look it up with `GetProcAddress`) |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
+| `setPerfLog(on)` | timings in `ViceHook.log` every 10 s, as `ViceHook.ini` `[debug] perf_log=1` (0.3.4; look it up with `GetProcAddress`) |
 
 ### How the GTA VI script VM differs from GTA V
 
@@ -175,8 +240,25 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 - Headings are radians. Model keys are 64-bit.
 - There is no global array; shared script state lives in module statics.
 - There are no script drawing natives (the UI is data-bound), hence ViceHook's own overlay: a
-  click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so
-  it shows; it is hidden while nothing is drawn.
+  click-through layered window over the game, drawn with Direct2D. VIctory and larp run
+  borderless (larp's full screen is a borderless window too), so it shows; it is hidden while
+  nothing is drawn. It covers the window in front (chosen every time, not once at start), in
+  physical pixels on any monitor, and `ViceHook.log` says what it covered, where it went and,
+  when a menu is drawn but can't be seen, why (`overlay: ...` lines). A file named
+  `overlay-legacy-dpi.txt` beside `ViceHook.dll` turns the per-monitor DPI handling off.
+  With another program in front it stays on the game while nothing of that program lies over
+  it (Discord on a second monitor); the desktop, the taskbar, click-through overlays and
+  notifications don't count. Pads keep reaching plugins then; keyboard keys need the game in
+  front. Since 0.3.4 the window has no owner (owned by the game's window from another thread,
+  it tied the two threads' input together, and Windows greyed the game out as "not responding"
+  while it repainted: a black or white screen with only the menu), it's raised back to the top
+  only when another window covers it, and while Lossless Scaling or Magpie shows the game it is
+  kept out of their capture and drawn over their scaled picture (their capture took the menu
+  too, so it showed twice). Empty XInput slots are asked again half a second apart from each
+  other, not all in one frame. And a repaint paints only the part of the window that changed and
+  hands only that part to Windows (`UpdateLayeredWindowIndirect`'s dirty rectangle): it used to
+  clear, paint and copy the whole window, 3.7 million pixels at 1440p, for a highlight that moved
+  a row. Text is drawn from layouts kept between repaints (`DrawText` made a new one each time).
 
 Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](NOTICE.md)). Each wrapper
 carries the entry's confidence: `verified-*` names are checked in game, `corroborated` ones
@@ -200,7 +282,12 @@ Offline tests, no game needed:
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths
   plugins see, and hot reload.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications
-  through the overlay's paint code into a PNG.
+  through the overlay's paint code into a PNG, then checks the part-window repaints the way the overlay
+  does them (a DIB, the render target bound to the changed part): for ten changes to a menu (the
+  highlight moving, a value, a notification fading, coming and going, the image moving, the title...),
+  painting only the changed part over the old picture must give the same pixels as a whole repaint.
+- `build\Release\dirtytest.exe` checks the changed-area logic on its own: 180,000 random changes to
+  overlapping boxes (moved, recoloured, added, taken away, reordered), each compared with a whole repaint.
 
 `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
 
@@ -210,9 +297,12 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 
 ## How it works
 
-1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
-2. ViceHook waits for VIctory to map the game (`victory-image-*.dll`, the largest one), then
-   scans its exception table for native handlers and reads each one's id.
+1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts (larp: the loader in its
+   `bin` folder does, see *Other layers*).
+2. ViceHook waits for the layer to map the game (the largest module whose debug record names
+   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*` / `larp-image-*`), then scans its
+   exception table for native handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
+   `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
 3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame
    (about 100,000 call sites in 722 programs), and once per game frame (`GET_FRAME_COUNT`
    changes) ticks the plugin scripts there: on the game's update path, with a game script thread
