@@ -1,37 +1,5 @@
-// ViceHook - the version info Windows shows for ViceHook.dll (Properties > Details).
-//
-// A DLL with no publisher, product or version is one of the signals antivirus engines weigh against a file, so it
-// names what it is. The version comes from src/version.h. Plain ASCII only (the resource compiler reads the system's
-// code page).
-#include <winver.h>
-#include "version.h"
-
-VS_VERSION_INFO VERSIONINFO
- FILEVERSION     VICEHOOK_VERSION_MAJOR, VICEHOOK_VERSION_MINOR, VICEHOOK_VERSION_PATCH, 0
- PRODUCTVERSION  VICEHOOK_VERSION_MAJOR, VICEHOOK_VERSION_MINOR, VICEHOOK_VERSION_PATCH, 0
- FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
- FILEFLAGS       0x0L
- FILEOS          VOS_NT_WINDOWS32
- FILETYPE        VFT_DLL
- FILESUBTYPE     VFT2_UNKNOWN
-BEGIN
-    BLOCK "StringFileInfo"
-    BEGIN
-        BLOCK "040904B0"
-        BEGIN
-            VALUE "CompanyName",      "Ethan Aldrich and the ViceHook contributors"
-            VALUE "FileDescription",  "ViceHook, a script hook that loads plugins into GTA VI's story mode"
-            VALUE "FileVersion",      VICEHOOK_VERSION_STRING
-            VALUE "InternalName",     "ViceHook"
-            VALUE "LegalCopyright",   "Copyright (c) 2026 Ethan Aldrich. MIT License."
-            VALUE "OriginalFilename", "ViceHook.dll"
-            VALUE "ProductName",      "ViceHook"
-            VALUE "ProductVersion",   VICEHOOK_VERSION_STRING
-            VALUE "Comments",         "Open source: https://github.com/0x000NULL/vicehook (this build: https://github.com/ACDevkit/vicehook, larp-support)"
-        END
-    END
-    BLOCK "VarFileInfo"
-    BEGIN
-        VALUE "Translation", 0x0409, 1200
-    END
-END
+// ViceHook.dll's version info (src/versioninfo.rch).
+#define VH_FILE_DESCRIPTION  "ViceHook, a script hook that loads plugins into GTA VI's story mode"
+#define VH_INTERNAL_NAME     "ViceHook"
+#define VH_ORIGINAL_FILENAME "ViceHook.dll"
+#include "versioninfo.rch"

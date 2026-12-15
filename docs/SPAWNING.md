@@ -5,6 +5,8 @@ Status (2026-12-01): objects, vehicles and peds spawn (ViceHook's `spawnObject`,
 the game does, what is known to work elsewhere, and the experiments that ViceHook's console and
 tracer make possible. Addresses are RVAs in the Xbox Series build 1.0.2.1 (`game_scarlett_master.exe`,
 PE timestamp `1794606036`); add them to the game image base (`getGameBase()`, or `info` in the console).
+Since 0.7.0 ViceHook itself finds the pin and unpin helpers below by byte pattern (`src/patterns.cpp`), not at these
+addresses.
 
 Much of this builds on the published notes of ScriptHook VI
 ([modpapi/scripthook-vi](https://github.com/modpapi/scripthook-vi): `docs/NATIVEDB.md` §7,
@@ -32,7 +34,7 @@ What each handler does with its cells (read from the handlers):
 
 1. **The task type token belongs to the calling script program.** `0x192D3C0` builds the task. It reads the current script thread from TLS (`gs:[0x58]`), asks it for its program, and binary-searches that program's type table (`+0x148`, with the count at `+0x144`) for the token. A token with bit 31 set takes the built-in type table instead. The built-in `Task` (`0x8000002E`) and the open `Task`1` (`0x8000002F`) both crashed the game when a plugin passed them *(SHVI, runs 8-9)*. Scripts push the token as a float constant *(SHVI)*.
 2. **The task is weakly held.** It is registered in GC handle table 0, which is weak, so the script runtime reclaims it within a frame unless a script keeps a reference to it. A strong handle from the engine's helper `0x381A110(holder[4], object)` keeps it alive, and `0x205D410(holder)` releases it *(SHVI)*.
-3. **Model keys are 64-bit.** `0xBF810` looks a model up by comparing the whole 8-byte key in a hash table, so a 32-bit hash is not a model. The player's key is `0x6B13B6B43F959856` *(SHVI)*. `natives.h` still types model parameters as the 32-bit `Hash`. The console keeps 64-bit keys whole (`GET_ENTITY_MODEL veh` shows one).
+3. **Model keys are 64-bit.** `0xBF810` looks a model up by comparing the whole 8-byte key in a hash table, so a 32-bit hash is not a model. The player's key is `0x6B13B6B43F959856` *(SHVI)*. A key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the lowercase model name: `player_story000_00` gives `0x6B13B6B43F959856`, `prop_am_gurney_01a` `0x69A90EE1885248A2` (`tools/spawnlist.py`, which builds ViceMenu's spawn lists). `natives.h` still types model parameters as the 32-bit `Hash`. The console keeps 64-bit keys whole (`GET_ENTITY_MODEL veh` shows one).
 4. **Script heaps.** The task is a pooled script object. Heaps 1 and 2 have pool regions for it and heap 0 has none, so creating it under heap 0 faults in the allocator (`0x6728F0`) *(SHVI)*.
 
 ### How the task is built (`0x192D3C0`, read for this page)
@@ -144,6 +146,11 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
   model, position, heading, `true, false, true`, (unread), a u64 that changes per call, `-15793149`, `true`, two cells
   `{0, managed object}`, token. With 0 for the per-call u64 and both last cells, the ped spawned at the requested
   position.
+  - **Hidden:** a ped made with these cells exists but is not drawn: `IS_ENTITY_VISIBLE` answers false, and
+    `SET_ENTITY_VISIBLE ped true` shows it at once (seen in game on 2026-12-13 under larp, with a pedestrian model and
+    with `player_story000_00`; a spawned vehicle reads not visible for its first seconds, then shows by itself, seen
+    2026-12-14). Which of the flag cells, if any, says so is not
+    known, so `spawnPed` calls `SET_ENTITY_VISIBLE` on the new ped.
   - **Why not guess:** the object and vehicle task records are closed generics of the built-in `Task`1`: dword
     `+0x34` = `0x8000002F`, `+0x20` is the same for both, and the high dword of `+0x18` is the index in the defining
     module (1443 and 2810). One program has 126 such types, and `T` isn't readable from the record. So the ped's

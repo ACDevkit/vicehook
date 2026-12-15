@@ -33,6 +33,8 @@ PadFn g_pad;                     // the original XInputGetState, or null without
 std::atomic<uint32_t> g_block;
 std::atomic<ULONGLONG> g_blockAt;
 uint32_t g_blockNext;  // asked during the current tick
+std::atomic<uint64_t> g_keyBlock[4];  // blockGameKey: one bit per virtual key, for this tick
+uint64_t g_keyBlockNext[4];
 
 constexpr WORD kPadNav = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT |
                          XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B;
@@ -42,7 +44,12 @@ bool blocked(uint32_t what) {
     return (g_block.load(std::memory_order_relaxed) & what) && GetTickCount64() - g_blockAt.load() < 500;
 }
 
-SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) ? 0 : g_key(vk); }
+bool keyBlocked(int vk) {
+    return vk > 0 && vk < 256 && (g_keyBlock[vk >> 6].load(std::memory_order_relaxed) >> (vk & 63) & 1) &&
+           GetTickCount64() - g_blockAt.load() < 500;
+}
+
+SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
 
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
@@ -96,8 +103,9 @@ using SdlButtonFn = bool(__cdecl*)(void*, int);
 using SdlAxisFn = int16_t(__cdecl*)(void*, int);
 SdlButtonFn g_sdlButton;  // the originals' trampolines, called only from the detours (the layer's threads)
 SdlAxisFn g_sdlAxis;
-bool g_sdlReady;
-ULONGLONG g_sdlLook;  // next look for SDL3.dll
+HMODULE g_sdlMod;      // the SDL3.dll hooked; another handle (the layer reloaded SDL) is hooked again
+void* g_sdlTarget[2];  // the hooked SDL_GetGamepadButton, SDL_GetGamepadAxis
+ULONGLONG g_sdlLook;   // next look for SDL3.dll
 
 // What the layer last read from each of its pads. Written by the layer's threads (in the detours), read by the
 // script thread: atomics only, no lock, so neither side can ever wait on the other.
@@ -156,15 +164,21 @@ int16_t __cdecl hkSdlAxis(void* pad, int a) {
     return v;
 }
 
-// Looks for SDL3.dll and hooks it; no SDL function is called.
+// Looks for SDL3.dll and hooks it; no SDL function is called. Looked for again every 2 s, so an SDL3.dll the layer
+// loads again later (another handle) is hooked again.
 void sdlFind(ULONGLONG now) {
-    if (g_sdlReady || now < g_sdlLook) return;
+    if (now < g_sdlLook) return;
     g_sdlLook = now + 2000;
     HMODULE m = GetModuleHandleW(L"SDL3.dll");
-    if (!m) return;
-    g_sdlReady = true;
+    if (!m || m == g_sdlMod) return;
+    g_sdlMod = m;
     void* button = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadButton"));
     void* axis = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+    // MinHook still holds the old hooks. One at the same address is dropped first (it writes back the original
+    // bytes, which a fresh copy already has); one elsewhere is left alone, as its memory is no longer SDL's.
+    for (int i = 0; i < 2; i++)
+        if (g_sdlTarget[i] && g_sdlTarget[i] == (i ? axis : button)) MH_RemoveHook(g_sdlTarget[i]);
+    g_sdlTarget[0] = g_sdlTarget[1] = nullptr;
     if (!button) {
         vhLog("input: SDL3.dll is loaded but lacks SDL_GetGamepadButton: its pads are not read");
         return;
@@ -173,7 +187,9 @@ void sdlFind(ULONGLONG now) {
         vhLog("input: SDL_GetGamepadButton not hooked: the layer's SDL pads are not read and cannot be blocked");
         return;
     }
+    g_sdlTarget[0] = button;
     bool sticks = axis && hook(axis, reinterpret_cast<void*>(&hkSdlAxis), &g_sdlAxis);
+    if (sticks) g_sdlTarget[1] = axis;
     vhLog("input: SDL 3 loaded by the layer: the pads it reads are read too, from its own reads%s",
           sticks ? "" : " (SDL_GetGamepadAxis not hooked: no sticks or triggers from them)");
 }
@@ -184,7 +200,8 @@ BYTE trigger(int16_t v) { return static_cast<BYTE>(v <= 0 ? 0 : v >> 7); }      
 // ---------------------------------------------------------------------------
 // Every pad, merged: buttons ORed, triggers and each stick from the pad that
 // pushes it furthest. Polling an empty XInput slot is slow (about a
-// millisecond), so empty slots are only looked at again every two seconds.
+// millisecond), so empty slots are only looked at again every two seconds,
+// and not all in the same frame.
 // ---------------------------------------------------------------------------
 XINPUT_STATE g_padState[XUSER_MAX_COUNT];
 bool g_padOn[XUSER_MAX_COUNT];
@@ -222,10 +239,10 @@ void pollPads() {
 void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
-    // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second apart
-    // (they all go empty together, and asked together they cost one frame about 4 ms every 2 s: a hitch on a steady beat
-    // for anyone with no Xbox pad, Kerosene's #119); after that each keeps its own 2 s beat, so no frame pays for more
-    // than one.
+    // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second
+    // apart: they all go empty together, and asked together they cost one frame about 4 ms every 2 s, a hitch on a
+    // steady beat for anyone with no Xbox pad (Kerosene issue #119). After that each keeps its own 2 s beat, so no
+    // frame pays for more than one.
     ULONGLONG spread = 0;
     if (g_pad)
         for (DWORD i = 0; i < XUSER_MAX_COUNT; i++) {
@@ -280,6 +297,9 @@ void inputStart() {
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
 
+// selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
+void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }
+
 WORD padButtonsRaw() {
     pollPads();
     return g_merged.wButtons;
@@ -301,11 +321,16 @@ PerfStat inputPerfTake() {
 
 void inputEndFrame() {
     g_block = g_blockNext;
+    for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i], g_keyBlockNext[i] = 0;
     g_blockAt = GetTickCount64();
     g_blockNext = 0;
 }
 
 VH_API void blockGameInput(uint32_t what) { g_blockNext |= what; }
+
+VH_API void blockGameKey(int vk) {
+    if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6] |= 1ull << (vk & 63);
+}
 
 VH_API BOOL getPadState(VhPad* out) {
     if (!out) return FALSE;

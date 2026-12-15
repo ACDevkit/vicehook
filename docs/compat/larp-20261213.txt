@@ -1,0 +1,132 @@
+larp (LarpCity) 3384f9f (github.com/larpcity/larp, built from source), 2026-12-13; ViceHook v0.9.1 branch build; vicerpf 0.3.3 main build; NVIDIA GPU, Windows 11
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[10:36:17.562] ViceHook 0.9.0 in <mods>
+[10:36:18.976] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[10:36:19.037] natives bound: 6820
+[10:36:19.058] pattern pin: game+0x381A110
+[10:36:19.075] pattern unpin: game+0x205D410
+[10:36:19.091] pattern script_call: game+0x3DE1F10
+[10:36:19.103] pattern newobj: game+0x7CD470
+[10:36:19.115] pattern young_space: game+0xABCE178
+[10:36:19.115] pattern old_space: game+0xABCE1E8
+[10:36:19.143] pattern autosave_job: game+0x78B2680
+[10:36:19.248] tick on PLAYER_PED_ID at game+0x4504480
+[10:36:19.802] plugin ViceMenu.asi loaded
+[10:37:06.396] selftest: waiting for the player ped
+[10:37:06.396] selftest: player ped found, checking in 15 s
+[10:37:06.410] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[10:37:21.404] selftest PASS: lua: Garage loaded and running (1 mods, garage at 0)
+[10:37:21.404] selftest: no last car was waiting (the first run of this series)
+[10:37:24.605] selftest PASS: vehicle parts: a fresh banshee's parts are read from the game (149 parts: 00d34c67,0180c1fb,041746ac,04611880,04f82ca9,05f50f71,0750ac6a,08a9c1b0,09ad1256,0d4b6f95,13dfa405,16f1ee64,1753a9ca,1771567a,19acf96a,19e54102,1a0723f2,1b246f88,1c06d296,2090881b,216d337a,21e48fe9,22135ffc,232be68a,240dea09,2798da69,2954c7e7,2a8c06ef,2a99048e,2b2c47f5,2c725b6b,39c92275,3a402c7e,3a5e7f0c,3b633a84,3bb5c845,3c030f90,3f9feaf8,42f9fbfd,43ca0fe7,477493a9,4b253772,4b52fc69,4c4c75ac,502b23b2,50caf167,5131ca5f,547568b0,5b0f9aa0,5d9df3ec,5ecf4c3f,5f4312f0,61385e2c,61c49cb3,6571813f,66579eb2,670f8d4c,67258400,674d1aa8,67d53b08,...)
+[10:37:26.791] selftest PASS: vehicle parts: a banshee of another trim is made exactly another (remove + add) (of 1 spawned, one differed in 52 parts; after: missing ; extra )
+[10:37:28.289] selftest: picture trim-made-same
+[10:37:33.122] selftest PASS: vehicle parts: paint 1 set through ViceMenu shows in the list (paint 1 635d3720: not listed (a preset); new a094de29,aa7e2ef6; gone 43ca0fe7,f9c151ed)
+[10:37:33.653] selftest PASS: vehicle parts: paint 2 set through ViceMenu shows in the list (paint 2 72f3a38b: not listed (a preset); new 9224162f,ffda2d5f; gone 3c030f90,b1d09f25)
+[10:37:34.183] selftest PASS: vehicle parts: window tint set through ViceMenu shows in the list (window tint ca30c7b9: not listed (a preset); new 01bc9c32,19f49b7b,3d6b5b2b,83f17461,951d9c0c,c7962957,de6c6db6; gone )
+[10:37:34.716] selftest PASS: vehicle parts: rims set through ViceMenu shows in the list (rims 84750a17: listed; new 84750a17; gone 2090881b)
+[10:37:35.242] selftest PASS: vehicle parts: engine set through ViceMenu shows in the list (engine eab2ba57: listed; new eab2ba57; gone )
+[10:37:36.240] selftest PASS: vehicle parts: the neon kit's lights show in the list (neon option 3 (part ccb1ebde, listed): new 36ab438a,785f13e4,7ea2cfd7,ccb1ebde, gone )
+[10:37:36.715] selftest PASS: garage: Save this vehicle writes every part, marked full (0x4892BE1F9E76DE37 0 =2597077719,2718799445,122727530,2016870472,2495628390,3695887359,568627177,1717018290,1001769029,3315205035,3822667038,604891657,1855846884,2357970559,2759618567,4218867377,1876934463,4081047950,1973582667,1527749280,2406134383,571695100,2537892671,745692011,3413359538,37271797)
+[10:37:42.447] selftest: the Garage copy 0 ms: 0 missing, 0 extra; 500 ms: 0 missing, 0 extra; 1000 ms: 0 missing, 0 extra; 2000 ms: 0 missing, 0 extra; 3000 ms: 0 missing, 0 extra; 5000 ms: 0 missing, 0 extra; 
+[10:37:42.448] selftest PASS: garage: the spawned copy has exactly the saved car's parts (copy 1, 161 parts, saved 161; missing ; extra )
+[10:37:42.448] selftest PASS: garage: the player is put in the copy ()
+[10:37:44.509] selftest: picture saved-and-copy
+[10:37:55.002] selftest PASS: garage: F11 spawns the favourite with its parts (F11 bound 1, F9 bound 0, spawned 1, parts match 1)
+[10:37:57.409] selftest: out of the car by TASK_LEAVE_VEHICLE
+[10:37:58.401] selftest PASS: garage: keep my last car records it when the player gets out (out 1; last= 1 full 1, 161 parts, at 655.6 369.7 4.6, car at 655.6 369.7 4.6)
+[10:38:01.414] selftest PASS: garage: Reload Lua mods brings no second copy of the last car (spawns after the reload: 0)
+[10:38:20.650] selftest PASS: garage: far away, the last car waits; near, it comes back on the ground (0 spawns while 2 km away; then at 655.62 369.72 4.57, 12 s later 655.62 369.72 4.57; left at 655.64 369.71 4.57)
+[10:38:20.650] selftest PASS: garage: it has exactly its saved parts ()
+[10:38:22.187] selftest: picture last-car-at-night
+[10:38:27.185] selftest: garage.txt now: # Garage save file (README.md: "Save file"). Format 3.
+[10:38:27.185] selftest PASS: player ped and position (ped 8e255ad11d3506d4:000200036b1ee5d0 at 658.2 359.9 8.7)
+[10:38:27.185] selftest PASS: health (health 170 / 170)
+[10:38:27.297] selftest PASS: clock +1 hour (8 -> 9)
+[10:38:27.356] selftest PASS: teleport up 5 m (z 8.67 -> 14.69)
+[10:38:27.356] selftest PASS: heal (health 170 / 170)
+[10:38:27.356] selftest PASS: max wanted level read (6)
+[10:38:27.356] selftest PASS: waypoint query (not set)
+[10:38:27.757] selftest PASS: waypoint teleport (at 958.2 659.9 4.0, toward 958.2 659.9)
+[10:38:27.757] selftest PASS: waypoint teleport found the ground (at 958.2 659.9 4.0, toward 958.2 659.9)
+[10:38:27.757] selftest PASS: cash balance read ($5919)
+[10:38:27.930] selftest PASS: cash cheat (ran 1, $5919 -> $20000)
+[10:38:28.390] selftest PASS: spawn prop (prop_am_gurney_01a 8e255ad11d3506d4:0002003f6b1ee624)
+[10:38:29.036] selftest PASS: spawn ped (a_f_m_aa_corporate_formal_mixed_high_00 8e255ad11d3506d4:000200716b1ee625)
+[10:38:29.212] selftest PASS: spawn vehicle (banshee 8e255ad11d3506d4:000200766b1ee625)
+[10:38:29.722] selftest PASS: looks: in the spawned vehicle to paint it (paint 1 option 2)
+[10:38:29.722] selftest PASS: settings text reads back (57 rows, 0 bad)
+[10:38:29.730] selftest PASS: ViceMenu.ini written (852 bytes on disk, 852 expected)
+[10:38:29.732] selftest PASS: search (3 rows for "banshee")
+[10:38:29.958] selftest PASS: garage: save the painted vehicle and spawn it again with its looks (saved 1, spawned 8e255ad11d3506d4:0002008c6b1ee625)
+[10:38:30.193] selftest PASS: give one weapon (Duke 1922) (gave 1, HAS_PED_GOT_WEAPON 1)
+[10:38:30.212] selftest PASS: give a whole weapon group (8 of 8 Pistols)
+[10:38:30.364] selftest PASS: story: flow status (program 0xE95000000  runner type rec 0xE95BDD578 (hash 0x8976664462BD8B56)  state rec 0xE95C5B9D0  provider rec 0xE95BBF428)
+[10:38:30.526] selftest PASS: saved position: named, gone to, in the ini (0 -> 1 positions, back at 948.5 658.7 4.4 (saved 949.0 658.8 3.7), ini reads 1, 0 bad)
+[10:38:30.813] selftest PASS: landmark teleport (Adventures in Babysitting: at 658.5 359.7 9.5, landmark 658.5 359.7 4.7, ground 1)
+[10:38:31.512] selftest PASS: prop editor: the spawned prop moves up 1 m and turns 15 degrees (listed 1, z 3.01 -> 4.01, yaw 0.000 -> 0.262 rad (turned 15.0 deg))
+[10:38:31.513] ViceMenu: Saved 1 props as ViceMenu selftest.txt
+[10:38:31.701] ViceMenu: Loaded ViceMenu selftest: 1 of 1 props
+[10:38:31.849] selftest PASS: prop set: saved to a file, the prop deleted, loaded back where it was (saved 1 (129 bytes), deleted 1, loaded 1 at z 4.01 yaw 0.262 rad)
+[10:38:31.850] selftest PASS: performance part added without a fault (in a vehicle 1, engine part 0x21D5A89C added)
+[10:38:31.850] selftest PASS: keys kept from the game while open (Backspace Enter End Home Left Up Right Down Num 0 Num 2 Num 4 Num 5 Num 6 Num 8 Num * Num / F4 )
+[10:38:31.850] selftest PASS: NumLock as the menu sees it (NumLock on (GetKeyState 1), hint not shown)
+[10:38:31.858] selftest PASS: keys page: a key set in game is written to the ini (second Up key I, ini has up2=I)
+[10:38:31.866] selftest PASS: hotkey: F13 turns God mode on with the menu closed, saved, a taken key refused (god 1 after F13, F13 refused for a second item 1, ini has F13=God mode)
+[10:38:31.874] selftest PASS: update question: asked once, the answer kept, checks off (asked 1, answer 0, ini has checkUpdates=0, asked again 0)
+[10:38:31.879] selftest: clipboard after Copy for bug report: ViceHook 0.9.0 / Game build: 1794606036 (Xbox Series 1.0.2.1) / Layer: larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll) / Natives bound: 6820 / Patterns: 7 of 7 engine patterns resolved / Log: <mods>\ViceHook.log / 
+[10:38:31.879] selftest PASS: about: Copy for bug report puts the lines on the clipboard (selected 1, 263 chars, starts "ViceHook 0.9.0 / Gam")
+[10:38:31.879] selftest PASS: about page (ViceHook 0.9.0 | Game build: 1794606036 (Xbox Series 1.0.2.1) | Layer: larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll) | Natives bound: 6820 | Patt)
+[10:38:31.881] selftest PASS: a press made while an action runs doesn't run it again (#18) (ran 1 time(s))
+[10:38:32.169] selftest PASS: ViceMenu.ini changed on disk is read again, the garage kept (#17) (wrote 1, enterSpawned 1 -> 0, garage 0 -> 0)
+[10:38:34.754] selftest PASS: change model: the player is a new ped of the chosen model (on foot 1, ped 8e255ad11d3506d4:0002017c6b1ee62a model 05fe32fb3876d61d (want 05fe32fb3876d61d), own fbf1dae41545b75d parked 1)
+[10:38:34.754] selftest: picture change-model
+[10:38:37.912] selftest PASS: change model: back to the player's own character (own again 1, model fbf1dae41545b75d (own fbf1dae41545b75d), the model's ped gone 1)
+[10:38:38.398] selftest: menu open on the Player page for 60 s; paint 1 and the rims change every 8 s
+[10:38:46.437] selftest: paint 1 option 3, rims Davis Multi Crossed Wires Eight-sided Nut
+[10:38:54.435] selftest: paint 1 option 4, rims Flower Donk Rims
+[10:39:02.414] selftest: paint 1 option 5, rims Laced Up Snowflake Wire Tri-Wing
+[10:39:10.443] selftest: paint 1 option 6, rims Rebel Rims Classic 5 Rims
+[10:39:18.415] selftest: paint 1 option 7, rims Six Gun Muscle Rims
+[10:39:26.438] selftest: paint 1 option 8, rims Swooping Disc Rims
+[10:39:34.414] selftest: paint 1 option 9, rims 10s SUV Rims
+[10:39:38.446] selftest: showing keys page, NumLock off for 10 s
+[10:39:38.446] selftest: page Keys (23): | Select one, then press the new key | Open / close: F4 | Open / close, second key: none | Up: Num 8
+[10:39:48.474] selftest: showing about page for 10 s
+[10:39:48.474] selftest: page About (11): | ViceHook 0.9.0 | Game build: 1794606036 (Xbox Series  |     1.0.2.1) | Layer: larp (larp.exe; game image 
+[10:39:58.486] selftest: showing search "banshee" for 10 s
+[10:39:58.486] selftest: page Search (3): | Type a name: banshee_ | banshee | prop_am_ld_wb_decal_bravadobanshee
+[10:40:08.484] selftest: showing garage for 10 s
+[10:40:08.484] selftest: page Garage (saved vehicles) (1): | Save this vehicle (with the looks set here)
+[10:40:18.519] selftest: showing story for 10 s
+[10:40:18.519] selftest: page Story (7): | Flow status | Missions on offer: pass one | Arm a mission that starts by itself | Show armed missions
+[10:40:28.517] selftest: showing saved positions for 10 s
+[10:40:28.517] selftest: page Saved positions (2): | Save this position (type a name) | Save this position now
+[10:40:38.553] selftest: showing landmarks for 10 s
+[10:40:38.553] selftest: page Landmarks (mission starts) (149): | Adventures in Babysitting | Afternoon Delight | Amateur Hour | Ambulance Chaser
+[10:40:48.570] selftest: showing prop editor for 10 s
+[10:40:48.570] selftest: page Prop editor (5): | Spawn a prop | Edit: prop_am_gurney_01a | Save these props as a set | Load a set
+[10:40:58.573] selftest: showing performance parts for 10 s
+[10:40:58.573] selftest: page Performance parts (6): | Engine | Transmission | Brakes | Suspension
+[10:41:08.611] selftest: showing change model for 10 s
+[10:41:08.611] selftest: page Change model (10): | Save first: missions expect your own character | A save made as a model may load another lead | Back to my own character | Ambient women
+[10:41:18.618] selftest: showing zh-CN main page for 10 s
+[10:41:18.618] selftest: page ViceMenu (13): | 玩家 | 武器 | 载具 | 生成
+[10:41:28.648] selftest: done: 55 PASS, 0 FAIL; ViceHook 0.9.0; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[10:41:28.648] ViceMenu: ViceHook 0.9.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

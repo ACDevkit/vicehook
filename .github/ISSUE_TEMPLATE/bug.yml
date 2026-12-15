@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in ViceHook or ViceMenu doesn't work
+body:
+  - type: textarea
+    id: about
+    attributes:
+      label: ViceMenu's About page (0.7.0 and newer)
+      description: ViceMenu → About → Copy for bug report, then paste here. It fills in the three fields below; leave it empty on older versions.
+      render: text
+  - type: input
+    id: vicehook
+    attributes:
+      label: ViceHook version
+      description: The first line of ViceHook.log, such as "ViceHook 0.9.1 (release 1a2b3c4) in C:\...\mods".
+    validations:
+      required: true
+  - type: input
+    id: layer
+    attributes:
+      label: Layer and its version
+      description: VIctory, larp (which build or commit), darner, a fork, Wine/Proton...
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game build
+      description: ViceHook.log's "game image at ... build N" line.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did your ViceHook.dll come from?
+      options:
+        - A ViceHook release (install.bat or the zip)
+        - It came with another mod (say which below)
+        - I built it myself
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you did just before
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: ViceHook.log
+      description: The whole file, from the mods folder beside ViceHook.dll (ViceConsole.log too if you used the console).
+      render: text
+    validations:
+      required: true

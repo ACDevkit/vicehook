@@ -1,0 +1,45 @@
+name: Compatibility report
+description: ViceMenu's self-test under a layer (or a game build) that docs/COMPAT.md does not list yet, or a new version of one it does.
+title: "Compat: <layer> <version>"
+labels: [compat]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Put an empty file named `ViceMenu.selftest` beside `ViceMenu.asi`, start the game under your layer and load a story
+        save. The self-test runs once you are in the world (it moves you, spawns things and changes the time: use a copy of
+        your save) and ends with a `selftest: done` line in `ViceHook.log`. Delete `ViceMenu.selftest` afterwards.
+  - type: input
+    id: layer
+    attributes:
+      label: Layer and version
+      description: Name, version or commit, and where you got it (the project's own release page or repository).
+      placeholder: "darner v2026.12.12.03, from git.gtahub.st/TrustNo1/Darner releases"
+    validations:
+      required: true
+  - type: input
+    id: summary
+    attributes:
+      label: The self-test's last line
+      description: The `selftest: done` line from ViceHook.log, whole.
+      placeholder: "selftest: done: <n> PASS, 0 FAIL; ViceHook 0.9.1 release 1a2b3c4; game build 1794606036 (Xbox Series 1.0.2.1); layer ..."
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      placeholder: "NVIDIA RTX 4070, 591.44"
+  - type: textarea
+    id: log
+    attributes:
+      label: ViceHook.log
+      description: The whole file. It has your folders' paths in it; replace your user name if you like.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What did not work, a FAIL you can explain, a screenshot.

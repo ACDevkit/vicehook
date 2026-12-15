@@ -1,0 +1,5 @@
+// ViceMenu.asi's version info (src/versioninfo.rch).
+#define VH_FILE_DESCRIPTION  "ViceMenu, the menu that comes with ViceHook"
+#define VH_INTERNAL_NAME     "ViceMenu"
+#define VH_ORIGINAL_FILENAME "ViceMenu.asi"
+#include "../src/versioninfo.rch"
