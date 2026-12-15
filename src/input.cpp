@@ -200,7 +200,8 @@ BYTE trigger(int16_t v) { return static_cast<BYTE>(v <= 0 ? 0 : v >> 7); }      
 // ---------------------------------------------------------------------------
 // Every pad, merged: buttons ORed, triggers and each stick from the pad that
 // pushes it furthest. Polling an empty XInput slot is slow (about a
-// millisecond), so empty slots are only looked at again every two seconds.
+// millisecond), so empty slots are only looked at again every two seconds,
+// and not all in the same frame.
 // ---------------------------------------------------------------------------
 XINPUT_STATE g_padState[XUSER_MAX_COUNT];
 bool g_padOn[XUSER_MAX_COUNT];
@@ -238,12 +239,21 @@ void pollPads() {
 void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
+    // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second
+    // apart: they all go empty together, and asked together they cost one frame about 4 ms every 2 s, a hitch on a
+    // steady beat for anyone with no Xbox pad (Kerosene issue #119). After that each keeps its own 2 s beat, so no
+    // frame pays for more than one.
+    ULONGLONG spread = 0;
     if (g_pad)
         for (DWORD i = 0; i < XUSER_MAX_COUNT; i++) {
             if (!g_padOn[i] && now < g_padRetry[i]) continue;
             g_padOn[i] = g_pad(i, &g_padState[i]) == ERROR_SUCCESS;
-            if (!g_padOn[i]) g_padRetry[i] = now + 2000;
-            else merge(g_padState[i].Gamepad);
+            if (!g_padOn[i]) {
+                g_padRetry[i] = now + 2000 + spread;
+                spread += 500;
+            } else {
+                merge(g_padState[i].Gamepad);
+            }
         }
     sdlFind(now);
     for (int i = 0; i < kSdlMax; i++) {
