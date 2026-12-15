@@ -1,0 +1,6 @@
+// The loader's version info, xinput1_4.dll (src/versioninfo.rch). It names ViceHook, not Microsoft: this file stands in
+// for the system's xinput1_4.dll beside a layer's program and says so.
+#define VH_FILE_DESCRIPTION  "ViceHook loader: loads ViceHook.dll and passes XInput calls on to the system's xinput1_4.dll"
+#define VH_INTERNAL_NAME     "ViceHookLoader"
+#define VH_ORIGINAL_FILENAME "xinput1_4.dll"
+#include "../src/versioninfo.rch"

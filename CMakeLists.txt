@@ -81,6 +81,15 @@ if(VICEHOOK_RELEASE)
   target_compile_definitions(ViceHook PRIVATE VH_RELEASE=1)
 endif()
 
+# Kerosene's build: the loader for a layer with no mods folder of its own (larp, Nerr, VODKA). xinput1_4.dll beside the
+# layer's program hands every XInput call on to the system's and loads ViceHook.dll from the mods folder
+# (loader/xinput1_4.cpp; VODKA: only the mods folder beside vodka.exe). Kerosene's build_vicehook_only.cmd builds this
+# and ViceHook, nothing else: ViceMenu is not part of Kerosene.
+add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def loader/xinput1_4.rc)
+target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4)
+target_compile_options(ViceHookLoader PRIVATE /W4)
+
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
 target_include_directories(ViceMenu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
