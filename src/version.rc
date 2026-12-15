@@ -1,0 +1,5 @@
+// ViceHook.dll's version info (src/versioninfo.rch).
+#define VH_FILE_DESCRIPTION  "ViceHook, a script hook that loads plugins into GTA VI's story mode"
+#define VH_INTERNAL_NAME     "ViceHook"
+#define VH_ORIGINAL_FILENAME "ViceHook.dll"
+#include "versioninfo.rch"

@@ -1,0 +1,36 @@
+// The version info Windows shows for a file (Properties > Details), shared by src/version.rc (ViceHook.dll) and
+// menu/version.rc (ViceMenu.asi), which define VH_FILE_DESCRIPTION, VH_INTERNAL_NAME and VH_ORIGINAL_FILENAME first.
+// A DLL that names no publisher, product or version is one of the things antivirus engines count against it.
+// Plain ASCII only: the resource compiler reads the system's code page.
+#include <winver.h>
+#include "vh_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION     VH_VERSION_MAJOR, VH_VERSION_MINOR, VH_VERSION_PATCH, 0
+ PRODUCTVERSION  VH_VERSION_MAJOR, VH_VERSION_MINOR, VH_VERSION_PATCH, 0
+ FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+ FILEFLAGS       0x0L
+ FILEOS          VOS_NT_WINDOWS32
+ FILETYPE        VFT_DLL
+ FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Ethan Aldrich and the ViceHook contributors"
+            VALUE "FileDescription",  VH_FILE_DESCRIPTION
+            VALUE "FileVersion",      VH_VERSION_TEXT
+            VALUE "InternalName",     VH_INTERNAL_NAME
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Ethan Aldrich. MIT License."
+            VALUE "OriginalFilename", VH_ORIGINAL_FILENAME
+            VALUE "ProductName",      "ViceHook"
+            VALUE "ProductVersion",   VH_VERSION_TEXT
+            VALUE "Comments",         "Open source: https://github.com/0x000NULL/vicehook"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

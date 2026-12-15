@@ -42,8 +42,22 @@ target_include_directories(lua54 PUBLIC ${lua_SOURCE_DIR}/src)
 # The stock interpreter, source unchanged, to run a mod's offline tests (template-lua/README.md): build/Release/lua.exe
 add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
 
+# The version info Windows shows for ViceHook.dll and ViceMenu.asi (src/versioninfo.rch): the version is read from
+# kHookVersion in src/core.cpp, the one place it is set, into build/generated/vh_version.h.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/src/core.cpp VH_VERSION_LINE
+  REGEX "^constexpr uint32_t kHookVersion = 0x[0-9A-Fa-f]+")
+if(NOT VH_VERSION_LINE MATCHES "= 0x([0-9A-Fa-f][0-9A-Fa-f])([0-9A-Fa-f][0-9A-Fa-f])([0-9A-Fa-f][0-9A-Fa-f])([^0-9A-Fa-f]|$)")
+  message(FATAL_ERROR "src/core.cpp: no 'constexpr uint32_t kHookVersion = 0xMMmmpp;' line to take the version from")
+endif()
+math(EXPR VH_VERSION_MAJOR "0x${CMAKE_MATCH_1}" OUTPUT_FORMAT DECIMAL)
+math(EXPR VH_VERSION_MINOR "0x${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
+math(EXPR VH_VERSION_PATCH "0x${CMAKE_MATCH_3}" OUTPUT_FORMAT DECIMAL)
+configure_file(src/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_version.h @ONLY)
+
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp)
+add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp
+  src/version.rc)
+target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 # Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which release.ps1
@@ -68,7 +82,8 @@ if(VICEHOOK_RELEASE)
 endif()
 
 # The bundled cheat menu: ViceMenu.asi
-add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp)
+add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
+target_include_directories(ViceMenu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # ViceHook.dll is delay-loaded: under an older ViceHook.dll, or another project's build, ViceMenu still loads and says
 # what that DLL lacks (menu.cpp, DllMain). A plain import fails the load with Windows error 127, and nothing shows in game.
 target_link_libraries(ViceMenu PRIVATE ViceHook lua54 delayimp)

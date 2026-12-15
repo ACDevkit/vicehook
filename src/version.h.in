@@ -1,0 +1,8 @@
+// Made by CMake from src/version.h.in when it configures (build/generated/vh_version.h): ViceHook's version for the
+// version info of ViceHook.dll and ViceMenu.asi (src/version.rc, menu/version.rc). The number comes from kHookVersion in
+// src/core.cpp, the one place the version is set (tools/release.ps1 checks it there), so it is read when CMake
+// configures, as the commit is: configure again after changing it (release.ps1 always does).
+#define VH_VERSION_MAJOR @VH_VERSION_MAJOR@
+#define VH_VERSION_MINOR @VH_VERSION_MINOR@
+#define VH_VERSION_PATCH @VH_VERSION_PATCH@
+#define VH_VERSION_TEXT "@VH_VERSION_MAJOR@.@VH_VERSION_MINOR@.@VH_VERSION_PATCH@"
