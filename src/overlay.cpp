@@ -989,6 +989,18 @@ bool (*g_toastsSeen)() = toastsSeen;
 // The overlay's own picture, as it goes to the window: ViceOverlay.png beside ViceHook.dll (premultiplied BGRA, the
 // part with something drawn on it, at its place in the game window logged). For pictures of the menu: a capture of
 // the game window doesn't see the overlay, and a capture of the screen would take whatever else is on it.
+// WDA_EXCLUDEFROMCAPTURE is Windows 10 2004 (build 19041) and later; before it, Windows takes it as WDA_MONITOR, which
+// shows the window black in captures and could black out a scaler's picture.
+bool canExcludeFromCapture() {
+    static const bool yes = [] {
+        using Fn = LONG(WINAPI*)(OSVERSIONINFOW*);
+        auto get = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+        OSVERSIONINFOW v{sizeof(v)};
+        return get && get(&v) == 0 && (v.dwMajorVersion > 10 || (v.dwMajorVersion == 10 && v.dwBuildNumber >= 19041));
+    }();
+    return yes;
+}
+
 void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
     std::wstring path = vhDir() + L"\\ViceOverlay.png";
     IWICBitmap* bmp = nullptr;
@@ -1087,6 +1099,7 @@ DWORD WINAPI overlayThread(void*) {
     ULONGLONG raisedAt = 0, scalerAt = 0;
     HWND scaler = nullptr, loggedScaler = nullptr;
     bool excluded = false;                        // the overlay kept out of capture by us (a scaler), not by a plugin
+    bool excludeRefusedSaid = false;              // Windows refused it: said once, not every second
     std::vector<Item> painted;                    // the list the picture shows (Direct2D)
     std::vector<dirty::Box> paintedBoxes, boxes;  // its items' boxes; the new list's
     bool repaintAll = false;                      // the last paint failed: the whole window next
@@ -1180,10 +1193,13 @@ DWORD WINAPI overlayThread(void*) {
             const DWORD kExclude = 0x00000011;  // WDA_EXCLUDEFROMCAPTURE (Windows 10 2004 and later)
             DWORD cur = 0;
             GetWindowDisplayAffinity(overlay, &cur);
-            if (scaler && cur != kExclude) {
+            if (scaler && cur != kExclude && canExcludeFromCapture()) {
                 if (SetWindowDisplayAffinity(overlay, kExclude)) excluded = true;
-                else vhLog("overlay: Windows refused to keep the overlay out of capture (error %lu): the scaler can show "
-                           "the menu twice", static_cast<unsigned long>(GetLastError()));
+                else if (!excludeRefusedSaid) {
+                    excludeRefusedSaid = true;
+                    vhLog("overlay: Windows refused to keep the overlay out of capture (error %lu): the scaler can show "
+                          "the menu twice (said once)", static_cast<unsigned long>(GetLastError()));
+                }
             } else if (!scaler && excluded) {
                 if (cur == kExclude) SetWindowDisplayAffinity(overlay, 0);  // WDA_NONE (a plugin can set it again)
                 excluded = false;
@@ -1243,6 +1259,7 @@ DWORD WINAPI overlayThread(void*) {
             if (!freshDib) {
                 vhLog("overlay: could not make a %dx%d picture (error %lu)", bw, bh,
                       static_cast<unsigned long>(GetLastError()));
+                repaintAll = true;  // the size is recorded as painted: the next pass must paint it all, not a part
                 continue;
             }
             SelectObject(mem, freshDib);  // before deleting the old one: a selected bitmap cannot be deleted

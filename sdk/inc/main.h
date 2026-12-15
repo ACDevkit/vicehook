@@ -35,6 +35,7 @@ VH_API BOOL nativeExists(uint64_t id);
 // ---- Keyboard and pad -----------------------------------------------------
 // Called on the script thread for each key transition while the game window
 // has focus. Same signature as Script Hook V's KeyboardHandler. Pad buttons
+// also arrive while the game is in plain view behind another program (gameInView). Pad buttons
 // (see getPadState: XInput, and SDL 3 under larp) arrive here too, as VK_GAMEPAD_A ... VK_GAMEPAD_VIEW
 // (winuser.h): A B X Y, the shoulders, the triggers, the d-pad, Menu and View.
 // No keys reach plugins while ViceHook's console is open.

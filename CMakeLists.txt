@@ -46,6 +46,7 @@ add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
 # kHookVersion in src/core.cpp, the one place it is set, into build/generated/vh_version.h.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/src/core.cpp VH_VERSION_LINE
   REGEX "^constexpr uint32_t kHookVersion = 0x[0-9A-Fa-f]+")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/core.cpp)  # a version bump reconfigures by itself
 if(NOT VH_VERSION_LINE MATCHES "= 0x([0-9A-Fa-f][0-9A-Fa-f])([0-9A-Fa-f][0-9A-Fa-f])([0-9A-Fa-f][0-9A-Fa-f])([^0-9A-Fa-f]|$)")
   message(FATAL_ERROR "src/core.cpp: no 'constexpr uint32_t kHookVersion = 0xMMmmpp;' line to take the version from")
 endif()

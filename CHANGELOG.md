@@ -68,6 +68,23 @@
 - **Example: [examples/phone-app/](examples/phone-app/)**, an app of a plugin's own on the phone, end to end: the
   plugin adds the tile and tells the UI when it has focus, and `tools/make_mod.py` makes the UI mod (the tile's name,
   select opens a screen, Back returns to the home screen) from stock layout files converted with vicerpf.
+- **Pads: no 4 ms hitch every 2 s without an Xbox pad.** Empty XInput slots are asked again half a second apart
+  instead of all in one frame (Kerosene issue #119). By ACDevkit.
+- **Version info on ViceHook.dll and ViceMenu.asi** (Properties > Details: product, version, publisher, licence,
+  source), read from `kHookVersion` in `src/core.cpp` when CMake configures (CMake reconfigures when it changes). By ACDevkit.
+- **Fix: the game greyed out as "not responding" while a menu was open.** The overlay window had the game's window
+  as its owner, which tied the overlay thread's input to the game's; it now has none (found by DeVerino-DVR,
+  [Kerosene issue #47](https://github.com/ACDevkit/Kerosene/issues/47)). By ACDevkit.
+- **Overlay: on the game in front, or in plain view.** Which window it covers is decided on every pass; with another
+  program in front (Discord on a second monitor) and nothing of it over the game, the overlay stays, toasts count as
+  seen and pad buttons reach plugins (keyboard keys only with the game in front); `gameInView()` says so. Physical
+  pixels (per-monitor DPI) on any monitor (an `overlay-legacy-dpi.txt` file beside `ViceHook.dll` turns that off);
+  `ViceHook.log` says where it went and why a drawn menu isn't shown. By ACDevkit.
+- **Overlay: not shown twice under Lossless Scaling or Magpie.** Kept out of their capture (Windows 10 2004 and
+  later) and drawn over their scaled picture (Kerosene issue #61); raised to the top only when another window covers
+  it. By ACDevkit.
+- **Overlay: repainted only where it changed** (`src/overlay_dirty.h`, `dirtytest`), into a software Direct2D target;
+  `perf_log` times the repaints. By ACDevkit.
 
 ## 0.9.1 (2026-12-13)
 

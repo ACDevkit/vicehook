@@ -488,7 +488,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   GitHub 上给仓库加上 `vicehook` 主题，就会列在 [github.com/topics/vicehook](https://github.com/topics/vicehook)。
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
   CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
-  游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`luatest.exe`、
+  游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`dirtytest.exe`（覆盖层只重绘变化部分的逻辑）、`settingstest.exe`、`luatest.exe`、
   `oldhost.exe`（在 ViceHook 0.2.0 的替身下，ViceMenu 只显示提示而不显示菜单；在不是 ViceHook 的 DLL 下拒绝加载）、
   `tools/langcheck.py`，用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
   自己的测试，以及 `tests\installtest.ps1`：像 `install.bat` 那样用 Windows PowerShell 5.1 在虚构的 mods 文件夹上运行
@@ -509,6 +509,10 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   构建移植的 `getHookKey`、`setHookKey`、`requestPluginReload`、`setPerfLog` 和 `ViceHook.ini` 格式（0.9.1）。
 - Cosatal（Leonida Undead）：`ViceHookOnLoad` 的名称和调用时机（ssyst3mfr/leonida-undead#4，0.9.1）。
 - Woovie：在 Direct2D 没有 DC 目标时以软件绘制，用于 Wine（#8，并入 0.6.0）。
+- ACDevkit（Kerosene 的 ViceHook 构建）：覆盖层窗口不再以游戏窗口为所有者（游戏不再因此显示为“未响应”变灰）；覆盖前台的
+  游戏窗口，按各显示器的 DPI 以物理像素绘制（`ViceHook.dll` 旁放一个空的 `overlay-legacy-dpi.txt` 可关闭）；另一程序在前台
+  但未遮挡游戏时覆盖层仍显示；不被 Lossless Scaling 和 Magpie 捕获并画在其缩放画面上；只重绘变化的部分；还有空 XInput
+  槽位错开询问和 DLL 版本信息（尚未发布）。
 - Geckomacabre：金钱、载具外观和移动的研究笔记（#10）。
 - YorangSama：第一个中文翻译（#2），在 vicehook-zh 中继续。
 - sdelectron：larp 下标记点传送崩溃的报告（#9）。
