@@ -1,11 +1,14 @@
 # Kerosene's ViceHook build
 
 This branch (`larp-support` on ACDevkit/vicehook; the name is from when it began as larp support) is the ViceHook that
-Kerosene ships: upstream [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) `main`, plus one thing of
+Kerosene ships: upstream [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) `main`, plus two things of
 Kerosene's own:
 
 - `loader/` (target `ViceHookLoader`, `xinput1_4.dll`): the loader for larp, Nerr and VODKA (under `vodka.exe`, only
   the `mods` folder beside it), which upstream doesn't ship.
+- `createTextureFromPixels` / `setTexturePixels` (src/overlay.cpp, sdk/inc/main.h; Kerosene 0.13.0's Vehicle
+  Pictures): a picture drawn from pixels in memory, no file, on both the Direct2D and the software path. To be offered
+  upstream as a pull request.
 
 Everything else is upstream's. Kerosene's own ViceHook work went upstream as pull requests
 [#51](https://github.com/0x000NULL/vicehook/pull/51), [#52](https://github.com/0x000NULL/vicehook/pull/52),
