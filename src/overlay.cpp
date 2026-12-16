@@ -8,10 +8,14 @@
 // full screen), so the window shows above the game. It is hidden whenever the
 // draw list is empty, so it costs nothing while no menu is open.
 //
-// The window has no owner. Owned by the game's window, made on this thread,
-// it attached the two threads' input, and while it repainted Windows took the
-// game for "not responding" and greyed it out: a black or white screen with
-// only the menu, and freezes (Kerosene issue #47, found by DeVerino-DVR).
+// The window has no owner on Windows. Owned by the game's window, made on this
+// thread, it attached the two threads' input, and while it repainted Windows
+// took the game for "not responding" and greyed it out: a black or white screen
+// with only the menu, and freezes (Kerosene issue #47, found by DeVerino-DVR).
+// Under Wine's X11 driver (native X11, XWayland, Gamescope), DWM doesn't exist
+// and an unowned topmost window gets _NET_WM_STATE_ABOVE without
+// WM_TRANSIENT_FOR, so EWMH window managers stack a borderless-fullscreen game
+// (_NET_WM_STATE_FULLSCREEN) above it; there, the game window is its owner.
 //
 // Which window it covers is decided on every pass, not once: the window in
 // front, when it is one of this process's (a game that swaps its window, or has
@@ -893,11 +897,25 @@ bool setPerMonitorDpi() {
     return fn && fn(reinterpret_cast<HANDLE>(static_cast<intptr_t>(-4))) != nullptr;
 }
 
-// No owner (see the top of this file): an owner on another thread attaches the two threads' input. Topmost keeps it
-// above the game; it is hidden while the game isn't in view.
-HWND makeOverlay(HINSTANCE inst) {
+// Wine with its X11 driver (winex11.drv: native X11, XWayland, Gamescope), not Proton's native Wayland driver
+// (winewayland.drv). On Windows, ntdll has no wine_get_version; GetModuleHandleW never loads a DLL.
+bool wineX11() {
+    static const bool yes = [] {
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        if (!nt || !GetProcAddress(nt, "wine_get_version")) return false;
+        if (GetModuleHandleW(L"winewayland.drv") != nullptr) return false;
+        char v[8] = {};
+        const DWORD n = GetEnvironmentVariableA("PROTON_ENABLE_WAYLAND", v, sizeof(v));
+        return !(n == 1 && v[0] == '1');
+    }();
+    return yes;
+}
+
+// No owner on Windows (see the top of this file): an owner on another thread attaches the two threads' input. Under
+// Wine's X11 driver, owning it to the game window sets WM_TRANSIENT_FOR so it stays above borderless fullscreen.
+HWND makeOverlay(HINSTANCE inst, HWND owner) {
     const DWORD ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
-    HWND w = CreateWindowExW(ex, L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
+    HWND w = CreateWindowExW(ex, L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr, inst, nullptr);
     if (!w) vhLog("overlay: could not create the window (error %lu)", static_cast<unsigned long>(GetLastError()));
     return w;
 }
@@ -1205,7 +1223,7 @@ DWORD WINAPI overlayThread(void*) {
             if (!paintOn) continue;
         } else if (want != target || !overlay || !IsWindow(overlay)) {
             if (overlay) DestroyWindow(overlay);
-            overlay = makeOverlay(wc.hInstance);
+            overlay = makeOverlay(wc.hInstance, wineX11() ? want : nullptr);
             shown = false;
             excluded = false;  // a new window starts visible to capture
             scalerAt = 0;      // and is checked for a scaler at once

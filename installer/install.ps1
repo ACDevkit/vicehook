@@ -87,6 +87,10 @@ $official = @{
     '79bcddb8c42eddfab84b9ce0a6b821bde4d10cd8086d9486314fc03469899492' = 'ViceMenu.asi 0.9.0'
     'c9ae4e5ced8bfedee8fc0d67368f4afb9c897617d7a53eb7aa0c94e45fbcf7ea' = 'ViceHook.dll 0.9.1'
     '426dd66b044658fd442bd3ede30814c69459650349499201bbd20327bbdf79de' = 'ViceMenu.asi 0.9.1'
+    'cff9d6d2a8a3e9999db6e93fe8c7d5f8e27f4dbb9f1ccacd666eaac42fa960bf' = 'ViceHook.dll 0.10.0'
+    'a3ba4a9fc2ba8653cb9dd162f6d7d61c78aabeb86baa28b32fe8c7b4d1ff9552' = 'ViceMenu.asi 0.10.0'
+    '12ac223233cce38eee97a0dc7c6c48bf5e71544c02b370b1b7abf786e55c2e32' = 'ViceHook.dll 0.10.1'
+    '659bb6c4c77180221fc17cf387d4f323c910ef39299521c6c76aab950f0f8ee7' = 'ViceMenu.asi 0.10.1'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it
@@ -369,8 +373,8 @@ foreach ($dir in @($targets.Keys)) {
             $newer = $true
         }
         else {
-            # Official 0.3.2 has no getPadState; the fork's 0.3.2 builds do
-            $kind = if ($v -in '0.3.3', '0.3.4' -or ($v -eq '0.3.2' -and $pe.Names -contains 'getPadState')) { "a build of ACDevkit's fork (ViceHook $v)" }
+            # Official 0.3.2 has no getPadState; the fork's 0.3.2 builds do. Official never had 0.3.3 to 0.3.5 (Kerosene 0.12's is 0.3.5)
+            $kind = if ($v -in '0.3.3', '0.3.4', '0.3.5' -or ($v -eq '0.3.2' -and $pe.Names -contains 'getPadState')) { "a build of ACDevkit's fork (ViceHook $v)" }
                     elseif ($pe.Names -like 'vise_compat*') { "VISE's compatibility shim" }
                     elseif ($v -ne 'unknown' -and $versions -contains $v) { "a rebuild of ViceHook $v" }
                     elseif ($v -ne 'unknown') { "an unofficial ViceHook $v" }
@@ -477,5 +481,8 @@ if ($files) {
 Write-Host ""
 if ($DryRun) { Write-Host "Dry run: nothing was changed." }
 elseif ($changed) { Write-Host "Changed:"; $changed | ForEach-Object { Write-Host "  $_" } }
+if ($changed -and -not $DryRun -and -not $failed) {
+    Write-Host "`nLike ViceHook? A star on GitHub helps other players find it: https://github.com/0x000NULL/vicehook"
+}
 elseif (-not $failed) { Write-Host "Nothing changed: every folder already has this version$(if ($newer) { ' or a newer one' })." }
 if ($failed) { Write-Host "$failed file(s) not installed: see above."; exit 1 }

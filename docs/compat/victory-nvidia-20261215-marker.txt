@@ -1,0 +1,43 @@
+VIctory-NVIDIA c71899d, 2026-12-15; ViceHook main 622af07 (dev; before #51-#54); ViceMenu.selftest = marker
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[10:18:22.891] ViceHook 0.9.1 (dev 622af07) in <mods>
+[10:18:23.266] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[10:18:23.266] natives bound: 6820
+[10:18:23.282] pattern pin: game+0x381A110
+[10:18:23.296] pattern unpin: game+0x205D410
+[10:18:23.308] pattern script_call: game+0x3DE1F10
+[10:18:23.318] pattern newobj: game+0x7CD470
+[10:18:23.332] pattern young_space: game+0xABCE178
+[10:18:23.332] pattern old_space: game+0xABCE1E8
+[10:18:23.363] pattern autosave_job: game+0x78B2680
+[10:18:23.498] tick on PLAYER_PED_ID at game+0x4504480
+[10:18:24.180] plugin ViceMenu.asi loaded
+[10:18:51.702] selftest: waiting for the player ped
+[10:18:51.702] selftest: player ped found, checking in 15 s
+[10:18:51.718] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[10:19:06.883] selftest PASS: marker: mapMarkerAdd gives an id, and the game has the marker there (id 3586, 0.0 m from where it was put)
+[10:19:06.883] selftest PASS: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[10:19:09.817] selftest PASS: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 19713, 0.0 m from the ped)
+[10:19:10.333] selftest PASS: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[10:19:10.333] selftest PASS: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 20993, said 1; a name for an id not given said 0)
+[10:19:10.333] selftest: marker: on the map for 20 s: 60 m north a pin (id 3586), on the ped a blue dot (id 19713), 60 m east a pink dot (id 20481), 60 m west a house (id 20737)
+[10:19:30.364] selftest PASS: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[10:19:30.364] selftest: done (part): 6 PASS, 0 FAIL; ViceHook 0.9.1 dev 622af07; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[10:19:30.365] ViceMenu: ViceHook 0.9.1 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

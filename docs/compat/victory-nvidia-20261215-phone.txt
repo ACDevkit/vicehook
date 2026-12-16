@@ -1,0 +1,43 @@
+VIctory-NVIDIA c71899d, 2026-12-15; ViceHook main 622af07 (dev; before #51-#54); ViceMenu.selftest = phone
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[10:16:01.583] ViceHook 0.9.1 (dev 622af07) in <mods>
+[10:16:01.972] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[10:16:01.972] natives bound: 6820
+[10:16:01.988] pattern pin: game+0x381A110
+[10:16:02.001] pattern unpin: game+0x205D410
+[10:16:02.014] pattern script_call: game+0x3DE1F10
+[10:16:02.026] pattern newobj: game+0x7CD470
+[10:16:02.038] pattern young_space: game+0xABCE178
+[10:16:02.038] pattern old_space: game+0xABCE1E8
+[10:16:02.066] pattern autosave_job: game+0x78B2680
+[10:16:02.178] tick on PLAYER_PED_ID at game+0x4504480
+[10:16:02.855] plugin ViceMenu.asi loaded
+[10:16:30.847] selftest: waiting for the player ped
+[10:16:30.847] selftest: player ped found, checking in 15 s
+[10:16:30.862] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[10:17:06.121] selftest PASS: phone: phoneAppAdd takes a tile (added, shown 0 times)
+[10:17:32.671] selftest PASS: phone: the tile is in the list once the phone is open (shown 1 times; INPUT_PHONE 4CF871D0 set on pad 1 (try 2), the native said 1)
+[10:17:52.670] selftest: phone: frames a second over 20 s: 19.4 without a tile, 16.1 with one (phone closed), 16.6 with the phone open
+[10:17:56.125] selftest PASS: phone: the tile takes focus, and ITEM_FOCUSED carries its id (focus 56485401 after: DOWN>1A7E17BC DOWN>C55F9698 DOWN>C55F9698 RIGHT>A4FEB6F7 RIGHT>56485401)
+[10:17:56.818] selftest PASS: phone: selecting the tile is reported on its id (ITEM_SELECTED E15DE0A1 while 56485401 had focus)
+[10:17:57.521] selftest PASS: phone: the home screen still works after the select (focus A4FEB6F7 after a move left)
+[10:17:57.521] selftest PASS: phone: phoneAppRemove takes it off ()
+[10:17:58.521] selftest: done (part): 6 PASS, 0 FAIL; ViceHook 0.9.1 dev 622af07; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[10:17:58.521] ViceMenu: ViceHook 0.9.1 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

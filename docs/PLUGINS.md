@@ -1,0 +1,142 @@
+# Writing plugins
+
+For most mods a Lua mod is enough. You don't need a compiler for one. See
+[Lua mods in the README](../README.md#lua-mods). A C++ plugin is for what Lua can't get to. That's the overlay, raw
+engine access or your own threads.
+
+The SDK is `sdk/inc` plus `ViceHook.lib`. Both are in the release zip under `SDK/`.
+
+To start a plugin, copy [template/](../template/). It's also on GitHub as the template repo
+[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template). It's a CMake project. It builds
+`MyPlugin.asi` with its own copy of the SDK. It opens a one-item menu on F12 ("Heal me"). ViceMenu doesn't have a
+menu API for C++ plugins, so the template draws its own menu.
+
+[examples/phone-app/](../examples/phone-app/) puts an app of your own on the in-game phone. It has a plugin that adds
+the tile with `phoneAppAdd`. It also has a script that makes the UI mod for the app's name and screen from your own
+game files.
+
+```cpp
+#include "natives.h"   // includes main.h, types.h, nativecaller.h
+
+void scriptMain() {
+    for (;;) {
+        Ped me = PLAYER::PLAYER_PED_ID();
+        Vector3 p = ENTITY::GET_ENTITY_COORDS(me, FALSE);
+        char text[64];
+        snprintf(text, sizeof(text), "%.1f %.1f %.1f", p.x, p.y, p.z);
+        drawRect(0.40f, 0.01f, 0.20f, 0.03f, 0x101418E0);
+        drawText(text, 0.50f, 0.014f, 0.018f, 0xFFFFFFFF, 1);
+        WAIT(0);
+    }
+}
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) scriptRegister(module, scriptMain);
+    if (reason == DLL_PROCESS_DETACH) scriptUnregister(module);
+    return TRUE;
+}
+```
+
+Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`.
+
+Since 0.9.1, a plugin can export `void ViceHookOnLoad()` (`extern "C"`). ViceHook calls it right after loading the
+plugin. It's for work that `DllMain` isn't allowed to do, like starting a process. Don't call natives in it.
+`main.h` says which thread it runs on.
+
+## Exports
+
+| Export | |
+|---|---|
+| `scriptRegister(module, main)` / `scriptUnregister(module)` | a script's main runs as a fiber on the game's script update thread |
+| `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
+| `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
+| `nativeExists(id)` | whether the id was found in the running game |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (also while the game is in plain view behind another program) (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
+| `flowRun(line, out, cap)` | the console's `flow` command (`line` is what follows `flow`); output lines in `out`; 1 when none is an error; build 1.0.2.1, script thread only; since 0.6.0 |
+| `getFlowState(&flow)`, `setFlowRunning(run)`, `getFlowActiveNodes(out, cap)` | the story flow without reading `flowRun`'s text: IsRunning, whether the runner ticks (it doesn't while a mission is in progress), whether a jump is busy, the active nodes' count and ids (-1 when it can't tell); StopFlow / StartFlow, refused while a jump runs and, for a start, while the runner doesn't tick unless `setFlowRunning` itself stopped the flow; each call searches the script heaps, so not every frame; build 1.0.2.1, script thread only; since 0.10.0 |
+| `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
+| `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
+| `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
+| `keyToText(vk, buf, n)` | the UTF-8 text a key press types with the Shift, Ctrl and Alt keys held now (what the console inserts), 0 for a key that types nothing; any thread; since 0.10.0 |
+| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.7.0 |
+| `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
+| `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
+| `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
+| `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
+| `showNotification(text)` | a message in the corner for a few seconds |
+| `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
+| `mapMarkerAdd(pos, style)`, `mapMarkerAddForEntity(entity, style)`, `mapMarkerMove(id, pos)`, `mapMarkerRemove(id)`, `mapMarkerName(id, label)` | a marker of the plugin's own on the map and the minimap, at a position or following an entity (ViceHook moves it every frame); returns the game's marker id, 0 when the game made none. `style` picks the look: `VH_MARKER_WAYPOINT` (a pin, also 0), `VH_MARKER_FRIENDLY` (a blue dot), `VH_MARKER_OBJECTIVE` (a pink dot), `VH_MARKER_SAFEHOUSE`, or the joaat of another blip style name, which may draw nothing. `mapMarkerName` gives one the text of a text label as its name on the map (`label` is the joaat of the label's key). A plugin reload removes them. Script thread only; since 0.10.0 (look them up with `GetProcAddress`) |
+| `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
+| `unloadHandlerRegister(module, handler)` | `handler` runs on the script thread, where natives work, just before a reload unloads the plugin: it must return within the frame (`scriptWait` returns at once in it); not run when the game exits; since 0.10.0 |
+| `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
+| `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
+| `nativeWatch(id, watcher)` | `watcher` is called after each call a game script makes to that native, with its arguments and result, on the game thread that made the call (several at once, beside the plugin's own script): it must return at once and call no natives; one that faults is dropped. What the tracer logs, for a plugin (since 0.10.0) |
+| `phoneAppAdd(id, icon)`, `phoneAppRemove(id)`, `phoneAppShown(id)` | a tile of the plugin's own on the in-game phone's home screen, after the game's (up to six; `icon` is the name64 of a tiled texture's name), and how many times it has been put there. The game gives the tile focus and reports `id` in `ITEM_FOCUSED`, but names and opens only its own apps: the name and the screen behind the tile come from a UI mod (layout files loaded by vicerpf's mod loader), as [examples/phone-app/](../examples/phone-app/) shows. Nothing is added when the game's app list is not as expected (`ViceHook.log` says so once; `phoneAppShown` stays 0); since 0.10.0 |
+| `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
+| `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
+| `getGameBuildName(buf, n)`, `gameStoryKnown()` | the game build's name, such as `Xbox Series 1.0.2.1` (empty for a build ViceHook doesn't know), and whether ViceHook knows this build's story programs (the flow commands, story cash); since 0.9.1 |
+| `getHookBuild(buf, n)` | this build: `0.9.1 release 1a2b3c4` when `tools/release.ps1` built it (any other build says `dev`), with the commit it was built from; only the SHA-256 on the release page proves a file official; since 0.9.1 |
+| `getHookKey(which)`, `setHookKey(which, vk)` | ViceHook's own keys, `VH_KEY_CONSOLE` (`` ` `` by default) and `VH_KEY_RELOAD` (Insert by default): the virtual-key code (0: none; -1 for another `which`), and move one (0: no key; not a mouse or pad button, nor the other one's key), written into [`ViceHook.ini`](INSTALL.md#vicehookini); `setHookKey` from the script thread; since 0.9.1 |
+| `requestPluginReload()` | the same as `pluginsReload()`, under the name Kerosene's ViceHook build gave it; since 0.9.1 |
+| `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1 |
+| `gameInView()` | TRUE while the game is in front (keys reach keyboard handlers only then), or in plain view behind another program (pad buttons still reach them); since 0.9.1, plain view since 0.10.0 |
+
+## Hot reload
+
+Press Insert, or type `reload` in the console. Every plugin gets unloaded and loaded again. Insert is the default,
+unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it. Plugins load from copies in `%TEMP%\ViceHook`. So you can
+rebuild an `.asi` straight into the mods folder while the game is running, and then press the reload key.
+`GetModuleFileName` still gives a plugin its path in the mods folder.
+
+A plugin that starts its own threads has to stop them in `DLL_PROCESS_DETACH`. If it changed something in the game,
+it can put it back in a handler it gives to `unloadHandlerRegister()`. That handler runs on the script thread, where
+natives work. It runs right before the reload unloads the plugin. It doesn't run when the game exits.
+
+A plugin can ask for the same reload with `pluginsReload()`. A mod manager would do that after switching a plugin on
+or off. `getPluginCount()` and `getPluginInfo()` list the plugins of the last load. That includes the ones that
+failed, and why.
+
+## How the GTA VI script VM differs from GTA V
+
+- Natives don't have name hashes. Each native's handler has its own 64-bit id. It writes the id out when it's
+  called with a negative argument count. ViceHook reads those ids from the game's code at startup and binds natives
+  by id. So there are no hard-coded addresses. 6,820 of the 6,829 known ids bind on 1.0.2.1.
+- Arguments and results are 8-byte cells. An entity is a 16-byte reference (two cells, `Entity` in `types.h`). GTA V
+  had an int handle. A `Vector3` is two cells: x and y in one, z in the next.
+- Headings are in radians. Model keys are 64-bit.
+- `SET_PLAYER_MODEL` does nothing in build 1.0.2.1. It only queues a request in a ring that no code reads. No game
+  script calls it. When the game switches between the leads it uses `CHANGE_PLAYER_PED`
+  (`_0x0AB768C90340657C`, called as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`). So ViceMenu's Change model
+  spawns a ped of the model and switches the player into it the same way
+  ([research/player-model.md](research/player-model.md)).
+- There's no global array. Shared script state is in module statics.
+- There are no script drawing natives, because the UI is data-bound. That's why ViceHook has its own overlay. It's
+  described below.
+
+### The overlay
+
+The overlay is a click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so it
+shows. It's hidden when there's nothing to draw.
+
+Some setups have no Direct2D DC target. That's Wine, or a DXVK `dxgi.dll` without `DXGID3D10CreateDevice`. There
+the same picture is painted in software, with the text drawn by GDI. That's been there since 0.6.0. It came from
+Woovie's PR #8, which they tested under Wine.
+
+The rest of this came from ACDevkit's Kerosene build:
+
+- The window has no owner. An owned window made the game grey out as "not responding".
+- It covers the game's window in physical pixels, on any monitor.
+- It stays on the game while another program is in front, as long as nothing of that program covers the game
+  (Discord on a second monitor, for example).
+- It's kept out of Lossless Scaling's and Magpie's capture and drawn over their scaled picture.
+- It only repaints the part that changed.
+- `ViceHook.log` says where the window went, and why when a menu is drawn but not shown.
+
+If the menu shows up in the wrong place, make an empty file named `overlay-legacy-dpi.txt` next to `ViceHook.dll`.
+That turns the per-monitor DPI handling off.
+
+### Native names
+
+The names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](../NOTICE.md)). Each wrapper has the
+entry's confidence. `verified-*` names are checked in game. `corroborated` ones match the code layout. `guide` names
+are unchecked. Arguments marked `Any` are unknown.

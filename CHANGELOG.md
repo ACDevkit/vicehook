@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.10.1 (2026-12-15)
+
+- **Fix: under Wine's X11 driver the menu was hidden behind a borderless-fullscreen game.** There the overlay window
+  has the game's window as its owner, so the window manager keeps it above the game (native X11, XWayland,
+  Gamescope); on Windows, and under Proton's Wayland driver, it still has none (see 0.10.0). By XandarNull (#60).
+- Docs: a shorter README, with the manual moved to docs/ (INSTALL, VICEMENU, CONSOLE, PLUGINS, SHIPPING, BUILDING,
+  TEST-LOG); the release zip carries docs/.
+
+## 0.10.0 (2026-12-15)
 
 - **For plugins: map markers.** `mapMarkerAdd(pos, style)` puts a marker of the plugin's own on the map and the
   minimap, `mapMarkerAddForEntity(entity, style)` one that follows an entity (ViceHook moves it every frame),

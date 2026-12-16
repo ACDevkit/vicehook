@@ -1,0 +1,43 @@
+larp (LarpCity) 3384f9f, 2026-12-15; ViceHook main 622af07 (dev; before #51-#54); ViceMenu.selftest = marker
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[10:26:12.570] ViceHook 0.9.1 (dev 622af07) in <mods>
+[10:26:12.827] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[10:26:12.827] natives bound: 6820
+[10:26:12.844] pattern pin: game+0x381A110
+[10:26:12.858] pattern unpin: game+0x205D410
+[10:26:12.872] pattern script_call: game+0x3DE1F10
+[10:26:12.886] pattern newobj: game+0x7CD470
+[10:26:12.898] pattern young_space: game+0xABCE178
+[10:26:12.898] pattern old_space: game+0xABCE1E8
+[10:26:12.928] pattern autosave_job: game+0x78B2680
+[10:26:13.053] tick on PLAYER_PED_ID at game+0x4504480
+[10:26:13.598] plugin ViceMenu.asi loaded
+[10:26:58.844] selftest: waiting for the player ped
+[10:26:58.844] selftest: player ped found, checking in 15 s
+[10:26:58.854] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[10:27:13.881] selftest PASS: marker: mapMarkerAdd gives an id, and the game has the marker there (id 16898, 0.0 m from where it was put)
+[10:27:13.881] selftest PASS: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[10:27:15.146] selftest PASS: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 16642, 0.0 m from the ped)
+[10:27:15.680] selftest PASS: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[10:27:15.680] selftest PASS: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 15362, said 1; a name for an id not given said 0)
+[10:27:15.680] selftest: marker: on the map for 20 s: 60 m north a pin (id 16898), on the ped a blue dot (id 16642), 60 m east a pink dot (id 16130), 60 m west a house (id 15618)
+[10:27:35.685] selftest PASS: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[10:27:35.686] selftest: done (part): 6 PASS, 0 FAIL; ViceHook 0.9.1 dev 622af07; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[10:27:35.686] ViceMenu: ViceHook 0.9.1 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

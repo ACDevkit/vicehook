@@ -294,6 +294,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"NumLock is off: the Num keys act as arrows", "NumLock 已关闭：小键盘按键相当于方向键"},
     {"Turn it on, or use arrows, Enter, Backspace", "请打开它，或使用方向键、Enter、Backspace"},
     {"Copy for bug report", "复制用于错误报告"},
+    {"Like ViceMenu? Star ViceHook on GitHub", "喜欢 ViceMenu？请在 GitHub 上给 ViceHook 点个星"},
     {"Copied: paste it into the bug report, with ViceHook.log", "已复制：请粘贴到错误报告中，并附上 ViceHook.log"},
     {"The clipboard could not be opened", "无法打开剪贴板"},
     {"Check for new versions at start?", "启动时检查新版本？"},

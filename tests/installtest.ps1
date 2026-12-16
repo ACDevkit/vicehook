@@ -145,11 +145,16 @@ Assert-Run 'a rebuild: replaced' 0 '^  ViceHook\.dll +replaced: it was a rebuild
 $b = [IO.File]::ReadAllBytes($newer)
 $i = [BitConverter]::ToString($b).IndexOf('B8-00-00-7F-00-C3', [StringComparison]::Ordinal)  # mov eax, 0x7F0000; ret
 if ($i -lt 0) { throw "$newer has no mov eax, 0x7F0000; ret: build it in Release" }
-$b[$i / 3 + 1] = 5; $b[$i / 3 + 2] = 3; $b[$i / 3 + 3] = 0
+$b[$i / 3 + 1] = 7; $b[$i / 3 + 2] = 3; $b[$i / 3 + 3] = 0  # 0.3.7: no release, neither official nor the fork's
 [IO.File]::WriteAllBytes("$t\unofficial.dll", $b)
 $r = New-Tree @{ $vh = "$t\unofficial.dll"; "$mods\Other.asi" = $dummy }
 Invoke-Install $r
-Assert-Run 'an unofficial 0.3.5: replaced, the plugin beside it named' 0 '^  ViceHook\.dll +replaced: it was an unofficial ViceHook 0\.3\.5, probably from the mod with Other\.asi; backup: '
+Assert-Run 'an unofficial 0.3.7: replaced, the plugin beside it named' 0 '^  ViceHook\.dll +replaced: it was an unofficial ViceHook 0\.3\.7, probably from the mod with Other\.asi; backup: '
+$b[$i / 3 + 1] = 5  # 0.3.5: Kerosene 0.12's build of ACDevkit's fork
+[IO.File]::WriteAllBytes("$t\fork035.dll", $b)
+$r = New-Tree @{ $vh = "$t\fork035.dll" }
+Invoke-Install $r
+Assert-Run "the fork's 0.3.5: named as the fork" 0 "^  ViceHook\.dll +replaced: it was a build of ACDevkit's fork \(ViceHook 0\.3\.5\)"
 
 $r = New-Tree @{ $vh = $vise }  # 0.6.0, a version ViceHook was released as: VISE's exports come first
 Invoke-Install $r

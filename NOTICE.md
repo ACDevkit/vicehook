@@ -10,7 +10,7 @@ source repository, https://github.com/0x000NULL/vicehook: a release zip holds on
 ## GTA VI NativeDB (CC BY 4.0)
 
 `data/natives-1794606036.json` is the GTA VI NativeDB from
-[ScriptHook VI](https://github.com/modpapi/scripthook-vi) (`nativedb/db/1794606036/native_table_full.json`,
+ScriptHook VI (`github.com/modpapi/scripthook-vi`, no longer online; `nativedb/db/1794606036/native_table_full.json`,
 commit `505c54a`), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 (`data/LICENSE-nativedb`). The repository includes it unchanged.
 

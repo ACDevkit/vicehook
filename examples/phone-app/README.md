@@ -22,7 +22,7 @@ cmake --build build --config Release
 ```
 
 Copy `build\Release\PhoneApp.asi` to the mods folder. It needs a ViceHook with `phoneAppAdd` and `nativeWatch`
-(newer than 0.9.1).
+(0.10.0 or newer).
 
 ## Build the mod
 

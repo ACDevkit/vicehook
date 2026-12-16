@@ -8,7 +8,7 @@ vehicle's parts are read from its part component since ViceHook 0.9.0: docs/rese
 
 Original status (2026-12-08): **notes only, no code.** Money now works in VI Menu, under larp (section 1). The README now lists them as features: money, vehicle
 colours, fast run and super jump. These are findings from
-[VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the [larp](https://git.larpcity.xyz/larpcity/larp)
+[VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the larp
 layer. They're offered here in case they save you some digging.
 
 **Nothing here was tried under VIctory or ViceHook.** "In game" below always means larp. The rest

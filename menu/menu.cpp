@@ -1607,6 +1607,7 @@ void buildAbout() {
             i.label = row;
             p.items.push_back(i);
         }
+    p.items.push_back(info("Like ViceMenu? Star ViceHook on GitHub"));  // not in aboutLines: not in bug reports
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;
         for (auto& l : aboutLines()) text += l + "\r\n";

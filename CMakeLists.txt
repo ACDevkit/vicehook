@@ -107,6 +107,9 @@ install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md docs/lua-api.md DESTINATION .)
+# The manual the README links to, under the same docs/ paths
+install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
+              docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat DESTINATION .)  # finds each layer's mods folder
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>

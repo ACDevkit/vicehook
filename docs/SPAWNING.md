@@ -9,7 +9,7 @@ Since 0.7.0 ViceHook itself finds the pin and unpin helpers below by byte patter
 addresses.
 
 Much of this builds on the published notes of ScriptHook VI
-([modpapi/scripthook-vi](https://github.com/modpapi/scripthook-vi): `docs/NATIVEDB.md` §7,
+(`modpapi/scripthook-vi` on GitHub, no longer online: `docs/NATIVEDB.md` §7,
 `docs/TRAINER.md` §5, PR #2). Facts taken from there are marked *(SHVI)*. The rest was read in the
 binary for this page.
 

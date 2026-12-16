@@ -1,3 +1,5 @@
+Like ViceHook? A [star on GitHub](https://github.com/0x000NULL/vicehook) helps other players find it.
+
 Project page, downloads and checksums: https://projects.ethanaldrich.net/vicehook/
 
 **Also for GTA VI**, by the same author:

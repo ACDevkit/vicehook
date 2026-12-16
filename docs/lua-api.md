@@ -1,31 +1,33 @@
 # ViceMenu Lua API
 
-ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` beside `ViceMenu.asi`, with a
+ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
-[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) (its README has the steps), or copy `template-lua/` from ViceHook's repo. For a complete mod, see `examples/garage/` in
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
+`template-lua/` from ViceHook's repo. For a complete mod, look at `examples/garage/` in
 [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
-- **Lua:** Lua 5.4.7, built into ViceMenu.asi. There is nothing else to install.
-  - Lua 5.4 rather than LuaJIT: model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT
-    numbers are doubles, which cannot hold every 64-bit key.
-  - Lua 5.4 also builds from its C source with the project's own compiler, and speed is not what a menu mod needs.
-- **When mods load:**
-  - At start, ViceMenu loads every `scripts\<mod>\main.lua`, in folder-name order.
-  - **ViceMenu > Lua mods > Reload Lua mods** closes every mod and loads them all again, with no game restart. Its
-    hotkey is set like any other: the hotkey key on the item.
-- **What a mod is given:**
-  - Each mod runs in its own Lua state.
-  - `main.lua` runs once, at load. It sets up pages, hotkeys and frame functions, and those run later.
-- **Errors:** an error turns off that mod alone.
-  - Its pages leave the menu, and its hotkeys and frame functions stop.
-  - `ViceHook.log` gets the message with its file and line (`garage/main.lua:12: ...`) and a traceback. The player
-    sees the first line.
-  - **ViceMenu > Lua mods** shows the mod as off, with the reason.
-- **Limits:**
-  - Each call into a mod may run 50 million Lua instructions. Past that it is stopped as an endless loop, and the mod is
-    turned off.
-  - A mod may use 64 MB of memory.
-  - A mod may have 100 pages, and a page 2,000 items.
+The Lua is 5.4.7. It's built into ViceMenu.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
+because model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT numbers are doubles,
+and a double can't hold every 64-bit key. Lua 5.4 also builds from its C source with the project's own compiler. A
+menu mod doesn't need the speed.
+
+When the game starts, ViceMenu loads every `scripts\<mod>\main.lua` in folder-name order. ViceMenu > Lua mods >
+Reload Lua mods closes every mod and loads them all again. The game doesn't restart. You give it a hotkey the same
+way as any other item, with the hotkey key.
+
+Each mod runs in its own Lua state. `main.lua` runs once, when the mod loads. It sets up pages, hotkeys and frame
+functions, and those run later.
+
+An error only turns off the mod that had it. Its pages leave the menu, and its hotkeys and frame functions stop.
+`ViceHook.log` gets the message with its file and line (`garage/main.lua:12: ...`) and a traceback. The player sees
+the first line. ViceMenu > Lua mods shows the mod as off, with the reason.
+
+The limits:
+
+- Each call into a mod can run 50 million Lua instructions. Past that it's stopped as an endless loop, and the mod is
+  turned off.
+- A mod can use 64 MB of memory.
+- A mod can have 100 pages, and a page can have 2,000 items.
 
 ## The sandbox
 
@@ -36,7 +38,7 @@ It does not have:
 
 - `io`, the rest of `os` (`os.execute`, `os.remove`, `os.getenv`...), `package`, `require`, `debug`, `dofile` or
   `loadfile`;
-- `load` with Lua bytecode. A text chunk loads; bytecode can break a sandbox.
+- `load` with Lua bytecode. A text chunk loads. Bytecode can break a sandbox.
 
 Files are only reached through `vh.read_file` and `vh.write_file`, and only in the mod's own folder.
 
@@ -135,10 +137,11 @@ what they typed.
 
 Runs `fn()` when `key` is pressed while the menu is closed.
 
-- `key` is a name as in ViceMenu.ini: `F11`, `K`, `5`, `NUMPAD7`, `HOME`, `PAGEUP`, `MULTIPLY`, and so on. F1 to
-  F3 and F7 to F9 are taken by VIctory, F5 to F10 by larp and VODKA (larp's F10 is its Controls menu), F11 by the Garage
-  mod, F12 by both templates, F4 opens ViceMenu and Insert reloads plugins (ViceHook's key, which `ViceHook.ini` can
-  move: README, "ViceHook.ini"). Free: `PAGEUP`, `PAGEDOWN`, or `F13` to `F24` on a keyboard that has them.
+- `key` is a name as in ViceMenu.ini: `F11`, `K`, `5`, `NUMPAD7`, `HOME`, `PAGEUP`, `MULTIPLY`, and so on.
+- Some keys are taken. F1 to F3 and F7 to F9 are VIctory's. F5 to F10 are larp's and VODKA's (larp's F10 is its
+  Controls menu). F11 is the Garage mod's and F12 is both templates'. F4 opens ViceMenu. Insert reloads plugins.
+  That's ViceHook's key, and `ViceHook.ini` can move it (README, "ViceHook.ini").
+- Free keys are `PAGEUP`, `PAGEDOWN`, or `F13` to `F24` on a keyboard that has them.
 - An unknown name is an error.
 - ViceMenu's own keys and hotkeys come first.
 - `fn = nil` removes the key.
@@ -186,10 +189,10 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 | `vh.back_to_own() -> ok` | The player is their own character again. false when they already are. Since 0.9.1. |
 
 The spawn functions return nil when the game refused the model. ViceHook.log says why. `vh.change_model` and
-`vh.back_to_own` return false when they can't, and ViceMenu says why in a notification. Save first: missions expect
-the player's own character. While the player is a model, the game's autosave waits: ViceMenu takes them back to their
-own character first, then the game saves. That guard covers `vh.change_model` only: a mod that calls
-`CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard, and a save made then may load as the other
+`vh.back_to_own` return false when they can't. ViceMenu says why in a notification. Save first, because missions
+expect the player's own character. While the player is a model, the game's autosave waits. ViceMenu takes them back
+to their own character first, then the game saves. That guard covers `vh.change_model` only. A mod that calls
+`CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard. A save made then may load as the other
 lead.
 
 ## Vehicle parts
