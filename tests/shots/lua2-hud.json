@@ -1,0 +1,29 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the HUD's box",
+   "box": [
+    0.025,
+    0.625,
+    0.19,
+    0.06
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "the orange picture from the mod's folder",
+   "box": [
+    0.222,
+    0.632,
+    0.026,
+    0.04
+   ],
+   "expect": "colour",
+   "colour": "#FF8020",
+   "tol": 40,
+   "min": 0.5
+  }
+ ]
+}

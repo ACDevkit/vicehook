@@ -7,6 +7,7 @@
 // path as a plugin's.
 #define VICEHOOK_BUILDING
 #include <windows.h>
+#include <xinput.h>
 
 #include <algorithm>
 #include <cmath>
@@ -579,6 +580,12 @@ void help() {
              "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
              reload.c_str(),
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
+             "frameshot             save the next frame the game presents (the overlay in it with in_frame) as ViceFrame.png",
+             "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
+             "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
+             "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
+             "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
+             "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
         print(s, kDim);
@@ -618,6 +625,62 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
     }
 }
 
+// pad and key: input state only, so the pipe runs them on its own thread too (they answer while the game holds its
+// scripts, as under the pause menu). T: the line's words; *OK false for an error. The answer is one line.
+std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
+    *ok = false;
+    uint64_t ms = 150;
+    if (upper(t[0]) == "PAD") {  // a pad button pressed where no keys file reaches (larp)
+        static const struct { const char* name; WORD bit; } kButtons[] = {
+            {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
+            {"START", XINPUT_GAMEPAD_START}, {"BACK", XINPUT_GAMEPAD_BACK}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
+            {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
+            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}};
+        WORD bits = 0;
+        if (t.size() == 2 && upper(t[1]) == "CONNECT") {  // a pad present before the first press: the layer polls it
+            padConnect();
+            *ok = true;
+            return "pad: slot 0 reads as a connected pad from now on";
+        }
+        for (size_t i = 1; i < t.size(); i++) {
+            const std::string w = upper(t[i]);
+            bool known = false;
+            for (const auto& b : kButtons)
+                if (w == b.name) bits |= b.bit, known = true;
+            if (!known && !(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
+                return "pad A|B|X|Y|START|BACK|LB|RB|UP|DOWN|LEFT|RIGHT ... [ms, 1 to 5000]: what is " + t[i] + "?";
+        }
+        if (!bits) return "pad: which button? (A, B, X, Y, START, BACK, LB, RB, UP, DOWN, LEFT, RIGHT)";
+        padPress(bits, static_cast<DWORD>(ms));
+        *ok = true;
+        return "pad: pressed for " + std::to_string(ms) + " ms";
+    }
+    // key: keys as plugins get them, focus or not (the game doesn't)
+    static const struct { const char* name; int vk; } kKeys[] = {
+        {"ENTER", VK_RETURN}, {"ESC", VK_ESCAPE}, {"BACK", VK_BACK}, {"UP", VK_UP}, {"DOWN", VK_DOWN},
+        {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}, {"TAB", VK_TAB}, {"SPACE", VK_SPACE}, {"DELETE", VK_DELETE}};
+    std::vector<int> vks;
+    for (size_t i = 1; i < t.size(); i++) {
+        const std::string w = upper(t[i]);
+        int vk = 0;
+        for (const auto& k : kKeys)
+            if (w == k.name) vk = k.vk;
+        if (!vk && w.size() >= 2 && w[0] == 'F' && w.find_first_not_of("0123456789", 1) == std::string::npos) {
+            const int n = atoi(w.c_str() + 1);
+            if (n >= 1 && n <= 24) vk = VK_F1 + n - 1;
+        }
+        if (!vk && w.size() == 1 && isalnum(static_cast<unsigned char>(w[0]))) vk = w[0];
+        if (vk) vks.push_back(vk);
+        else if (!(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
+            return "key NAME... [ms, 1 to 5000]: F1-F24, ENTER, ESC, BACK, UP, DOWN, LEFT, RIGHT, TAB, SPACE, DELETE, a "
+                   "letter or digit. What is " + t[i] + "?";
+    }
+    if (vks.empty()) return "key: which key?";
+    for (int vk : vks) keyPress(vk, static_cast<DWORD>(ms));
+    *ok = true;
+    return "key: pressed for " + std::to_string(ms) + " ms";
+}
+
 void run(const std::string& line) {
     print("> " + line, kDim);
     if (line[0] == '#') return print("noted in ViceConsole.log", kDim);
@@ -638,6 +701,14 @@ void run(const std::string& line) {
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "FRAMESHOT")
+        return frameShot() ? print("the next frame the game presents goes to ViceFrame.png", kOk)
+                           : print("the swap chain's Present can't be hooked here", kErr);
+    if (cmd == "PAD" || cmd == "KEY") {
+        bool ok = false;
+        const std::string r = pressCommand(t, &ok);
+        return print(r, ok ? kOk : kErr);
+    }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
     if (cmd == "TRACE") {
         if (t.size() == 1) return print(traceStatus(), kOk);
@@ -835,6 +906,13 @@ void consoleToggle() {
     g_open = !g_open;
     g_repeatVk = 0;
 }
+bool consolePress(const std::string& line, std::string* text, bool* ok) {
+    const std::vector<std::string> t = consoleTokens(line);
+    if (t.empty() || (upper(t[0]) != "PAD" && upper(t[0]) != "KEY")) return false;
+    *text = pressCommand(t, ok);
+    return true;
+}
+
 std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line) {
     std::vector<std::pair<std::string, bool>> out;
     g_capture = &out;

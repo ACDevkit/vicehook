@@ -3,6 +3,9 @@
 // Puts loaderhost.exe (from beside this exe) as host.exe in %TEMP%\vh-loadertest-<pid>\bin with the loader beside it,
 // and runs it twice: with no ViceHook.dll, then with the stand-in as mods\ViceHook.dll. The host does the checks
 // (tests/loaderhost.cpp). First, that no xinput1_4.dll is in this exe's folder, where the other tests would load it.
+// Then each proxy loader beside the built xinput1_4.dll (version, winmm, dinput8, dxgi; loader/proxy.cpp), under
+// proxyhost.exe: once with the system DLL behind it and a stand-in ViceHook.dll, once chained to proxynext.dll as
+// <name>.next.dll.
 #include <windows.h>
 
 #include <cstdio>
@@ -59,6 +62,20 @@ int wmain(int argc, wchar_t** argv) {
         fs::copy_file(argv[2], bin / L"mods" / L"ViceHook.dll");
         printf("a stand-in mods\\ViceHook.dll:\n");
         expect(runHost(host, L"hook") == 0, "the host's checks with a ViceHook.dll");
+        for (const wchar_t* name : {L"version", L"winmm", L"dinput8", L"dxgi"}) {
+            const fs::path proxy = fs::path(argv[1]).parent_path() / (std::wstring(name) + L".dll");
+            for (const bool chained : {false, true}) {
+                const fs::path b = t / (std::wstring(name) + (chained ? L"-next" : L"-system")) / L"bin";
+                fs::create_directories(b / L"mods");
+                fs::copy_file(built / L"proxyhost.exe", b / L"host.exe");
+                fs::copy_file(proxy, b / (std::wstring(name) + L".dll"));
+                if (chained) fs::copy_file(built / L"proxynext.dll", b / (std::wstring(name) + L".next.dll"));
+                else fs::copy_file(argv[2], b / L"mods" / L"ViceHook.dll");
+                printf("%ls.dll, %s:\n", name, chained ? "chained to an earlier proxy" : "the system's behind it, with a ViceHook.dll");
+                const std::wstring args = std::wstring(name) + (chained ? L" next 0" : L" system 1");
+                expect(runHost(b / L"host.exe", args.c_str()) == 0, "the host's checks");
+            }
+        }
     } catch (const fs::filesystem_error& x) {
         expect(false, x.what());
     }

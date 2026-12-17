@@ -1,6 +1,7 @@
 // The control pipe (docs/CONSOLE.md "Control pipe"): off unless ViceHook.ini has [pipe] on = 1. Then
 // \\.\pipe\ViceHook takes console lines, one per line, from programs of the same Windows user on this PC (an editor, a
-// macro pad, a script), runs each on the script thread as if typed into ViceHook's console, and answers each with one
+// macro pad, a script), runs each on the script thread as if typed into ViceHook's console ("pad" and "key" at once,
+// on the pipe's thread, as they only set input), and answers each with one
 // line of JSON: {"ok":true,"lines":["..."]}. ok is false when a line it printed was an error.
 #include <windows.h>
 
@@ -63,8 +64,13 @@ DWORD WINAPI serve(void*) {
                     r.line = buf.substr(0, nl);
                     if (!r.line.empty() && r.line.back() == '\r') r.line.pop_back();
                     buf.erase(0, nl + 1);
+                    std::string text;
+                    bool ok = false;
                     if (r.line.size() > 4096) r.reply = "{\"ok\":false,\"lines\":[\"a line is at most 4096 bytes\"]}";
-                    else {
+                    else if (consolePress(r.line, &text, &ok)) {  // input state only: answered here, scripts held or not
+                        vhLog("pipe: %s: %s", r.line.c_str(), text.c_str());
+                        r.reply = std::string("{\"ok\":") + (ok ? "true" : "false") + ",\"lines\":[" + json(text) + "]}";
+                    } else {
                         std::unique_lock<std::mutex> lock(g_lock);
                         g_queue.push_back(&r);
                         g_doneCv.wait(lock, [&] { return r.done || g_stop.load(); });

@@ -248,7 +248,6 @@ Save this position (type a name)	Zapisz tę pozycję (wpisz nazwę)
 Save this position now	Zapisz tę pozycję teraz
 Save this vehicle (with the looks set here)	Zapisz ten pojazd (z ustawionymi tu wyglądami)
 Saved %d props as %s	Zapisano obiektów: %d jako %s
-Saved %s with %d looks set here	Zapisano %s, ustawionych wyglądów: %d
 Saved position: %s	Zapisana pozycja: %s
 Saved positions	Zapisane pozycje
 Search	Szukaj
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	Przyjmij wygląd najbliższego NPC
 You are now the nearest NPC	Jesteś teraz najbliższym NPC
 Your model could not be read	Nie udało się odczytać twojego modelu
 Too far to bite: get within 3 m	Za daleko, by ugryźć: podejdź na 3 m
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Wróć tam, gdzie byłem
+Cities and towns	Miasta i miejscowości
+Counties	Hrabstwa
+Districts	Dzielnice
+Go to coordinates (type x y z)	Idź do współrzędnych (wpisz x y z)
+Nearest places	Najbliższe miejsca
+Neighbourhoods	Osiedla
+No teleport to undo	Brak teleportu do cofnięcia
+Places (the map's regions)	Miejsca (regiony mapy)
+Smaller areas	Mniejsze obszary
+State	Stan
+Type two or three numbers: x y [z]	Wpisz dwie lub trzy liczby: x y [z]
+Type x y and z (z is optional)	Wpisz x, y i z (z opcjonalnie)
+Water	Woda
+Clear the time-cycle preset	Usuń ustawienie cyklu czasu
+Every weather type	Wszystkie rodzaje pogody
+Lightning flash	Błyskawica
+Thermal vision	Termowizja
+Time-cycle presets	Ustawienia cyklu czasu
+Waves	Fale
+%d interiors	%d wnętrz
+Interiors	Wnętrza
+Interiors (the game's own)	Wnętrza (z gry)
+Fill focus	Napełnij skupienie
+Focus %.0f	Skupienie %.0f
+Go back to your own character first	Najpierw wróć do własnej postaci
+Health regeneration	Regeneracja zdrowia
+Heat %d	Zainteresowanie %d
+Off	Wył.
+Refill stamina	Odnów wytrzymałość
+Show heat	Pokaż zainteresowanie
+Show wallet and stash	Pokaż portfel i skrytkę
+Switch to the other character	Przełącz na drugą postać
+The game would not switch you	Gra nie pozwoliła się przełączyć
+Unlimited focus	Nieograniczone skupienie
+Wallet $%lld, stash $%lld	Portfel $%lld, skrytka $%lld
+You are the other character now	Jesteś teraz drugą postacią
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	W %s (nie znaleziono gruntu: na wodzie)
+No ground found: on the water	Nie znaleziono gruntu: na wodzie
+Night vision	Noktowizja
+Animations	Animacje
+Big ones	Duże
+Birds	Ptaki
+Carry	Noszenie
+Cower	Kulenie się
+Kneel	Klęczenie
+Lean	Opieranie się
+Lie down	Leżenie
+Mammals	Ssaki
+Other animals	Inne zwierzęta
+Reptiles	Gady
+Shared	Wspólne
+Short ones	Krótkie
+Sit	Siedzenie
+Squat	Kucanie
+Stand	Stanie
+Stop the animation	Zatrzymaj animację
+Swim	Pływanie
+The animal ones play when you are that animal (Change model)	Zwierzęce działają, gdy jesteś tym zwierzęciem (Zmień model)
+Use an item	Użycie przedmiotu
+With a prop	Z rekwizytem
+With a vehicle	Z pojazdem
+Assault	Szturm
+Forget a loadout	Zapomnij zestaw
+Heavy	Ciężki
+Loadouts	Zestawy
+Loadouts are full (%d): forget one first	Zestawy pełne (%d): najpierw zapomnij jeden
+No saved loadouts	Brak zapisanych zestawów
+Preset	Gotowy
+Save my weapons as a loadout	Zapisz moją broń jako zestaw
+Saved %s (%d weapons)	Zapisano %s (%d broni)
+Sniper	Snajper
+Street	Ulica
+You have no weapons to save	Nie masz broni do zapisania
+%d in the squad	%d w oddziale
+Aim at someone first	Najpierw wyceluj w kogoś
+Attack what I aim at	Atakuj to, w co celuję
+Attacking	Atakują
+Bodyguards	Ochroniarze
+Dismiss the squad	Rozwiąż oddział
+Follow me	Za mną
+Following you	Idą za tobą
+No bodyguard model in this build's list	Brak modelu ochroniarza na liście tej wersji
+No one to take on	Nie ma kogo przyjąć
+Recruit the nearest NPC	Zwerbuj najbliższego NPC
+Spawn a bodyguard	Przywołaj ochroniarza
+Squad dismissed	Oddział rozwiązany
+Stay here	Zostańcie tutaj
+Staying here	Zostają tutaj
+The game refused the bodyguard	Gra odrzuciła ochroniarza
+The squad is full (%d)	Oddział jest pełny (%d)
+Saved %s with %d parts	Zapisano %s z %d częściami
+Auto drive	Autojazda
+Drive me to the waypoint	Zawieź mnie do punktu
+Driving to the waypoint	Jazda do punktu
+Fly (W goes where the camera points)	Lot (W leci tam, gdzie patrzy kamera)
+Delete	Usuń
+Freeze	Zamroź
+Gun mode (what a shot does to the target)	Tryb broni (co strzał robi z celem)
+Push	Pchnij
+Set on fire	Podpal
+Teleport to	Teleport do celu
+Spawn by name or key (type it)	Przywołaj po nazwie lub kluczu (wpisz)
+Spawned %s as a ped	Przywołano %s jako przechodnia
+Spawned %s as a vehicle	Przywołano %s jako pojazd
+Spawned %s as an object	Przywołano %s jako obiekt
+The game has no model %s (ViceHook.log says why)	Gra nie ma modelu %s (ViceHook.log mówi dlaczego)
+Type a model name or its 16-digit key	Wpisz nazwę modelu lub jego 16-cyfrowy klucz
+Type a model name or its key	Wpisz nazwę modelu lub klucz
+Stunt jumps	Skoki kaskaderskie
+Base jumps	Skoki BASE
+Bridges to fly under	Mosty do przelotu pod spodem
+Knife flights	Loty bokiem
+Drone races	Wyścigi dronów
+Photo spots	Miejsca na zdjęcia
+Discoverables	Odkrycia
+Puzzles	Zagadki
+Secrets	Sekrety
+Activities and strangers	Aktywności i nieznajomi
+Points of interest	Ciekawe miejsca
+Shops	Sklepy
+Gas stations	Stacje benzynowe
+Properties	Nieruchomości
+Show bank (checking and savings)	Pokaż bank (konto i oszczędności)
+Checking $%lld, savings $%lld	Konto $%lld, oszczędności $%lld
+Show relationship (Jason and Lucia)	Pokaż relację (Jason i Lucia)
+Relationship: %d of 4	Relacja: %d z 4
+Siren	Syrena
+Lights only	Tylko światła
+Lights and sound	Światła i dźwięk

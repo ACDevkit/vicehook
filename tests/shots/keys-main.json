@@ -1,0 +1,48 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the menu's header",
+   "box": [
+    0.03,
+    0.105,
+    0.2,
+    0.05
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "the menu's rows",
+   "box": [
+    0.03,
+    0.17,
+    0.2,
+    0.2
+   ],
+   "expect": "drawn",
+   "min": 0.5
+  },
+  {
+   "name": "a long list (the main page's rows reach this far)",
+   "box": [
+    0.03,
+    0.4,
+    0.2,
+    0.12
+   ],
+   "expect": "drawn",
+   "min": 0.3
+  },
+  {
+   "name": "nothing at the right",
+   "box": [
+    0.7,
+    0.35,
+    0.25,
+    0.3
+   ],
+   "expect": "empty"
+  }
+ ]
+}

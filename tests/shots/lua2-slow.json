@@ -1,0 +1,42 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the newest notice's box, bottom left",
+   "box": [
+    0.02,
+    0.862,
+    0.29,
+    0.036
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "its pink edge",
+   "box": [
+    0.0155,
+    0.865,
+    0.003,
+    0.03
+   ],
+   "expect": "colour",
+   "colour": "#FF3E9A",
+   "tol": 40,
+   "min": 0.5
+  },
+  {
+   "name": "its text",
+   "box": [
+    0.026,
+    0.865,
+    0.28,
+    0.03
+   ],
+   "expect": "colour",
+   "colour": "#F2F2F7",
+   "tol": 40,
+   "min": 0.01
+  }
+ ]
+}

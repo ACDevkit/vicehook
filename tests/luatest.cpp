@@ -898,6 +898,104 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
+    struct AudioGame : FakeGame {
+        std::map<int, float> vol;
+        std::map<int, std::wstring> path;
+        std::map<int, bool> loop;
+        std::map<int, std::string> at;
+        std::vector<int> stopped;
+        int next = 1;
+        int soundPlay(const std::wstring& p, float v, bool l, const Vector3* pos, float range, std::string* why) override {
+            if (p.find(L"missing") != std::wstring::npos) return *why = "no such file", 0;
+            if (pos) at[next] = std::to_string(int(pos->x)) + " " + std::to_string(int(range));
+            return path[next] = p, vol[next] = v, loop[next] = l, next++;
+        }
+        bool soundStop(int id) override { return stopped.push_back(id), vol.erase(id) > 0; }
+        bool soundVolume(int id, float v) override { return vol.count(id) && (vol[id] = v, true); }
+        int soundPlaying(int id) override { return vol.count(id) ? 1 : -1; }
+    };
+    std::wstring auDir = g_root + L"\\audio";
+    CreateDirectoryW(auDir.c_str(), nullptr);
+    put(L"audio\\a\\main.lua", R"(
+A = vh.audio.play("song.mp3", {volume = 0.5, loop = true})
+B = vh.audio.play_at("horn.wav", {x = 7, y = 0, z = 0}, 20)
+C = vh.audio.play_at("horn.wav", {x = 3, y = 0, z = 0})
+local miss, why = vh.audio.play("missing.wav")
+vh.notify(string.format("audio %d %d %d %s %s", A, B, C, tostring(miss), why))
+vh.notify("audio errors " .. tostring(pcall(vh.audio.play, "..\\x.wav")) .. " " ..
+  tostring(pcall(vh.audio.play_at, "horn.wav", {x = 0, y = 0, z = 0}, 0)))
+vh.hotkey("F7", function() vh.notify("audio volume " .. tostring(vh.audio.volume(A, 2)) .. " " ..
+  tostring(vh.audio.volume(B, 0.25)) .. " " .. tostring(vh.audio.volume(99, 1))) end)
+vh.hotkey("F8", function() vh.notify("audio stop " .. tostring(vh.audio.stop(A)) .. " " .. tostring(vh.audio.stop(A))) end)
+vh.hotkey("F9", function()
+  local n, last = 0, nil
+  repeat n = n + 1; last = vh.audio.play("song.mp3") until not last or n > 20
+end)
+)");
+    {
+        AudioGame ag;
+        lh::Host ah(ag);
+        ah.loadAll(auDir);
+        check("audio: play and play_at give ids; a file that isn't there gives nil and why", ag.noted("audio 1 2 3 nil no such file"));
+        check("audio: the file is the one in the mod's folder, with its volume and loop",
+              ag.path[1] == auDir + L"\\a\\song.mp3" && ag.vol[1] == 0.5f && ag.loop[1] && !ag.loop[2] && !ag.at.count(1));
+        check("audio: play_at hands ViceHook the place and the range (30 m by default)", ag.at[2] == "7 20" && ag.at[3] == "3 30",
+              ag.at[2] + " / " + ag.at[3]);
+        check("audio: a path out of the folder and a range of 0 are errors", ag.noted("audio errors false false"));
+        ah.hotkey(0x76);  // F7
+        check("audio: volume clamps to 1, works on a play_at sound, and is false for another id",
+              ag.noted("audio volume true true false") && ag.vol[1] == 1.0f && ag.vol[2] == 0.25f);
+        ah.hotkey(0x77);  // F8
+        check("audio: stop stops it once", ag.noted("audio stop true false") && ag.stopped == std::vector<int>{1});
+        ag.stopped.clear();
+        ah.loadAll(auDir);
+        check("audio: a mod's sounds stop when it reloads", ag.stopped == std::vector<int>{2, 3});
+        ag.stopped.clear();
+        ah.hotkey(0x78);  // F9: the mod's 3 sounds and 13 more, then the 17th is an error, which turns the mod off
+        check("audio: at most 16 sounds at once per mod", ag.logged("at most 16 sounds at once") && ag.stopped.size() == 16,
+              std::to_string(ag.stopped.size()));
+    }
+
+    // ---- vh.hud (B11): the game's own HUD through ViceHook's hud* exports
+    struct HudGame : FakeGame {
+        std::vector<std::string> shown;
+        std::vector<std::pair<int, int>> cleared;
+        int next = 1;
+        int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
+            return shown.push_back(std::to_string(kind) + "|" + title + "|" + text + "|" + std::to_string(int(s * 10))), kind == 0 ? 1 : next++;
+        }
+        void hudClear(int kind, int id) override { cleared.push_back({kind, id}); }
+        bool hudPromptPressed(int id) override { return id == 3; }
+        std::string hudObjectiveText() override { return "the words"; }
+    };
+    std::wstring hudDir = g_root + L"\\hud";
+    CreateDirectoryW(hudDir.c_str(), nullptr);
+    put(L"hud\\h\\main.lua", R"(
+local ok = vh.hud.objective("Go to the marker", 10)
+local h = vh.hud.hint("Body", "Title")
+local s = vh.hud.subtitle("A line", 3)
+local p = vh.hud.prompt("Open")
+vh.hud.clear(h, "hint")
+vh.notify(string.format("hud %s %d %d %d %s %s", tostring(ok), h, s, p, tostring(vh.hud.pressed(p)), vh.hud.objective_text()))
+vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pcall(vh.hud.toast, "a\nb")) .. " " ..
+  tostring(pcall(vh.hud.hint, "x", nil, 61)) .. " " .. tostring(pcall(vh.hud.clear, 1, "nope")))
+)");
+    {
+        HudGame hg2;
+        lh::Host hh2(hg2);
+        hh2.loadAll(hudDir);
+        check("hud: objective, hint, subtitle and prompt reach ViceHook with their texts and times",
+              hg2.shown.size() == 4 && hg2.shown[0] == "0||Go to the marker|100" && hg2.shown[1] == "7|Title|Body|80" &&
+                  hg2.shown[2] == "100||A line|30" && hg2.shown[3] == "200||Open|0",
+              hg2.shown.empty() ? "" : hg2.shown[0] + " / " + hg2.shown.back());
+        check("hud: ids come back, pressed and the objective's text are read", hg2.noted("hud true 1 2 3 true the words"));
+        check("hud: an empty text, a control character, over 60 s and an unknown kind are errors", hg2.noted("hud errors false false false false"));
+        hg2.cleared.clear();
+        hh2.loadAll(hudDir);
+        check("hud: a mod's prompts are deleted when it reloads", !hg2.cleared.empty() && hg2.cleared[0] == std::make_pair(200, 3));
+    }
+
     // ---- tools/vh.d.lua (editor stubs) names every vh function the host has, and nothing it hasn't
     std::wstring apiList = g_root + L"\\apilist";
     CreateDirectoryW(apiList.c_str(), nullptr);
@@ -905,7 +1003,7 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

@@ -248,7 +248,6 @@ Save this position (type a name)	儲存此位置（輸入名稱）
 Save this position now	立即儲存此位置
 Save this vehicle (with the looks set here)	儲存此載具（含這裡設定的外觀）
 Saved %d props as %s	已將 %d 個道具儲存為 %s
-Saved %s with %d looks set here	已儲存 %s，含此處設定的 %d 項外觀
 Saved position: %s	已儲存的位置：%s
 Saved positions	已儲存的位置
 Search	搜尋
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	換上最近NPC的外觀
 You are now the nearest NPC	你現在是最近的NPC
 Your model could not be read	無法讀取你的模型
 Too far to bite: get within 3 m	太遠咬不到：靠近到 3 公尺以內
+%s (%.0f m)	%s（%.0f 公尺）
+Back to where I was	回到原來的位置
+Cities and towns	城市和城鎮
+Counties	郡
+Districts	區
+Go to coordinates (type x y z)	前往座標（輸入 x y z）
+Nearest places	最近的地點
+Neighbourhoods	街區
+No teleport to undo	沒有可撤銷的傳送
+Places (the map's regions)	地點（地圖的區域）
+Smaller areas	較小的區域
+State	州
+Type two or three numbers: x y [z]	輸入兩個或三個數字：x y [z]
+Type x y and z (z is optional)	輸入 x、y 和 z（z 可省略）
+Water	水域
+Clear the time-cycle preset	清除時間循環預設
+Every weather type	所有天氣類型
+Lightning flash	閃電
+Thermal vision	熱成像
+Time-cycle presets	時間循環預設
+Waves	海浪
+%d interiors	%d 個室內場所
+Interiors	室內場所
+Interiors (the game's own)	室內場所（遊戲自帶）
+Fill focus	充滿專注
+Focus %.0f	專注 %.0f
+Go back to your own character first	請先回到你自己的角色
+Health regeneration	生命恢復
+Heat %d	熱度 %d
+Off	關
+Refill stamina	補滿耐力
+Show heat	顯示熱度
+Show wallet and stash	顯示錢包和藏匿處
+Switch to the other character	切換到另一位角色
+The game would not switch you	遊戲不允許你切換
+Unlimited focus	無限專注
+Wallet $%lld, stash $%lld	錢包 $%lld，藏匿處 $%lld
+You are the other character now	你現在是另一位角色
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	在 %s（找不到地面：在水面上）
+No ground found: on the water	找不到地面：在水面上
+Night vision	夜視
+Animations	動作
+Big ones	大型
+Birds	鳥類
+Carry	搬運
+Cower	畏縮
+Kneel	下跪
+Lean	倚靠
+Lie down	躺下
+Mammals	哺乳動物
+Other animals	其他動物
+Reptiles	爬蟲類
+Shared	共用
+Short ones	短動作
+Sit	坐下
+Squat	蹲下
+Stand	站立
+Stop the animation	停止動作
+Swim	游泳
+The animal ones play when you are that animal (Change model)	動物動作在你變成該動物時才會播放（更換模型）
+Use an item	使用物品
+With a prop	帶道具
+With a vehicle	帶載具
+Assault	突擊
+Forget a loadout	刪除一套裝備
+Heavy	重型
+Loadouts	裝備套裝
+Loadouts are full (%d): forget one first	裝備套裝已滿（%d）：請先刪除一套
+No saved loadouts	沒有儲存的裝備套裝
+Preset	預設
+Save my weapons as a loadout	把我的武器存為一套裝備
+Saved %s (%d weapons)	已儲存 %s（%d 件武器）
+Sniper	狙擊
+Street	街頭
+You have no weapons to save	你沒有可儲存的武器
+%d in the squad	小隊裡有 %d 人
+Aim at someone first	先瞄準一個人
+Attack what I aim at	攻擊我瞄準的目標
+Attacking	正在攻擊
+Bodyguards	保鑣
+Dismiss the squad	解散小隊
+Follow me	跟著我
+Following you	正在跟隨你
+No bodyguard model in this build's list	此版本的列表中沒有保鑣模型
+No one to take on	沒有可招募的人
+Recruit the nearest NPC	招募最近的 NPC
+Spawn a bodyguard	生成保鑣
+Squad dismissed	小隊已解散
+Stay here	待在這裡
+Staying here	待在原地
+The game refused the bodyguard	遊戲拒絕了保鑣
+The squad is full (%d)	小隊已滿（%d）
+Saved %s with %d parts	已儲存 %s（%d 個部件）
+Auto drive	自動駕駛
+Drive me to the waypoint	開車送我到導航點
+Driving to the waypoint	正在開往導航點
+Fly (W goes where the camera points)	飛行（按 W 朝鏡頭方向前進）
+Delete	刪除
+Freeze	凍結
+Gun mode (what a shot does to the target)	槍械模式（射擊對目標的效果）
+Push	推開
+Set on fire	點燃
+Teleport to	傳送過去
+Spawn by name or key (type it)	按名稱或鍵生成（輸入）
+Spawned %s as a ped	已將 %s 生成為行人
+Spawned %s as a vehicle	已將 %s 生成為載具
+Spawned %s as an object	已將 %s 生成為物體
+The game has no model %s (ViceHook.log says why)	遊戲中沒有模型 %s（原因見 ViceHook.log）
+Type a model name or its 16-digit key	輸入模型名或其 16 位鍵
+Type a model name or its key	輸入模型名或鍵
+Stunt jumps	特技跳躍
+Base jumps	低空跳傘
+Bridges to fly under	可從下方飛過的橋
+Knife flights	側翼飛行
+Drone races	無人機競速
+Photo spots	拍照地點
+Discoverables	可發現物
+Puzzles	謎題
+Secrets	秘密
+Activities and strangers	活動與陌生人
+Points of interest	興趣點
+Shops	商店
+Gas stations	加油站
+Properties	房產
+Show bank (checking and savings)	查看銀行（支票和儲蓄）
+Checking $%lld, savings $%lld	支票 $%lld，儲蓄 $%lld
+Show relationship (Jason and Lucia)	查看關係（傑森和露西婭）
+Relationship: %d of 4	關係：%d / 4
+Siren	警笛
+Lights only	僅燈光
+Lights and sound	燈光和聲音

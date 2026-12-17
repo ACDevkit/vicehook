@@ -257,13 +257,13 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // with the ped (2 cells), a 48-byte request (6 cells), a cancel token (0) and the give task type's token. Request:
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
-VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
-    const char* what = "giveWeapon";
-    if (!weaponKey || !ready(what)) return FALSE;
+namespace {
+BOOL give(const char* what, Ped ped, uint32_t key, uint32_t count) {
+    if (!key || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
     if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
     uint32_t req[12] = {};
-    req[4] = weaponKey, req[6] = 2, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
+    req[4] = key, req[6] = count, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
     uint64_t cells[10] = {};
     memcpy(&cells[0], &ped, sizeof(Entity));
     memcpy(&cells[2], req, sizeof(req));
@@ -271,8 +271,671 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
     if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
-    vhLog("%s: gave 0x%08X", what, weaponKey);
+    vhLog("%s: gave 0x%08X x%u", what, key, count);
     return TRUE;
+}
+}  // namespace
+
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2); }
+
+// The same request with a count at +0x18 (2 for a weapon is the ped's usual quantity). Since 0.14.0.
+VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
+    if (count < 1 || count > 65535) return vhLog("giveItem: a count is 1 to 65535, not %d", count), FALSE;
+    return give("giveItem", ped, itemKey, static_cast<uint32_t>(count));
+}
+
+// ---- B18: outfits, time-cycle, money, a ped in an outfit (sdk/inc/main.h). The outfit route was seen in VISE
+// (github.com/letilav0/VISE, MIT; docs/luau-cookbook.md and core/src/outfit_collections.cpp): a collection the
+// game fills from a ped, loaded by the engine function behind the game's own script loads (P_OUTFIT_REQUEST), then
+// its appearance request applied to the ped once loaded.
+namespace {
+constexpr uint64_t kRequestCollection = 0xF3C87E2F9F2FF6B1ull, kCopyPedToCollection = 0xB50C7619AE6B8700ull,
+                   kCollectionAppearance = 0xAFA09F8BEEEE7FB7ull, kRequestLoaded = 0xFCB8DFE9665755DBull,
+                   kApplyItemToPed = 0x33E80177B03DA5B6ull, kReleaseCollection = 0x8D7FC24751107432ull,
+                   kTransitionTimecycle = 0x0B7E27F3006D85F6ull, kTimecycleStrength = 0x3AB3C0C80248B363ull,
+                   kClearTimecycle = 0x29CB6E04F1C0B50Dull, kTimecycleIndex = 0x6C1D4C2C58FAC6BDull,
+                   kInventoryOfPed = 0x5C09919CEC2DCB5Dull, kItemCountById = 0x0368842118780FA2ull,
+                   kStatGetInt = 0x37FD10C1898043D5ull, kPlayerPedId = 0x6471F11FF69D8A77ull;
+uint64_t f32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
+bool validCollection(uint32_t c) { return c && (c & 0xFFFF) != 0xFFFF; }
+}  // namespace
+
+VH_API uint32_t outfitSave(Ped ped) {
+    nativeInit(kRequestCollection);
+    const uint32_t c = static_cast<uint32_t>(nativeCall()[0]);
+    if (!validCollection(c)) return vhLog("outfitSave: the game gave no outfit collection"), 0;
+    nativeInit(kCopyPedToCollection);
+    for (uint64_t v : {ped.a, ped.b, uint64_t{c}}) nativePush64(v);
+    if (!(nativeCall()[0] & 0xFF)) {
+        nativeInit(kReleaseCollection), nativePush64(c), nativeCall();
+        return vhLog("outfitSave: the game did not copy the ped's outfit"), 0;
+    }
+    return c;
+}
+
+VH_API void outfitRelease(uint32_t outfit) {
+    if (!validCollection(outfit)) return;
+    nativeInit(kReleaseCollection), nativePush64(outfit), nativeCall();
+}
+
+VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
+    const char* what = "outfitApply";
+    if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
+    if (!validCollection(outfit)) return vhLog("%s: 0x%08X is not an outfit", what, outfit), FALSE;
+    std::string off = patternNeed({P_OUTFIT_REQUEST});
+    if (!off.empty()) return vhLog("%s: outfits are %s", what, off.c_str()), FALSE;
+    // bool request(u32 collection, u8 owner, const void* onLoaded, const void* onFailed): owner 6 as the game's
+    // script-side loads pass it; each callback a 32-byte delegate the game copies, all zero for none
+    alignas(32) static const uint8_t none[32] = {};
+    auto request = reinterpret_cast<bool (*)(uint32_t, uint8_t, const void*, const void*)>(pattern(P_OUTFIT_REQUEST).at);
+    // false also for one loaded before (its second use, seen in game 2026-12-17): its look is there all the same
+    const bool asked = request(outfit, 6, none, none);
+    nativeInit(kCollectionAppearance), nativePush64(outfit);
+    const uint64_t* r = nativeCall();
+    const uint64_t req[2] = {r[0], r[1] & 0xFFFFFFFFull};  // 12 bytes; the game leaves the rest as it was
+    for (int frame = 0;; frame++) {  // loaded in 1 to 4 frames in VISE's tests; 5 s at most (1 s for one not asked)
+        nativeInit(kRequestLoaded), nativePush64(req[0]), nativePush64(req[1]);
+        if (nativeCall()[0] & 0xFF) break;
+        if (frame > (asked ? 300 : 60))
+            return vhLog("%s: outfit 0x%08X %s", what, outfit, asked ? "did not load in 5 s" : "would not load"), FALSE;
+        scriptWait(0);
+    }
+    nativeInit(kApplyItemToPed);
+    for (uint64_t v : {ped.a, ped.b, req[0], req[1], uint64_t{0}}) nativePush64(v);
+    return (nativeCall()[0] & 0xFF) ? TRUE : (vhLog("%s: the game did not put outfit 0x%08X on the ped", what, outfit), FALSE);
+}
+
+VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) {
+    if (!spawnPed(modelKey, pos, heading, out)) return FALSE;
+    return outfitApply(*out, outfit);  // the ped stays when the outfit doesn't take: *out is set either way
+}
+
+VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
+    nativeInit(kTransitionTimecycle), nativePush64(modifier), nativePush64(f32(0.0f)), nativeCall();
+    nativeInit(kTimecycleStrength), nativePush64(f32(strength)), nativeCall();
+    if (!scriptCanWait()) return TRUE;  // can't see yet: the game takes it on in a frame or two
+    for (int frame = 0; frame < 10; frame++) {
+        scriptWait(0);
+        nativeInit(kTimecycleIndex);
+        if (static_cast<int32_t>(nativeCall()[0]) >= 0) return TRUE;
+    }
+    return vhLog("timecycleSet: no time-cycle modifier 0x%08X in this game", modifier), FALSE;
+}
+
+VH_API void timecycleClear() {
+    nativeInit(kClearTimecycle), nativeCall();
+    nativeInit(kTimecycleStrength), nativePush64(f32(1.0f)), nativeCall();
+}
+
+namespace {
+constexpr uint32_t kCurrencyCash = 0x7C407083, kPayReason = 0xBC9403C8;
+// The pay-in itself, under a guard: false when it faulted. No C++ objects here (__try).
+constexpr uint32_t kUseReason = 0x518E5C1C;  // the pay-out's reason when the game uses up an item
+bool payGuarded(void* fn, uint64_t first, uint32_t* tx, int64_t amount, uint32_t reason, const uint8_t* flags) {
+    __try {
+        reinterpret_cast<void (*)(uint64_t, uint32_t*, uint32_t, int64_t, uint32_t, const uint8_t*)>(fn)(first, tx, kCurrencyCash, amount, reason, flags);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+uint8_t* localInventoryGuarded(void* fn) {
+    __try {
+        return reinterpret_cast<uint8_t* (*)()>(fn)();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+}  // namespace
+
+// A deposit into the stash or a bank account: the pay-in's own steps (its body, where the pay-in's first bytes jump),
+// with that bucket's definition where the pay-in passes none, as VISE's menu does for the bank (MIT; credited there to
+// ACDevkit/Kerosene). Each step is the call at its place in the body (build 1.0.2.1 game+0x2EC47E0): +0x37 open a
+// transaction, +0x80 find the slots, +0x109 make a change, +0x118 add it, +0x120 free it, +0x152 commit, +0x1B1 free
+// a grown list; the "no item" id is read at +0xD2. Returns the transaction id, NONE when none was made, or 0 when the
+// body is not as expected or a step faulted.
+static int g_depositStep;  // the step a deposit was at, for the log when it fails
+static uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t amount, uint32_t none) {
+    g_depositStep = 0;
+    auto target = [](uint8_t* call) { int32_t d; memcpy(&d, call + 1, 4); return call + 5 + d; };
+    __try {
+        if (thunk[3] != 0x0F || thunk[4] != 0x8F) return 0;
+        int32_t jd;
+        memcpy(&jd, thunk + 5, 4);
+        uint8_t* body = thunk + 9 + jd;
+        for (int off : {0x37, 0x80, 0x109, 0x118, 0x120, 0x152, 0x1B1})
+            if (body[off] != 0xE8) return 0;
+        if (body[0xCE] != 0xC5 || body[0xCF] != 0xF8 || body[0xD0] != 0x28 || body[0xD1] != 0x05) return 0;
+        int32_t nd;
+        memcpy(&nd, body + 0xD2, 4);
+        const uint8_t* noItem = body + 0xD6 + nd;
+        auto openTx = reinterpret_cast<uint8_t* (*)(uint64_t, uint32_t, uint8_t, uint64_t)>(target(body + 0x37));
+        auto findSlots = reinterpret_cast<bool (*)(uint64_t, uint32_t, int64_t, void*, const void*, uint64_t)>(target(body + 0x80));
+        auto makeChange = reinterpret_cast<void (*)(void*, uint32_t, int64_t, void*, uint32_t, uint8_t, uint32_t, const void*, uint64_t, uint8_t)>(target(body + 0x109));
+        auto addChange = reinterpret_cast<void (*)(void*, void*, uint8_t)>(target(body + 0x118));
+        auto freeChange = reinterpret_cast<void (*)(void*)>(target(body + 0x120));
+        auto commit = reinterpret_cast<void (*)(uint64_t, uint32_t*, uint8_t**)>(target(body + 0x152));
+        auto freeList = reinterpret_cast<void (*)(void*)>(target(body + 0x1B1));
+        g_depositStep = 1;
+        uint8_t* tx = openTx(query, kPayReason, 0, 0);
+        if (!tx) return none;
+        struct List { uint32_t cap, count; uint8_t* items; alignas(16) uint8_t inline_[4 * 0x38]; } list{};
+        list.cap = 4, list.items = list.inline_;
+        alignas(16) uint8_t change[0x200];
+        g_depositStep = 2;
+        if (findSlots(query, kCurrencyCash, amount, &list, def, 0)) {
+            g_depositStep = 3;
+            for (uint32_t i = 0; i < list.count; i++) {
+                uint8_t* e = list.items + i * 0x38;
+                const uint32_t slot = *reinterpret_cast<uint32_t*>(e + 0x30);
+                const int64_t part = *reinterpret_cast<int64_t*>(e + 0x20);
+                if (!slot || !*reinterpret_cast<uint64_t*>(e) || !*reinterpret_cast<uint64_t*>(e + 8) || part <= 0) continue;
+                makeChange(change, kCurrencyCash, part, e, slot, 0, kPayReason, noItem, 0, 1);
+                addChange(tx, change, 0);
+                freeChange(change);
+            }
+        }
+        g_depositStep = 4;
+        uint32_t id = none;
+        if (*reinterpret_cast<uint32_t*>(tx + 0x16C)) commit(query, &id, &tx);
+        else reinterpret_cast<void (*)(uint8_t*, int)>((*reinterpret_cast<void***>(tx))[3])(tx, 1);
+        if (list.items != list.inline_ && list.items) freeList(list.items);
+        return id;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+static const void* definitionGuarded(void* fn, uint32_t pathset) {
+    __try {
+        return reinterpret_cast<const void* (*)(uint32_t)>(fn)(pathset);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
+// Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
+// pay): the player's inventory's transaction query at +0x198, the pay-in with currency_cash and the reason VISE
+// passes; taken when the game gave it a transaction id. Seen in VISE (github.com/letilav0/VISE, MIT; core/src/cash.cpp).
+// A negative amount takes cash out through the pay-out, as the game does when it uses up an item.
+VH_API BOOL moneyAdd(int which, int64_t amount) {
+    const char* what = "moneyAdd";
+    if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
+    if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
+    // the game's commit faulted on both bank buckets in game (2026-12-17), maybe half way: not tried until that is known
+    if (which == VH_MONEY_CHECKING || which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into the bank are not done yet", what), FALSE;
+    if (amount == 0 || amount < -999999999 || amount > 999999999)
+        return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
+    if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    std::string off = amount > 0 ? patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY})
+                                 : patternNeed({P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
+    if (!off.empty()) return vhLog("%s: money is %s", what, off.c_str()), FALSE;
+    uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
+    uint64_t query = 0;
+    if (!inv || !memRead(inv + 0x198, &query, 8) || query < 0x10000)
+        return vhLog("%s: no inventory for the player yet", what), FALSE;
+    uint32_t none = 0;
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+    uint32_t tx = none;
+    if (which != VH_MONEY_WALLET) {
+        static const uint32_t kPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};  // stash, checking, savings
+        if (!pattern(P_ITEM_DEFINITION).at) return vhLog("%s: the stash and bank are %s", what, patternNeed({P_ITEM_DEFINITION}).c_str()), FALSE;
+        const void* def = definitionGuarded(pattern(P_ITEM_DEFINITION).at, kPathset[which]);
+        if (!def) return vhLog("%s: no bucket 0x%08X in this game", what, kPathset[which]), FALSE;
+        tx = depositGuarded(pattern(P_PAY_CREDIT).at, def, query, amount, none);
+        if (!tx) {
+            static const char* const kStep[] = {"its body is not as expected", "opening the transaction faulted", "finding the slots faulted",
+                                                "making a change faulted", "committing faulted"};
+            return vhLog("%s: a deposit into bucket 0x%08X: %s", what, kPathset[which], kStep[g_depositStep]), FALSE;
+        }
+        if (tx == none) return vhLog("%s: the game made no transaction for $%lld into bucket 0x%08X", what, static_cast<long long>(amount), kPathset[which]), FALSE;
+        vhLog("%s: $%lld into bucket 0x%08X, transaction %u", what, static_cast<long long>(amount), kPathset[which], tx);
+        return TRUE;
+    }
+    if (amount < 0 && moneyGet(VH_MONEY_WALLET) < -amount)
+        return vhLog("%s: the wallet has less than $%lld", what, static_cast<long long>(-amount)), FALSE;
+    static const uint8_t flags[8] = {};
+    const bool ran = amount > 0 ? payGuarded(pattern(P_PAY_CREDIT).at, query, &tx, amount, kPayReason, flags)
+                                : payGuarded(pattern(P_PAY_OUT).at, reinterpret_cast<uint64_t>(inv + 0x190), &tx, -amount, kUseReason, nullptr);
+    if (!ran) return vhLog("%s: the game's %s faulted", what, amount > 0 ? "pay-in" : "pay-out"), FALSE;
+    if (tx == none) return vhLog("%s: the game made no transaction for $%lld", what, static_cast<long long>(amount)), FALSE;
+    vhLog("%s: $%lld %s the wallet, transaction %u", what, static_cast<long long>(amount > 0 ? amount : -amount), amount > 0 ? "into" : "out of", tx);
+    return TRUE;
+}
+
+// ---- B5: every ped, vehicle and object the game has, from its entity pools. A pool's global points at a header:
+// +0x00 the entities, +0x08 u32 stride, +0x0C u32 capacity, +0x10 u32 used, +0x28 one u32 of flags per slot, +0x30
+// u32 mask. Entity +0x30 is its type (2 vehicle, 3 ped, 4 object). Layout seen in VISE (MIT).
+namespace {
+struct PoolHeader {
+    uint64_t storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead, slots;
+    uint32_t mask, pad;
+};
+// The 16-byte handle natives take, under a guard; false when it faulted or the entity has none. Mode 0 only looks it
+// up: mode 2 makes one for an entity without, and a walk of the objects that way filled a pool of the game's and
+// stopped it (seen in game 2026-12-17).
+bool handleGuarded(void* fn, uint64_t entity, Entity* out) {
+    alignas(16) uint64_t h[2] = {};
+    __try {
+        reinterpret_cast<void (*)(uint64_t, uint64_t*, int)>(fn)(entity, h, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+    for (uint64_t c : h)
+        if (c == 0 || c == ~0ull || static_cast<uint32_t>(c) == 0xFFFFFFFFu || (c >> 32) == 0xFFFFFFFFu) return false;
+    out->a = h[0], out->b = h[1];
+    return true;
+}
+}  // namespace
+
+// The pickups: the registry DOES_PICKUP_EXIST looks a handle up in is a list (node +0x08 the entry, +0x10 the next);
+// an entry's vtable +0x08 gives its type (6 a pickup) and +0x28 what its handle is made from (+0x08 of that), by the
+// game's own handle maker (the call at +0x40 of the lookup). Up to CAP into OUT; the count, or -1 when it faulted.
+static int pickupsGuarded(uint8_t* resolve, Entity* out, int cap) {
+    auto target = [](uint8_t* call) { int32_t d; memcpy(&d, call + 1, 4); return call + 5 + d; };
+    __try {
+        if (resolve[8] != 0xE8 || resolve[0x28] != 0xE8) return -1;
+        uint8_t* lookup = target(resolve + 0x28);
+        if (lookup[0x40] != 0xE8) return -1;
+        auto owner = reinterpret_cast<uint8_t* (*)()>(target(resolve + 8));
+        auto makeHandle = reinterpret_cast<void (*)(uint64_t*, const void*)>(target(lookup + 0x40));
+        uint8_t* o = owner();
+        if (!o) return 0;
+        int n = 0;
+        uint8_t* node = *reinterpret_cast<uint8_t**>(o + 0x20);
+        for (int k = 0; node && k < 65536; k++, node = *reinterpret_cast<uint8_t**>(node + 0x10)) {
+            uint8_t* e = *reinterpret_cast<uint8_t**>(node + 8);
+            if (!e) continue;
+            void** vt = *reinterpret_cast<void***>(e);
+            if (reinterpret_cast<uint16_t (*)(void*)>(vt[1])(e) != 6) continue;
+            uint8_t* src = reinterpret_cast<uint8_t* (*)(void*)>(vt[5])(e);
+            if (!src) continue;
+            alignas(16) uint64_t h[4] = {};
+            makeHandle(h, src + 8);
+            if (n < cap) out[n].a = h[0], out[n].b = h[1];
+            n++;
+        }
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+VH_API int worldGetAll(int kind, Entity* out, int cap) {
+    const char* what = "worldGetAll";
+    if (kind == VH_WORLD_PICKUPS) {
+        if (cap < 0 || (cap && !out)) return -1;
+        std::string off = patternNeed({P_PICKUP_RESOLVE});
+        if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
+        const int n = pickupsGuarded(pattern(P_PICKUP_RESOLVE).at, out, cap);
+        if (n < 0) vhLog("%s: the pickups' list can't be read", what);
+        return n;
+    }
+    static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
+    static const uint8_t kType[] = {3, 2, 4};
+    static const char* const kName[] = {"peds", "vehicles", "objects"};
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
+    std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
+    if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
+    uint64_t at = 0;
+    PoolHeader h{};
+    if (!memRead(pattern(kPool[kind]).at, &at, 8) || !at || !memRead(reinterpret_cast<void*>(at), &h, sizeof(h)) ||
+        h.storage < 0x10000 || h.slots < 0x10000 || h.stride < 0x40 || h.stride > 0x4000 || !h.capacity || h.capacity > 65536 || !h.mask)
+        return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
+    std::vector<uint32_t> flags(h.capacity);
+    if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
+    std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
+    if (!memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size())) return vhLog("%s: the %s pool's entities can't be read", what, kName[kind]), -1;
+    int n = 0, typed = 0, full = 0;
+    for (uint32_t i = 0; i < h.capacity; i++) {
+        // a full mask is a used slot in all three pools: in the vehicle pool too, where VISE's vehicle code read it as
+        // free (the counts agree with the pool's own count of used slots, seen in game 2026-12-17)
+        if ((flags[i] & h.mask) != h.mask) continue;
+        full++;
+        const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
+        // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
+        if (kind != VH_WORLD_VEHICLES && items[static_cast<size_t>(i) * h.stride + 0x30] != kType[kind]) continue;
+        typed++;
+        Entity ent;
+        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
+        if (n < cap) out[n] = ent;
+        n++;
+    }
+    static bool said[3];
+    if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
+                                       what, kName[kind], h.capacity, h.used, h.mask, full, typed, n);
+    return n;
+}
+
+// ---- B11: the game's own HUD. The objective line: the game's objective manager, its set_text, print and clear and
+// the scripts' UI lock, each reached from the two native handlers the patterns find (offsets below, checked by their
+// first bytes); the slot is the manager's +0x130 (0x200 bytes), as VISE found it (MIT; docs/objective-text.md).
+namespace {
+struct ObjectiveFns {
+    uint8_t *nativeLock, *lock, *unlock, *manager, *setText, *print, *clear;
+};
+uint8_t* relAt(uint8_t* p, int at) { int32_t d; memcpy(&d, p + at, 4); return p + at + 4 + d; }
+bool startsWith(const uint8_t* p, const char* hex) {
+    for (const char* s = hex; *s;) {
+        if (*s == ' ') { s++; continue; }
+        if (*s == '?') { p++, s++; continue; }
+        if (*p++ != static_cast<uint8_t>(strtoul(std::string(s, 2).c_str(), nullptr, 16))) return false;
+        s += 2;
+    }
+    return true;
+}
+bool objectiveFnsGuarded(ObjectiveFns* f) {
+    __try {
+        uint8_t* body = relAt(pattern(P_OBJECTIVE_SET).at, 0x11);
+        if (body[0] != 0x48 || body[1] != 0x8D || body[2] != 0x0D || body[7] != 0xE8 || body[0x6A] != 0xE8) return false;
+        f->nativeLock = relAt(body, 0x03), f->lock = relAt(body, 0x08), f->unlock = relAt(body, 0x77);
+        uint8_t* wrapper = relAt(body, 0x6B);
+        f->manager = relAt(wrapper, 0x0E), f->setText = relAt(wrapper, 0x1E);
+        f->print = relAt(f->setText, 0x58);
+        f->clear = relAt(relAt(pattern(P_OBJECTIVE_CLEAR).at, 0x1B), 0x11);
+        return startsWith(f->lock, "41 57 41 56 56 57 55 53 48 83 EC 28 8B 69 1C") && startsWith(f->unlock, "48 8B 01 FF 49 10") &&
+               startsWith(f->manager, "48 8B 05 ? ? ? ? C3") && startsWith(f->setText, "56 57 48 83 EC 28 48 8D 44 24 20 48 8D B9 30 01 00 00") &&
+               startsWith(f->print, "56 57 48 83 EC 28 48 89 CE 8A 89 30 01 00 00") && startsWith(f->clear, "56 48 83 EC 20 80 B9 30 01 00 00 00");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+char g_objectiveMine[0x200];  // the words hudObjective put there last: another objective of the game's is never touched
+// 1 done, 0 the game shows an objective of its own (or no UI yet), -1 faulted. TEXT null: clear.
+int objectiveGuarded(const ObjectiveFns& f, const char* text, int ms) {
+    reinterpret_cast<void (*)(void*)>(f.lock)(f.nativeLock);
+    int r = 0;
+    __try {
+        uint8_t* mgr = reinterpret_cast<uint8_t* (*)()>(f.manager)();
+        if (mgr) {
+            const char* slot = reinterpret_cast<const char*>(mgr + 0x130);
+            const bool ours = !slot[0] || !strncmp(slot, g_objectiveMine, sizeof(g_objectiveMine));
+            if (ours && text) {
+                reinterpret_cast<void (*)(void*, const char*)>(f.setText)(mgr, text);
+                reinterpret_cast<void (*)(void*, int32_t)>(f.print)(mgr, ms);
+                r = 1;
+            } else if (ours && slot[0]) {
+                reinterpret_cast<void (*)(void*)>(f.clear)(mgr);
+                r = 1;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(f.unlock)(f.nativeLock);
+    return r;
+}
+int objectiveReadGuarded(const ObjectiveFns& f, char* out, int cap) {
+    __try {
+        uint8_t* mgr = reinterpret_cast<uint8_t* (*)()>(f.manager)();
+        if (!mgr) return -1;
+        const char* slot = reinterpret_cast<const char*>(mgr + 0x130);
+        const int n = static_cast<int>(strnlen(slot, 0x1FF));
+        if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%.*s", n, slot);
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+bool objectiveReady(ObjectiveFns* f, const char* what) {
+    std::string off = patternNeed({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
+    if (!off.empty()) return vhLog("%s: the objective line is %s", what, off.c_str()), false;
+    if (!objectiveFnsGuarded(f)) return vhLog("%s: the objective's functions are not where this build's were", what), false;
+    return true;
+}
+// The hint box: a HUD message of type 7 (0xF8 bytes) built as the game's constructor builds one, with the texts
+// written by the game's set_string (title +0x60, body +0x70), then posted to the message manager under the UI lock.
+struct HintFns {
+    uint8_t *manager, *allocate, *ctor, *post, *baseInit, *partInit, *setString;
+    void *vtable, *vtable2;
+};
+bool hintFnsGuarded(HintFns* h) {
+    __try {
+        uint8_t* b = pattern(P_HINT_BUILDER).at;
+        h->manager = relAt(b, 0x19), h->allocate = relAt(b, 0x26), h->ctor = relAt(b, 0x37), h->post = relAt(b, 0x58);
+        uint8_t* fields = h->ctor + 0x25;
+        h->baseInit = relAt(h->ctor, 0x21), h->vtable = relAt(fields, 3), h->vtable2 = relAt(fields, 0x11), h->partInit = relAt(fields, 0x2A);
+        h->setString = relAt(h->ctor + 0xEF, 0x10);
+        return startsWith(h->manager, "48 8B 05 ? ? ? ? C3") && startsWith(h->allocate, "BA 10 00 00 00 E9") &&
+               startsWith(h->ctor, "41 57 41 56 56 57 53 48 83 EC 60 4D 8B 48 20") && startsWith(h->post, "56 57 55 53 48 83 EC 38 4C 89 C6 45 8B 40 34") &&
+               startsWith(h->baseInit, "41 56 56 57 55 53 48 83 EC 50") && startsWith(fields, "48 8D 05") && startsWith(fields + 0x0E, "48 8D 05") &&
+               startsWith(h->partInit, "48 89 C8 48 8D 15") && startsWith(h->ctor + 0xEF, "4C 8D 76 60 E8") &&
+               startsWith(h->setString, "56 57 48 83 EC 28 48 89 CE 48 89 D1 BA FF FF FF FF");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+// The message's id, 0 when the game took none, -1 when it faulted
+int hintGuarded(const ObjectiveFns& o, const HintFns& h, const char* title, const char* body, float seconds) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    int id = 0;
+    __try {
+        void* mgr = reinterpret_cast<void* (*)()>(h.manager)();
+        uint8_t* msg = mgr ? reinterpret_cast<uint8_t* (*)(uint64_t)>(h.allocate)(0xF8) : nullptr;
+        if (msg) {
+            void* noSource = nullptr;
+            reinterpret_cast<void (*)(void*, int, void**, void*)>(h.baseInit)(msg, 7, &noSource, nullptr);
+            *reinterpret_cast<void**>(msg) = h.vtable, *reinterpret_cast<void**>(msg + 0x10) = h.vtable2;
+            *reinterpret_cast<uint32_t*>(msg + 0x58) = 0, *reinterpret_cast<uint64_t*>(msg + 0x60) = 0;
+            *reinterpret_cast<uint32_t*>(msg + 0x68) = 0, *reinterpret_cast<uint64_t*>(msg + 0x70) = 0;
+            for (int off = 0x78; off < 0xF8; off += 0x10) reinterpret_cast<void (*)(void*)>(h.partInit)(msg + off);
+            auto setString = reinterpret_cast<void (*)(void*, const char*)>(h.setString);
+            if (title && *title) setString(msg + 0x60, title);
+            setString(msg + 0x70, body);
+            *reinterpret_cast<uint32_t*>(msg + 0x34) = 0xF77A5ECE;  // the hint's category, as the game's own hints carry
+            *reinterpret_cast<uint32_t*>(msg + 0x38) = 0, *reinterpret_cast<uint32_t*>(msg + 0x3C) = 0, *reinterpret_cast<uint32_t*>(msg + 0x40) = 0;
+            *reinterpret_cast<uint32_t*>(msg + 0x48) = 7;
+            *reinterpret_cast<float*>(msg + 0x4C) = seconds;
+            id = reinterpret_cast<int (*)(void*, int, void*)>(h.post)(mgr, 7, msg);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        id = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return id;
+}
+bool textOk(const char* t, size_t max) {
+    if (!t || strlen(t) > max) return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(t); *p; p++)
+        if (*p < 0x20 || *p == 0x7F) return false;
+    return true;
+}
+}  // namespace
+
+VH_API int hudHint(const char* title, const char* body, float seconds) {
+    const char* what = "hudHint";
+    if (!body || !*body || !textOk(body, 255) || (title && !textOk(title, 255)) || !(seconds > 0) || seconds > 60)
+        return vhLog("%s: a body of 1 to 255 bytes (and a title up to 255), no control characters, 0 to 60 s", what), 0;
+    ObjectiveFns o;
+    HintFns h;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_HINT_BUILDER});
+    if (!off.empty()) return vhLog("%s: the hint box is %s", what, off.c_str()), 0;
+    if (!hintFnsGuarded(&h)) return vhLog("%s: the hint's functions are not where this build's were", what), 0;
+    const int id = hintGuarded(o, h, title, body, seconds);
+    if (id < 0) vhLog("%s: building the hint faulted", what);
+    return id > 0 ? id : 0;
+}
+// The subtitle line: the game's own subtitle renderer (what its speech subtitles go through), add and remove on its
+// data; the data's +0xB8 counts the handles it gave out.
+namespace {
+uint32_t subtitleGuarded(const char* text, uint32_t ms, uint32_t remove, uint32_t* count) {
+    __try {
+        uint8_t* data = *reinterpret_cast<uint8_t**>(pattern(P_SUBTITLE_DATA).at);
+        if (!data) return 0;
+        if (count) *count = *reinterpret_cast<uint32_t*>(data + 0xB8);
+        if (remove) {
+            reinterpret_cast<void (*)(void*, uint32_t*)>(pattern(P_SUBTITLE_REMOVE).at)(data, &remove);
+            return 1;
+        }
+        return text ? reinterpret_cast<uint32_t (*)(void*, uint32_t, const char*)>(pattern(P_SUBTITLE_ADD).at)(data, ms, text) : 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+}  // namespace
+
+VH_API uint32_t hudSubtitle(const char* text, int ms) {
+    const char* what = "hudSubtitle";
+    if (!text || !*text || !textOk(text, 511) || ms < 1 || ms > 30000)
+        return vhLog("%s: a text of 1 to 511 bytes, no control characters, 1 to 30000 ms", what), 0;
+    std::string off = patternNeed({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
+    if (!off.empty()) return vhLog("%s: subtitles are %s", what, off.c_str()), 0;
+    const uint32_t h = subtitleGuarded(text, static_cast<uint32_t>(ms), 0, nullptr);
+    if (!h) vhLog("%s: the game took no subtitle", what);
+    return h;
+}
+VH_API BOOL hudSubtitleClear(uint32_t handle) {
+    if (!handle || !patternNeed({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA}).empty()) return FALSE;
+    return subtitleGuarded(nullptr, 0, handle, nullptr) != 0;
+}
+VH_API int hudSubtitleCount() {
+    uint32_t n = 0;
+    if (!patternNeed({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA}).empty() || !subtitleGuarded(nullptr, 0, 0, &n)) return -1;
+    return static_cast<int>(n);
+}
+
+// A one-line HUD message of type 4 (a tip) or 11 (a toast): the record (0x68 bytes) from the game's allocate and that
+// type's own constructor, its line at +0x60, posted as the hint is.
+namespace {
+int noticeGuarded(const ObjectiveFns& o, const HintFns& h, uint8_t* ctor, int type, const char* text, float seconds) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    int id = 0;
+    __try {
+        void* mgr = reinterpret_cast<void* (*)()>(h.manager)();
+        uint8_t* msg = mgr ? reinterpret_cast<uint8_t* (*)(uint64_t)>(h.allocate)(0x68) : nullptr;
+        if (msg) {
+            reinterpret_cast<void* (*)(void*)>(ctor)(msg);
+            if (type == 4) *reinterpret_cast<uint32_t*>(msg + 0x34) = 0xEDE11BCF;  // the tips' category, as the game's own carry
+            *reinterpret_cast<uint32_t*>(msg + 0x48) = static_cast<uint32_t>(type);
+            *reinterpret_cast<float*>(msg + 0x4C) = seconds;
+            reinterpret_cast<void (*)(void*, const char*)>(h.setString)(msg + 0x60, text);
+            id = reinterpret_cast<int (*)(void*, int, void*)>(h.post)(mgr, type, msg);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        id = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return id;
+}
+}  // namespace
+
+VH_API int hudNotice(int kind, const char* text, float seconds) {
+    const char* what = "hudNotice";
+    if ((kind != VH_NOTICE_TIP && kind != VH_NOTICE_TOAST) || !text || !*text || !textOk(text, 255) || !(seconds > 0) || seconds > 60)
+        return vhLog("%s: VH_NOTICE_TIP or VH_NOTICE_TOAST, a text of 1 to 255 bytes with no control characters, 0 to 60 s", what), 0;
+    const EnginePattern ctor = kind == VH_NOTICE_TIP ? P_TIP_CTOR : P_TOAST_CTOR;
+    ObjectiveFns o;
+    HintFns h;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_HINT_BUILDER, ctor});
+    if (!off.empty()) return vhLog("%s: notices are %s", what, off.c_str()), 0;
+    if (!hintFnsGuarded(&h)) return vhLog("%s: the messages' functions are not where this build's were", what), 0;
+    const int id = noticeGuarded(o, h, pattern(ctor).at, kind, text, seconds);
+    if (id < 0) vhLog("%s: building the notice faulted", what);
+    return id > 0 ? id : 0;
+}
+VH_API void hudNoticeClear(int kind, int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(static_cast<uint32_t>(kind)), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
+
+// A prompt of the game's prompt manager (a button and a label near the bottom), made as the game's own Leave prompt is:
+// register, types 7 and 17 (no input test, shows anywhere), the A / E context action, standard mode, the label as
+// literal text (under the UI lock), end registration. Seen in VISE (MIT; core/src/game_ui.cpp).
+namespace {
+constexpr uint64_t kPromptBegin = 0xA5AE6BE6FB06821Bull, kPromptType = 0x6406DC4E0B5A3BAFull, kPromptAction = 0x6B5F7DA74ACAD48Bull,
+                   kPromptMode = 0x66888BE43399A986ull, kPromptEnd = 0x5DD527460855D969ull, kPromptPressed = 0xE2C0533AD878339Eull,
+                   kPromptDelete = 0xB2EC30A6FF121772ull, kPromptValid = 0x22EA7656CB8B9604ull;
+uint64_t callNative(uint64_t id, std::initializer_list<uint64_t> cells) {
+    nativeInit(id);
+    for (uint64_t c : cells) nativePush64(c);
+    return nativeCall()[0];
+}
+bool promptTextGuarded(const ObjectiveFns& o, int32_t handle, const char* text) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    bool ok = false;
+    __try {
+        void* p = reinterpret_cast<void* (*)(int32_t)>(pattern(P_PROMPT_LOOKUP).at)(handle);
+        if (p) reinterpret_cast<void (*)(void*, uint32_t, const char*)>(pattern(P_PROMPT_SET_TEXT).at)(p, 0, text), ok = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = false;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return ok;
+}
+}  // namespace
+
+VH_API int hudPrompt(const char* text) {
+    const char* what = "hudPrompt";
+    if (!text || !*text || !textOk(text, 255)) return vhLog("%s: a text of 1 to 255 bytes, no control characters", what), 0;
+    ObjectiveFns o;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_PROMPT_LOOKUP, P_PROMPT_SET_TEXT});
+    if (!off.empty()) return vhLog("%s: prompts are %s", what, off.c_str()), 0;
+    const int32_t h = static_cast<int32_t>(callNative(kPromptBegin, {}));
+    if (!h) return vhLog("%s: the game gave no prompt", what), 0;
+    callNative(kPromptType, {static_cast<uint32_t>(h), 7}), callNative(kPromptType, {static_cast<uint32_t>(h), 17});
+    callNative(kPromptAction, {static_cast<uint32_t>(h), 0x5181713D});  // INPUT_CONTEXT_A
+    callNative(kPromptMode, {static_cast<uint32_t>(h), 0});
+    if (!promptTextGuarded(o, h, text)) vhLog("%s: the label could not be set", what);
+    callNative(kPromptEnd, {static_cast<uint32_t>(h)});
+    return h;
+}
+VH_API BOOL hudPromptPressed(int handle) { return (callNative(kPromptPressed, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
+VH_API BOOL hudPromptShown(int handle) { return (callNative(kPromptValid, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
+VH_API void hudPromptDelete(int handle) { callNative(kPromptDelete, {static_cast<uint32_t>(handle)}); }
+
+VH_API void hudHintClear(int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(7), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
+VH_API int hudMessageStatus(int id) {
+    nativeInit(0x333B03B7D4BE2E66ull), nativePush64(7), nativePush64(static_cast<uint32_t>(id));
+    return static_cast<int32_t>(nativeCall()[0]);
+}
+
+VH_API BOOL hudObjective(const char* text, int ms) {
+    const char* what = "hudObjective";
+    if (!text || !*text || strlen(text) > 255 || ms < 0 || ms > 60000) return vhLog("%s: a text of 1 to 255 bytes and 0 to 60000 ms", what), FALSE;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(text); *p; p++)
+        if (*p < 0x20 || *p == 0x7F) return vhLog("%s: no control characters in the text", what), FALSE;
+    ObjectiveFns f;
+    if (!objectiveReady(&f, what)) return FALSE;
+    const int r = objectiveGuarded(f, text, ms);
+    if (r == 1) snprintf(g_objectiveMine, sizeof(g_objectiveMine), "%s", text);
+    if (r == 0) vhLog("%s: the game shows an objective of its own: not replaced", what);
+    if (r < 0) vhLog("%s: the game's objective faulted", what);
+    return r == 1;
+}
+VH_API BOOL hudObjectiveClear() {
+    ObjectiveFns f;
+    if (!objectiveReady(&f, "hudObjectiveClear")) return FALSE;
+    const int r = objectiveGuarded(f, nullptr, 0);
+    if (r == 1) g_objectiveMine[0] = 0;
+    return r == 1;
+}
+VH_API int hudObjectiveGet(char* out, int cap) {
+    ObjectiveFns f;
+    if (!objectiveReady(&f, "hudObjectiveGet")) return -1;
+    return objectiveReadGuarded(f, out, cap);
+}
+
+// Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash;
+// the stash and the bank accounts are read from the stats the game keeps of them (a stat id is the stat's hash and the
+// character's scope: Jason 25350e5c, Lucia b3634b85), as ViceMenu's player page has read them since M15.
+VH_API int64_t moneyGet(int which) {
+    if (!knownBuild()) return -1;
+    if (which == VH_MONEY_WALLET) {
+        nativeInit(kPlayerPedId);
+        const uint64_t* p = nativeCall();
+        const uint64_t me[2] = {p[0], p[1]};
+        nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+        const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+        nativeInit(kItemCountById), nativePush64(inv), nativePush64(0x7C407083), nativePush64(1);
+        return static_cast<int32_t>(nativeCall()[0]);
+    }
+    static const uint32_t kStat[][2] = {{0, 0}, {0xb2b08393, 0x25350e5c}, {0xf910bc27, 0xb3634b85}, {0x76ec53b8, 0xb3634b85}};
+    if (which < VH_MONEY_STASH || which > VH_MONEY_SAVINGS) return -1;
+    alignas(16) uint64_t id[4] = {kStat[which][0], kStat[which][1]};
+    alignas(16) int64_t got[2] = {};
+    nativeInit(kStatGetInt), nativePush64(reinterpret_cast<uint64_t>(id)), nativePush64(reinterpret_cast<uint64_t>(got));
+    return (nativeCall()[0] & 0xFF) ? static_cast<int32_t>(got[0]) : -1;
 }
 
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
@@ -363,6 +1026,53 @@ VH_API BOOL mapMarkerName(int id, uint32_t label) {
     nativeInit(kBlipLabel);
     nativePush64(static_cast<uint32_t>(id)), nativePush64(label);
     nativeCall();
+    return TRUE;
+}
+
+// B15: a marker's sprite, colour and size with the game's natives, and what the game holds for it read from its blip
+// pool (entries at +0x00, stride +0x08, count +0x0C; slot = id >> 8; a blip's +0x140 is its id, +0x88 its style,
+// +0x110 the pause map's filter row it shows under, +0x128 its sprite record with the hash at +0x08, +0xE8 its
+// size), as VISE read them (MIT).
+VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
+    if (!scriptCanCall() || !sprite || markerFind(id) == g_markers.end()) return FALSE;
+    nativeInit(0xF812ADA38B08B2CDull);  // SET_BLIP_SPRITE: id, sprite, the name from the sprite
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(sprite), nativePush64(1);
+    nativeCall();
+    return TRUE;
+}
+VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
+    if (!scriptCanCall() || markerFind(id) == g_markers.end()) return FALSE;
+    nativeInit(0xB8122E322D15FD34ull);  // _BLIP_OVERRIDE_COLOUR: id, on, the COLOR_* name's joaat
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(colour ? 1 : 0), nativePush64(colour);
+    return (nativeCall()[0] & 0xFF) ? TRUE : FALSE;
+}
+VH_API BOOL mapMarkerScale(int id, float scale) {
+    if (!scriptCanCall() || !(scale > 0) || scale > 10 || markerFind(id) == g_markers.end()) return FALSE;
+    uint32_t u;
+    memcpy(&u, &scale, 4);
+    nativeInit(0x84D05DA82C78BBE9ull);  // SET_BLIP_SCALE
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(u);
+    nativeCall();
+    return TRUE;
+}
+VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
+    if (!out || !id || !pattern(P_BLIP_POOL).at) return FALSE;
+    uint64_t poolAt = 0;
+    struct { uint64_t entries; uint32_t stride, count; } pool{};
+    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
+        pool.stride != 0x150 || !pool.entries)
+        return FALSE;
+    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
+    if (slot >= pool.count) return FALSE;
+    uint8_t b[0x150];
+    if (!memRead(reinterpret_cast<void*>(pool.entries + static_cast<uint64_t>(slot) * 0x150), b, sizeof(b))) return FALSE;
+    int32_t handle;
+    memcpy(&handle, b + 0x140, 4);
+    if (handle != id || b[0x14A]) return FALSE;  // another blip in the slot now, or removed
+    uint64_t spriteRec;
+    memcpy(&out->style, b + 0x88, 4), memcpy(&out->category, b + 0x110, 4), memcpy(&out->scale, b + 0xE8, 4), memcpy(&spriteRec, b + 0x128, 8);
+    out->sprite = 0;
+    if (spriteRec) memRead(reinterpret_cast<void*>(spriteRec + 8), &out->sprite, 4);
     return TRUE;
 }
 

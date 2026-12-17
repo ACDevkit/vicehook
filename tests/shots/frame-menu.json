@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the menu's header and rows, in the game's frame",
+   "box": [
+    0.03,
+    0.105,
+    0.2,
+    0.3
+   ],
+   "expect": "differs",
+   "from": "frame-closed",
+   "min": 0.5,
+   "accepted": "the scene may move too: the magenta box of frame-in is the strict check"
+  }
+ ]
+}

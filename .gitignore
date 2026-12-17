@@ -4,3 +4,4 @@ dist/
 ViceHook-*.zip
 ViceHook-*.zip.sha256
 stage/
+__pycache__/

@@ -27,7 +27,7 @@ void goToPlace(size_t i) {
 }
 
 // A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
-enum { NAME_PLACE, NAME_SET, NAME_LUA, NAME_PROFILE };
+enum { NAME_PLACE, NAME_SET, NAME_LUA, NAME_PROFILE, NAME_COORDS, NAME_SPAWN };
 std::vector<vm::Profile> g_profiles;  // Misc > Profiles
 std::map<std::string, std::string> fieldValues();  // below, with ViceMenu.ini
 int g_nameFor;
@@ -163,13 +163,38 @@ int loadSet(const std::wstring& path, const std::string& label) {
     return made;
 }
 
+// What was typed on Spawn > Spawn by name or key: a model of the lists spawns as its kind; any other key is tried as
+// an object, then a ped, then a vehicle (5 m ahead), and the notice says which took it.
+bool spawnTyped(const std::string& typed) {
+    const uint64_t key = vm::typedModelKey(typed);
+    if (!key) return notify("Type a model name or its 16-digit key"), false;
+    int kind = -1;
+    if (const SpawnModel* m = findByKey(key, &kind)) return spawnModel(kind, *m).valid();
+    const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0));
+    Entity e{};
+    if (spawnObject(key, at, &e)) return notifyf("Spawned %s as an object", typed.c_str()), true;
+    if (spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &e)) return notifyf("Spawned %s as a ped", typed.c_str()), true;
+    if (spawnVehicle(key, at, ENTITY::GET_ENTITY_HEADING(me()), &e)) return notifyf("Spawned %s as a vehicle", typed.c_str()), true;
+    notifyf("The game has no model %s (ViceHook.log says why)", typed.c_str());
+    return false;
+}
+
 void commitName() {
     std::string n = vm::cleanName(g_name);
     if (g_nameFor == NAME_LUA) {
         if (g_stack.back() == NAME_P) g_stack.pop_back();
         return g_lua.answer(n);
     }
-    if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
+    if (g_nameFor == NAME_SPAWN) {  // M18: a model by its name or key, from the lists or not
+        if (!spawnTyped(g_name)) return;  // stays on the page to fix it
+        if (g_stack.back() == NAME_P) g_stack.pop_back();
+        return;
+    }
+    if (g_nameFor == NAME_COORDS) {
+        float x, y, z = 0.f;
+        if (sscanf(g_name.c_str(), "%f %f %f", &x, &y, &z) < 2) return notify("Type two or three numbers: x y [z]");
+        teleportToward(vec(x, y, z));
+    } else if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
     else if (g_nameFor == NAME_PROFILE) {
         const std::string name = n.empty() ? vm::nextProfileName(g_profiles) : n;
         if (!vm::keepProfile(g_profiles, name, fieldValues())) return notify("8 profiles at most: delete one first");

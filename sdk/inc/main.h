@@ -217,11 +217,103 @@ VH_API BOOL mapMarkerRemove(int id);
 // A marker's name on the map: label is the joaat of a text label's key (CT_CONTACTS shows "Contacts"), so the
 // text is one the game has. FALSE for an id mapMarkerAdd did not give. The game has no return value for it.
 VH_API BOOL mapMarkerName(int id, uint32_t label);
+// Since ViceHook 0.14.0: a marker's sprite (the icon: a sprite hash; the map then names it after the sprite), its
+// colour (the joaat of a COLOR_* name such as COLOR_RED; 0 back to the style's own), and its size (above 0, up to 10).
+// The pause map's filter row a marker shows under comes with its style (VH_MARKER_SAFEHOUSE shows under
+// Safehouses). mapMarkerInfo reads what the game holds for a marker now: FALSE when it can't (an id it no longer has,
+// or getHookFeature("mapMarkerInfo") is 0).
+typedef struct VhMarkerInfo {
+    uint32_t style, sprite, category;  // category: the filter row's
+    float scale;
+} VhMarkerInfo;
+VH_API BOOL mapMarkerSprite(int id, uint32_t sprite);
+VH_API BOOL mapMarkerColour(int id, uint32_t colour);
+VH_API BOOL mapMarkerScale(int id, float scale);
+VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
 // game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
+// Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
+// script fiber. FALSE when the game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.14.0.
+VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
+// Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
+// there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
+// needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as
+// DOES_PICKUP_EXIST and REMOVE_PICKUP take them. Script thread only.
+// Since ViceHook 0.14.0.
+#define VH_WORLD_PEDS 0
+#define VH_WORLD_VEHICLES 1
+#define VH_WORLD_OBJECTS 2
+#define VH_WORLD_PICKUPS 3
+VH_API int worldGetAll(int kind, Entity* out, int cap);
+// Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
+// the ped was made). Script fiber only. Since ViceHook 0.14.0.
+VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);
+
+// ---- The game's own HUD ---------------------------------------------------
+// Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only.
+// The objective line at the bottom of the screen: TEXT (UTF-8, 1 to 255 bytes, no control characters) for MS
+// milliseconds (0 to 60000; 0 leaves it up). FALSE when the game shows an objective of its own (never replaced) or
+// can't; ViceHook.log says why. hudObjectiveClear takes it away again (only words hudObjective put there).
+// hudObjectiveGet copies what the line holds now (UTF-8, cut to CAP bytes) and returns its length; -1 when it can't
+// be read (getHookFeature("hudObjective") is 0 on a build where ViceHook can't find the line).
+VH_API BOOL hudObjective(const char* text, int ms);
+VH_API BOOL hudObjectiveClear();
+VH_API int hudObjectiveGet(char* out, int cap);
+// The game's hint box with BODY and an optional TITLE (UTF-8, up to 255 bytes each, no control characters) for SECONDS
+// (above 0, up to 60): the message's id, or 0 when it can't (ViceHook.log says why). hudHintClear takes it down.
+// hudMessageStatus: what the game says of the message now (its _GET_MESSAGE_REQUEST_STATUS).
+VH_API int hudHint(const char* title, const char* body, float seconds);
+VH_API void hudHintClear(int id);
+VH_API int hudMessageStatus(int id);
+// A subtitle line through the game's own subtitle renderer: TEXT (UTF-8, up to 511 bytes, no control characters) for
+// MS milliseconds (1 to 30000). Its handle, or 0 when the game took none. hudSubtitleClear takes it down early.
+// hudSubtitleCount: how many subtitles the renderer has given handles to since the game started (-1 can't read).
+VH_API uint32_t hudSubtitle(const char* text, int ms);
+VH_API BOOL hudSubtitleClear(uint32_t handle);
+VH_API int hudSubtitleCount();
+// A one-line HUD message of the game's own: VH_NOTICE_TIP (a tip) or VH_NOTICE_TOAST, with TEXT (UTF-8, up to 255
+// bytes, no control characters) for SECONDS (above 0, up to 60). Its id, or 0. hudNoticeClear(kind, id) takes it
+// down; hudMessageStatus reads a hint's status (type 7) only.
+#define VH_NOTICE_TIP 4
+#define VH_NOTICE_TOAST 11
+VH_API int hudNotice(int kind, const char* text, float seconds);
+VH_API void hudNoticeClear(int kind, int id);
+// A prompt of the game's own: a button (A on a pad, E on the keyboard) and TEXT (UTF-8, up to 255 bytes, no control
+// characters), shown wherever the player is until hudPromptDelete. Its handle, or 0. hudPromptPressed: pressed since the
+// game's last prompt update (poll each frame); hudPromptShown: the game still has it.
+VH_API int hudPrompt(const char* text);
+VH_API BOOL hudPromptPressed(int handle);
+VH_API BOOL hudPromptShown(int handle);
+VH_API void hudPromptDelete(int handle);
+// ---- Outfits, time-cycle and money ---------------------------------------
+// Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
+// A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.
+VH_API uint32_t outfitSave(Ped ped);
+// Puts a saved outfit on PED (any ped: another's look on the player works). Waits for the game to load it (a few
+// frames, 5 s at most). FALSE when it can't; ViceHook.log says why (getHookFeature("outfitApply") is 0 when this
+// game build lacks the loader ViceHook calls). The outfit stays saved.
+VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
+VH_API void outfitRelease(uint32_t outfit);
+// The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
+// at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
+// it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.
+VH_API BOOL timecycleSet(uint32_t modifier, float strength);
+VH_API void timecycleClear();
+// Money in story mode: the wallet (cash on hand, the current character's), Jason's stash, and the two bank accounts
+// (BuckMe checking and Family Savings). -1 when it can't be read (a build ViceHook doesn't know). Build 1.0.2.1.
+#define VH_MONEY_WALLET 0
+#define VH_MONEY_STASH 1
+#define VH_MONEY_CHECKING 2
+#define VH_MONEY_SAVINGS 3
+VH_API int64_t moneyGet(int which);
+// Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own; a
+// negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). Into the stash it is a
+// deposit as the game makes one (positive amounts only). The bank accounts are not done yet (FALSE).
+// FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
+VH_API BOOL moneyAdd(int which, int64_t amount);
 
 // ---- Vehicle parts --------------------------------------------------------
 // Every look in this game is a part (paint, rims, tints, neon, liveries, body parts, performance parts), each a
@@ -387,6 +479,55 @@ VH_API BOOL phoneAppRemove(uint32_t id);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
 VH_API int phoneAppShown(uint32_t id);
+
+// ---- Sound ----------------------------------------------------------------
+// Sound files through Windows (XAudio2), not the game's own mixer, so the game's volume settings don't change them.
+// Any thread. Since ViceHook 0.14.0 (GetProcAddress for older ones). A reload stops every sound: play again from
+// ScriptMain.
+// Plays the file at PATH (WAV, MP3, and what else Windows reads: AAC, FLAC, WMA; up to about 12 minutes) at VOLUME 0
+// to 1, again and again with LOOP. It plays once it is decoded, a moment for a long file. An id above 0, or 0 when it
+// can't start (audioError says why: no such file, or a Windows without sound; an N edition needs the Media Feature
+// Pack). A file that isn't a sound plays nothing: audioPlaying turns 0 and ViceHook.log says why.
+VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop);
+// The same at POS in the world, heard from the game camera: VOLUME at POS, falling in a straight line to silence RANGE
+// metres away (above 0). ViceHook sets it each frame; it is silent until the first.
+VH_API int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volume, BOOL loop);
+// Why this thread's last audioPlay or audioPlayAt gave 0 (UTF-8 into OUT, cut to CAP bytes; returns the whole length).
+VH_API int audioError(char* out, int cap);
+// Stops it. FALSE when ID isn't a sound.
+VH_API BOOL audioStop(int id);
+// Its volume, 0 to 1 (for audioPlayAt, the volume at POS). FALSE when ID isn't a sound.
+VH_API BOOL audioVolume(int id, float volume);
+// 1 playing or still decoding, 0 done or failed, -1 not a sound (stopped, or never one).
+VH_API int audioPlaying(int id);
+// How many samples it has played and the volume it plays at now (for audioPlayAt, after the distance). FALSE when ID
+// isn't a sound.
+VH_API BOOL audioState(int id, uint64_t* samplesPlayed, float* volume);
+
+// ---- The game's frame ------------------------------------------------------
+// Drawing with Direct3D 12 in the game's own frame, before it is presented: what a game capture records. Since
+// ViceHook 0.14.0 (GetProcAddress for older ones). FN is called once a frame on the thread that presents (a layer's
+// render thread, not the script thread), with an open command list whose render target is the back buffer (viewport
+// and scissor set to it). Record into it and return: ViceHook runs it before the game's picture goes out. Don't wait
+// in FN, and don't close or execute the list. INFO is valid during the call only. A callback that faults is removed,
+// and those of a plugin go when it is unloaded. presentSeen tells whether a frame went through the hook in the last
+// 2 s: under a layer whose swap chain isn't dxgi.dll's, none does.
+typedef struct VhPresent {
+    uint32_t size;      // sizeof(VhPresent)
+    void* swapChain;    // IDXGISwapChain3*
+    void* queue;        // ID3D12CommandQueue*, the swap chain's
+    void* device;       // ID3D12Device*
+    void* commandList;  // ID3D12GraphicsCommandList*, open; the back buffer is in D3D12_RESOURCE_STATE_RENDER_TARGET
+    void* backBuffer;   // ID3D12Resource*
+    uint64_t rtv;       // D3D12_CPU_DESCRIPTOR_HANDLE.ptr of a render target view of it (set on the list)
+    int width, height;  // the back buffer's
+    uint32_t format;    // its DXGI_FORMAT
+} VhPresent;
+typedef void (*VhPresentFn)(const VhPresent* info, void* ctx);
+// An id above 0, or 0 when the swap chain's Present can't be hooked here. Any thread.
+VH_API int presentRegister(VhPresentFn fn, void* ctx);
+VH_API BOOL presentUnregister(int id);
+VH_API BOOL presentSeen();
 
 // ---- Misc -----------------------------------------------------------------
 // Everything in this part takes any thread, except setHookKey.

@@ -197,7 +197,13 @@ if (-not ($Publish -or $Finish)) {
             throw "the loader zip needs $($loaderFiles -join ' and '); only $loaderHave exists"
         } else {
             $loaderZip = "ViceHook-loader-$Version-x64.zip"
-            Compress-Archive -Path $loaderFiles -DestinationPath $loaderZip -Force
+            # The proxy loaders under other names go in other-names\: a player takes one, not all five
+            $stage = 'build\loader-stage'
+            if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+            New-Item -ItemType Directory -Force "$stage\other-names" | Out-Null
+            Copy-Item $loaderFiles $stage
+            Copy-Item (Get-ChildItem build\loader\Release\*.dll | Where-Object Name -ne 'xinput1_4.dll').FullName "$stage\other-names"
+            Compress-Archive -Path "$stage\*" -DestinationPath $loaderZip -Force
             Write-Sha256 $loaderZip
         }
 

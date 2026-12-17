@@ -100,6 +100,17 @@ is N"). Spawning, pin and the flow commands depend on it. Check that line first 
 - macOS: the Windows build under CrossOver or another Wine, as on Linux. A native macOS build would need a port
   (Mach-O, arm64). There is nothing to port to until one exists.
 
+## The unknown-build drill
+
+To see what a build ViceHook doesn't know looks like before one exists, put this in `ViceHook.ini`:
+
+    [debug]
+    pretend_build = 1
+
+ViceHook then takes the game for build 1. Run the self-test with `drill` in `ViceMenu.selftest`. It checks that
+spawning, giving a weapon, phone tiles and the story tools are off, that ViceHook.log says why, and that natives and
+the menu still work. Take the line out afterwards.
+
 ## 9. In game
 
 Run ViceMenu's self-test. It needs an empty `ViceMenu.selftest` next to `ViceMenu.asi`. Read its last line, and add

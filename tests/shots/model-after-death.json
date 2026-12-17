@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game after dying as the model",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the Right layout draws on the right half",
+   "box": [
+    0.5,
+    0,
+    0.5,
+    1
+   ],
+   "expect": "drawn"
+  },
+  {
+   "name": "the look changed",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "differs",
+   "from": "theme-before",
+   "min": 0.01
+  }
+ ]
+}

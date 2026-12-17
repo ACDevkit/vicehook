@@ -1,0 +1,675 @@
+ViceHook 2989e21 (dev build), the full self-test under VIctory-NVIDIA, two fresh boots from the 2026-12-13 save backup at noon in sunny weather, 2026-12-17. T1 rules: each check strict or accepted with its reason, every picture compared by tools/shotcheck.py, ViceMenu driven by keys through the control pipe, runs summed by tools/runsummary.py.
+
+Changes to checks after they failed: tests/test-changes.md in the repo.
+
+== Summary over the runs (tools/runsummary.py)
+runs: 2
+  t1-2989e21-victory-nvidia-20261217-052232-run1: selftest: done: 85 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 2989e21; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+  t1-2989e21-victory-nvidia-20261217-053000-run2: selftest: done: 85 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 2989e21; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+strict: 134 passed in every run
+accepted: 3 passed in every run under a looser rule
+  picture last-car-at-night: a scene in the middle [accepted: a window picture shows only that the game drew a scene there, not which car]
+  picture saved-and-copy: a scene in the middle [accepted: a window picture shows only that the game drew a scene there, not which car]
+  picture trim-made-same: a scene in the middle [accepted: a window picture shows only that the game drew a scene there, not which car]
+failed: 0 in every run
+flaky: 0 (not the same in every run)
+
+== Run 1: t1-2989e21-victory-nvidia-20261217-052232-run1
+build: commit 2989e21; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (52 region checks, tools/shotcheck.py)
+shot PASS change-model-own: the own character (spread 614)
+shot PASS change-model: another ped where the own character stood (69.0% differs from change-model-own)
+shot PASS favourites-page: the favourites page is drawn (8.7% drawn)
+shot PASS keys-main: the menu's header (100.0% drawn)
+shot PASS keys-main: the menu's rows (100.0% drawn)
+shot PASS keys-main: a long list (the main page's rows reach this far) (100.0% drawn)
+shot PASS keys-main: nothing at the right (0.0% drawn)
+shot PASS keys-page-00: the menu's header (100.0% drawn)
+shot PASS keys-page-00: another page than the main page (53.9% differs from keys-main)
+shot PASS keys-page-01: the menu's header (100.0% drawn)
+shot PASS keys-page-01: another page than the main page (8.7% differs from keys-main)
+shot PASS keys-page-02: the menu's header (100.0% drawn)
+shot PASS keys-page-02: another page than the main page (13.3% differs from keys-main)
+shot PASS keys-page-03: the menu's header (100.0% drawn)
+shot PASS keys-page-03: another page than the main page (7.5% differs from keys-main)
+shot PASS keys-page-04: the menu's header (100.0% drawn)
+shot PASS keys-page-04: another page than the main page (7.3% differs from keys-main)
+shot PASS keys-page-05: the menu's header (100.0% drawn)
+shot PASS keys-page-05: another page than the main page (14.9% differs from keys-main)
+shot PASS keys-page-06: the menu's header (100.0% drawn)
+shot PASS keys-page-06: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-07: the menu's header (100.0% drawn)
+shot PASS keys-page-07: another page than the main page (7.7% differs from keys-main)
+shot PASS keys-page-08: the menu's header (100.0% drawn)
+shot PASS keys-page-08: another page than the main page (7.6% differs from keys-main)
+shot PASS keys-page-09: the menu's header (100.0% drawn)
+shot PASS keys-page-09: another page than the main page (9.3% differs from keys-main)
+shot PASS keys-page-10: the menu's header (100.0% drawn)
+shot PASS keys-page-10: another page than the main page (8.1% differs from keys-main)
+shot PASS keys-page-11: the menu's header (100.0% drawn)
+shot PASS keys-page-11: another page than the main page (10.6% differs from keys-main)
+shot PASS keys-page-12: the menu's header (100.0% drawn)
+shot PASS keys-page-12: another page than the main page (18.1% differs from keys-main)
+shot PASS keys-page-13: the menu's header (100.0% drawn)
+shot PASS keys-page-13: another page than the main page (54.1% differs from keys-main)
+shot PASS keys-page-14: the menu's header (100.0% drawn)
+shot PASS keys-page-14: another page than the main page (10.0% differs from keys-main)
+shot PASS keys-page-15: the menu's header (100.0% drawn)
+shot PASS keys-page-15: another page than the main page (11.0% differs from keys-main)
+shot PASS lang-before: the main page is drawn (14.6% drawn)
+shot PASS lang-test: the main page is drawn (14.6% drawn)
+shot PASS lang-test: a label in the test language (0.0% differs from lang-before)
+shot PASS last-car-at-night: [accepted: a window picture shows only that the game drew a scene there, not which car] a scene in the middle (not one flat colour) (spread 255)
+shot PASS saved-and-copy: [accepted: a window picture shows only that the game drew a scene there, not which car] a scene in the middle (not one flat colour) (spread 530)
+shot PASS search-page: the search page is drawn (9.4% drawn)
+shot PASS text-width: the bar (100.0% drawn)
+shot PASS text-width: white text on the first line (14.5% within 40 of #FFFFFF)
+shot PASS text-width: teal text on the second line (14.0% within 40 of #2EE6D6)
+shot PASS theme-before: the main page is drawn (17.1% drawn)
+shot PASS theme-file: the Right layout draws on the right half (29.2% drawn)
+shot PASS theme-file: the look changed (31.6% differs from theme-before)
+shot PASS trim-made-same: [accepted: a window picture shows only that the game drew a scene there, not which car] a scene in the middle (not one flat colour) (spread 542)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[05:22:35.732] ViceHook 0.13.0 (dev 2989e21) in <mods>
+[05:22:35.733] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[05:22:36.324] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[05:22:36.324] natives bound: 6820
+[05:22:37.076] plugin ViceHookConformance.asi loaded
+[05:22:37.322] plugin ViceMenu.asi loaded
+[05:23:04.549] selftest: waiting for the player ped
+[05:23:04.549] selftest: player ped found, checking in 15 s
+[05:23:04.564] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[05:23:04.564] selftest: the start: 12:00, weather sunny
+[05:23:19.769] selftest PASS [strict]: lua: Garage loaded and running (2 mods, garage at 0)
+[05:23:19.769] selftest: no last car was waiting (the first run of this series)
+[05:23:31.711] selftest PASS [strict]: vehicle parts: a fresh banshee's parts are read from the game (150 parts: 00d34c67,0152d96b,0180c1fb,02d41a6b,041746ac,04611880,04f82ca9,05f50f71,08a9c1b0,09ad1256,0d4b6f95,11682522,13dfa405,16f1ee64,172cc303,1753a9ca,1771567a,19acf96a,19e54102,1a0723f2,1b246f88,1c06d296,216d337a,21e48fe9,232be68a,233595d7,240dea09,256f696b,2798da69,2954c7e7,2a8c06ef,2a99048e,2c6f452a,2e64f7b5,3198f8d7,39c92275,3a402c7e,3a5e7f0c,3bb5c845,4177f85d,42f9fbfd,477493a9,4b253772,4b52fc69,4cc73b1c,4fc940e1,502b23b2,50caf167,5131ca5f,547568b0,5e132e28,5ecf4c3f,5f4312f0,642a68ca,64cbbe69,66579eb2,670f8d4c,67258400,674d1aa8,67d53b08,...)
+[05:23:34.187] selftest PASS [strict]: vehicle parts: a banshee of another trim is made exactly another (remove + add) (of 1 spawned, one differed in 48 parts; after: missing ; extra )
+[05:23:38.319] selftest: picture trim-made-same: hour 12, time-cycle 63, thermal 0, faded in 1, loaded 1, at 658 369 7, visible 1, interior 0, script cam 1, gameplay cam 0
+[05:23:38.319] selftest: picture trim-made-same window
+[05:23:43.755] selftest PASS [strict]: vehicle parts: paint 1 set through ViceMenu shows in the list (paint 1 635d3720: not listed (a preset); new a094de29,aa7e2ef6; gone 4177f85d,d6dea63d)
+[05:23:44.264] selftest PASS [strict]: vehicle parts: paint 2 set through ViceMenu shows in the list (paint 2 72f3a38b: not listed (a preset); new 9224162f,ffda2d5f; gone 64cbbe69,a02c4799)
+[05:23:44.760] selftest PASS [strict]: vehicle parts: window tint set through ViceMenu shows in the list (window tint ca30c7b9: not listed (a preset); new 01bc9c32,19f49b7b,3d6b5b2b,83f17461,951d9c0c,c7962957,de6c6db6; gone )
+[05:23:45.307] selftest PASS [strict]: vehicle parts: rims set through ViceMenu shows in the list (rims 84750a17: listed; new 84750a17; gone 8b6ed7ea)
+[05:23:46.029] selftest PASS [strict]: vehicle parts: engine set through ViceMenu shows in the list (engine eab2ba57: listed; new eab2ba57; gone )
+[05:23:47.141] selftest PASS [strict]: vehicle parts: the neon kit's lights show in the list (neon option 3 (part ccb1ebde, listed): new 36ab438a,785f13e4,7ea2cfd7,ccb1ebde, gone )
+[05:23:47.694] selftest PASS [strict]: garage: Save this vehicle writes every part, marked full (0x4892BE1F9E76DE37 0 =2597077719,2328275795,2016870472,2495628390,3695887359,568627177,1717018290,1001769029,3315205035,3822667038,604891657,1855846884,2357970559,2759618567,292037922,1680500938,3727661697,4069579288,2262420801,2938076944,3203051122,778368949,3150656300,4220394343,1922670546,7454897)
+[05:23:53.712] selftest: the Garage copy 0 ms: 0 missing, 0 extra; 500 ms: 0 missing, 0 extra; 1000 ms: 0 missing, 0 extra; 2000 ms: 0 missing, 0 extra; 3000 ms: 0 missing, 0 extra; 5000 ms: 0 missing, 0 extra; 
+[05:23:53.712] selftest PASS [strict]: garage: the spawned copy has exactly the saved car's parts (copy 1, 162 parts, saved 162; missing ; extra )
+[05:23:53.712] selftest PASS [strict]: garage: the player is put in the copy ()
+[05:23:58.262] selftest: picture saved-and-copy: hour 12, time-cycle -1, thermal 0, faded in 1, loaded 1, at 658 365 7, visible 1, interior 0, script cam 1, gameplay cam 0
+[05:23:58.262] selftest: picture saved-and-copy window
+[05:24:10.105] selftest PASS [strict]: garage: F11 spawns the favourite with its parts (F11 bound 1, F9 bound 0, spawned 1, parts match 1)
+[05:24:10.707] selftest: Keep my last car is on (garage.txt)
+[05:24:13.979] selftest: out of the car by TASK_LEAVE_VEHICLE
+[05:24:14.980] selftest PASS [strict]: garage: keep my last car records it when the player gets out (out 1; last= 1 full 1, 162 parts, at 661.9 369.0 4.5, car at 661.9 369.0 4.5)
+[05:24:17.984] selftest PASS [strict]: garage: Reload Lua mods brings no second copy of the last car (spawns after the reload: 0)
+[05:24:39.315] selftest PASS [strict]: garage: far away, the last car waits; near, it comes back on the ground (0 spawns while 2 km away; then at 661.95 368.99 4.53, 12 s later 661.95 368.99 4.53; left at 661.94 368.98 4.53)
+[05:24:39.316] selftest PASS [strict]: garage: it has exactly its saved parts ()
+[05:24:43.333] selftest: picture last-car-at-night: hour 23, time-cycle -1, thermal 0, faded in 1, loaded 1, at 662 369 5, visible 1, interior 0, script cam 1, gameplay cam 0
+[05:24:43.333] selftest: picture last-car-at-night window
+[05:24:48.720] selftest: garage.txt now: # Garage save file (README.md: "Save file"). Format 3.
+[05:24:50.874] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 34 calls by game scripts in 2 s, 0 more during 50 of mine)
+[05:24:50.874] selftest PASS [strict]: player ped and position (ped c5032fc943ef146f:000200036b23e236 at 658.6 359.5 9.0)
+[05:24:50.874] selftest PASS [strict]: health (health 170 / 170)
+[05:24:51.027] selftest PASS [strict]: clock +1 hour (12 -> 13)
+[05:24:51.436] selftest PASS [strict]: teleport up 5 m (z 8.96 -> 14.73)
+[05:24:51.436] selftest PASS [strict]: heal (health 170 / 170)
+[05:24:51.436] selftest INFO: max wanted level read (6)
+[05:24:51.436] selftest INFO: waypoint query (not set)
+[05:24:51.982] selftest PASS [strict]: waypoint teleport (at 958.6 659.5 4.0, toward 958.6 659.5)
+[05:24:54.268] selftest PASS [strict]: waypoint teleport found the ground (z 3.0 -> 3.1, 1.0 m above ground, in air 0, falling 0, after 2 s)
+[05:24:55.598] selftest INFO: cash balance read ($10407)
+[05:24:56.019] selftest PASS [strict]: cash cheat (ran 1, $10407 -> $20000)
+[05:24:57.073] selftest PASS [strict]: spawn prop (prop_am_gurney_01a c5032fc943ef146f:000201326b23e2a8 visible 1)
+[05:24:58.354] selftest PASS [strict]: spawn ped (a_f_m_aa_corporate_formal_mixed_high_00 c5032fc943ef146f:000201986b23e2aa visible 1)
+[05:24:58.823] selftest PASS [strict]: spawn vehicle (banshee c5032fc943ef146f:000201b86b23e2aa visible 0)
+[05:24:59.360] selftest PASS [strict]: looks: in the spawned vehicle to paint it (paint 1 option 2)
+[05:24:59.360] selftest PASS [strict]: settings text reads back (60 rows, 0 bad)
+[05:24:59.372] selftest PASS [strict]: ViceMenu.ini written (872 bytes on disk, 872 expected)
+[05:24:59.383] selftest PASS [strict]: search (4 rows for "banshee")
+[05:24:59.389] selftest PASS [strict]: search: an option on another page is found and switched from the search page (Speedometer  (Misc); Speedometer off, then on)
+[05:25:00.239] selftest: picture search-page overlay
+[05:25:01.070] selftest PASS [strict]: favourites: an option is a favourite, kept in ViceMenu.ini; a gone one is left out (1 rows on Favourites; ViceMenu.ini gives back 2 names)
+[05:25:01.809] selftest: picture favourites-page overlay
+[05:25:03.443] selftest: picture lang-before overlay
+[05:25:05.578] selftest: picture lang-test overlay
+[05:25:06.753] selftest PASS [strict]: languages: a file in ViceMenu-lang adds a language without a rebuild (12 languages; Player shows as "PLAYER XX")
+[05:25:07.774] ViceMenu: Mods: vh-selftest-mod installed
+[05:25:08.376] selftest PASS [strict]: mods: a zip installed, switched off and removed without leaving the game (zipped 1, installed 1, runs 1, switched off and kept off 1, removed to the Recycle Bin 1)
+[05:25:08.376] selftest PASS [strict]: time page: the built-in Lua mod, same ids as before (time mod built in; ids Hour +1|Hour -1|Morning (07:00)|Noon (12:00)|Evening (19:00)|Midnight (00:00)|Freeze clock|Follow PC clock|Game speed)
+[05:25:08.377] ViceMenu: Profile selftest in use
+[05:25:08.377] selftest PASS [strict]: profiles: switching a profile applies it at once; everything off; reset (everything off 1, the profile back 1, reset 1, in ViceMenu.ini 1)
+[05:25:08.387] selftest PASS [strict]: help: every help text reaches its row (153 of 153 reach a row; not found: none)
+[05:25:09.148] selftest: picture theme-before overlay
+[05:25:12.469] selftest: picture theme-file overlay
+[05:25:13.975] selftest PASS [strict]: theme: a theme file changes the look without a restart (accent FF3E9AFF and the Right layout after 600 ms; back to Misc's look: yes)
+[05:25:14.307] selftest PASS [strict]: garage: save the painted vehicle and spawn it again with its looks (saved 1, spawned c5032fc943ef146f:000201da6b23e2ba)
+[05:25:14.307] selftest PASS [strict]: garage: every part of a saved vehicle is on the copy (148 parts saved, 148 of them on the copy (149 parts in all); in ViceMenu.ini 1)
+[05:25:14.736] selftest PASS [strict]: give one weapon (Duke 1922) (gave 1, HAS_PED_GOT_WEAPON 1)
+[05:25:14.774] selftest PASS [strict]: give a whole weapon group (8 of 8 Pistols)
+[05:25:14.774] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0308, ViceVice 0.0616, the sample 0.3202 of the window's width; empty 0.0000)
+[05:25:15.789] selftest: picture text-width overlay
+[05:25:16.657] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[05:25:16.857] selftest PASS [strict]: saved position: named, gone to, in the ini (0 -> 1 positions, back at 663.0 350.3 9.1 (saved 662.9 350.4 8.5), ini reads 1, 0 bad)
+[05:25:17.705] selftest PASS [strict]: landmark teleport (Adventures in Babysitting: at 658.5 359.7 9.5, landmark 658.5 359.7 4.7, ground 1)
+[05:25:18.394] selftest PASS [strict]: prop editor: the spawned prop moves up 1 m and turns 15 degrees (listed 1, z 8.12 -> 9.12, yaw 0.000 -> 0.262 rad (turned 15.0 deg))
+[05:25:18.395] ViceMenu: Saved 1 props as ViceMenu selftest.txt
+[05:25:18.779] ViceMenu: Loaded ViceMenu selftest: 1 of 1 props
+[05:25:18.911] selftest PASS [strict]: prop set: saved to a file, the prop deleted, loaded back where it was (saved 1 (129 bytes), deleted 1, loaded 1 at z 9.12 yaw 0.262 rad)
+[05:25:18.913] selftest PASS [strict]: performance part added without a fault (in a vehicle 1, engine part 0x21D5A89C added)
+[05:25:18.913] selftest PASS [strict]: keys kept from the game while open (Backspace Enter End Home Left Up Right Down Num 0 Num 2 Num 4 Num 5 Num 6 Num 8 Num * Num / F4 )
+[05:25:18.913] selftest INFO: NumLock as the menu sees it (NumLock on (GetKeyState 1), hint not shown)
+[05:25:18.922] selftest PASS [strict]: keys page: a key set in game is written to the ini (second Up key I, ini has up2=I)
+[05:25:18.933] selftest PASS [strict]: hotkey: F13 turns God mode on with the menu closed, saved, a taken key refused (god 1 after F13, F13 refused for a second item 1, ini has F13=God mode)
+[05:25:18.933] selftest PASS [strict]: bindings: Ctrl+F14 runs only where it is set to work; a pad combo runs too (set 1; in a vehicle: not run where it doesn't work 1, run where it does 1, F14 alone left it 1; LB+X 1)
+[05:25:18.941] selftest PASS [strict]: update question: asked once, the answer kept, checks off (asked 1, answer 0, ini has checkUpdates=0, asked again 0)
+[05:25:18.945] selftest: clipboard after Copy for bug report: ViceHook 0.13.0 dev 2989e21 / Game build: 1794606036 (Xbox Series 1.0.2.1) / Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll) / Natives bound: 6820 / Patterns: 7 of 7 engine patterns resolved / Log: <mods>\ViceHook.log / 
+[05:25:18.945] selftest PASS [strict]: about: Copy for bug report puts the lines on the clipboard (selected 1, 303 chars, starts "ViceHook 0.13.0 dev ")
+[05:25:18.945] selftest PASS [strict]: about page (ViceHook 0.13.0 dev 2989e21 | Game build: 1794606036 (Xbox Series 1.0.2.1) | Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f)
+[05:25:18.947] selftest PASS [strict]: a press made while an action runs doesn't run it again (#18) (ran 1 time(s))
+[05:25:19.454] selftest PASS [strict]: ViceMenu.ini changed on disk is read again, the garage kept (#17) (wrote 1, enterSpawned 1 -> 0, garage 0 -> 0)
+[05:25:24.021] selftest: picture change-model-own: hour 13, faded in 1, loaded 1, at 664 352 4, gameplay cam 1
+[05:25:24.021] selftest: picture change-model-own window
+[05:25:25.490] selftest PASS [strict]: change model: the player is a new ped of the chosen model (on foot 1, ped c5032fc943ef146f:0002023e6b23e2c5 model 05fe32fb3876d61d (want 05fe32fb3876d61d), own fbf1dae41545b75d parked 1)
+[05:25:27.066] selftest: picture change-model: hour 13, faded in 1, loaded 1, at 664 352 5, gameplay cam 1
+[05:25:27.066] selftest: picture change-model window
+[05:25:30.941] selftest PASS [strict]: change model: back to the player's own character (own again 1, model fbf1dae41545b75d (own fbf1dae41545b75d), the model's ped gone 1)
+[05:25:31.516] selftest: menu open on the Player page for 60 s; paint 1 and the rims change every 8 s
+[05:25:39.654] selftest: paint 1 option 3, rims Davis Multi Crossed Wires Eight-sided Nut
+[05:25:47.729] selftest: paint 1 option 4, rims Flower Donk Rims
+[05:25:55.562] selftest: paint 1 option 5, rims Laced Up Snowflake Wire Tri-Wing
+[05:26:03.516] selftest: paint 1 option 6, rims Rebel Rims Classic 5 Rims
+[05:26:11.766] selftest: paint 1 option 7, rims Six Gun Muscle Rims
+[05:26:19.638] selftest: paint 1 option 8, rims Swooping Disc Rims
+[05:26:27.526] selftest: paint 1 option 9, rims 10s SUV Rims
+[05:26:31.543] selftest: showing keys page, NumLock off for 10 s
+[05:26:31.543] selftest: page Keys (24): | Select one, then press the new key | Open / close: F4 | Open / close, second key: none | Up: Num 8
+[05:26:41.583] selftest: showing about page for 10 s
+[05:26:41.583] selftest: page About (16): | ViceHook 0.13.0 dev 2989e21 | Game build: 1794606036 (Xbox Series  |     1.0.2.1) | Layer: VIctory (or a fork) (victory.exe;
+[05:26:51.739] selftest: showing search "banshee" for 10 s
+[05:26:51.739] selftest: page Search (4): | Type a name: banshee_ | * Selftest car 792468 (banshee)  (Garage) | banshee | prop_am_ld_wb_decal_bravadobanshee
+[05:27:01.816] selftest: showing garage for 10 s
+[05:27:01.816] selftest: page Garage (saved vehicles) (1): | Save this vehicle (with the looks set here)
+[05:27:11.851] selftest: showing story for 10 s
+[05:27:11.851] selftest: page Story (7): | Flow status | Missions on offer: pass one | Arm a mission that starts by itself | Show armed missions
+[05:27:21.887] selftest: showing saved positions for 10 s
+[05:27:21.887] selftest: page Saved positions (2): | Save this position (type a name) | Save this position now
+[05:27:31.968] selftest: showing landmarks for 10 s
+[05:27:31.968] selftest: page Landmarks (mission starts) (149): | Adventures in Babysitting | Afternoon Delight | Amateur Hour | Ambulance Chaser
+[05:27:42.079] selftest: showing prop editor for 10 s
+[05:27:42.079] selftest: page Prop editor (5): | Spawn a prop | Edit: prop_am_gurney_01a | Save these props as a set | Load a set
+[05:27:52.300] selftest: showing performance parts for 10 s
+[05:27:52.300] selftest: page Performance parts (6): | Engine | Transmission | Brakes | Suspension
+[05:28:02.296] selftest: showing change model for 10 s
+[05:28:02.297] selftest: page Change model (31): | Save first: missions expect your own character | A save made as a model may load another lead | Back to my own character | Play as the nearest NPC
+[05:28:12.410] selftest: showing zh-CN main page for 10 s
+[05:28:12.410] selftest: page ViceMenu (16): | 收藏 | 玩家 | 武器 | 载具
+[05:28:22.486] selftest: press press-1 F4
+[05:28:22.675] pipe: key F4: key: pressed for 150 ms
+[05:28:23.322] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[05:28:23.322] selftest: picture keys-main overlay
+[05:28:24.297] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[05:28:24.297] selftest: press press-2 ENTER
+[05:28:24.489] pipe: key ENTER: key: pressed for 150 ms
+[05:28:25.173] selftest: picture keys-page-00 overlay
+[05:28:25.923] selftest: press press-3 BACK
+[05:28:26.079] pipe: key BACK: key: pressed for 150 ms
+[05:28:26.655] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[05:28:26.656] selftest: press press-4 DOWN
+[05:28:26.859] pipe: key DOWN: key: pressed for 150 ms
+[05:28:27.678] selftest: press press-5 ENTER
+[05:28:27.906] pipe: key ENTER: key: pressed for 150 ms
+[05:28:28.514] selftest: picture keys-page-01 overlay
+[05:28:29.393] selftest: press press-6 BACK
+[05:28:29.562] pipe: key BACK: key: pressed for 150 ms
+[05:28:30.115] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[05:28:30.115] selftest: press press-7 DOWN
+[05:28:30.348] pipe: key DOWN: key: pressed for 150 ms
+[05:28:31.080] selftest: press press-8 ENTER
+[05:28:31.130] pipe: key ENTER: key: pressed for 150 ms
+[05:28:31.773] selftest: picture keys-page-02 overlay
+[05:28:32.615] selftest: press press-9 BACK
+[05:28:32.869] pipe: key BACK: key: pressed for 150 ms
+[05:28:33.480] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[05:28:33.480] selftest: press press-10 DOWN
+[05:28:33.658] pipe: key DOWN: key: pressed for 150 ms
+[05:28:34.563] selftest: press press-11 ENTER
+[05:28:34.701] pipe: key ENTER: key: pressed for 150 ms
+[05:28:35.672] selftest: picture keys-page-03 overlay
+[05:28:36.945] selftest: press press-12 BACK
+[05:28:37.191] pipe: key BACK: key: pressed for 150 ms
+[05:28:37.808] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[05:28:37.808] selftest: press press-13 DOWN
+[05:28:37.980] pipe: key DOWN: key: pressed for 150 ms
+[05:28:38.601] selftest: press press-14 ENTER
+[05:28:38.761] pipe: key ENTER: key: pressed for 150 ms
+[05:28:39.256] selftest: picture keys-page-04 overlay
+[05:28:40.023] selftest: press press-15 BACK
+[05:28:40.111] pipe: key BACK: key: pressed for 150 ms
+[05:28:40.733] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[05:28:40.733] selftest: press press-16 DOWN
+[05:28:40.894] pipe: key DOWN: key: pressed for 150 ms
+[05:28:41.448] selftest: press press-17 ENTER
+[05:28:41.676] pipe: key ENTER: key: pressed for 150 ms
+[05:28:42.379] selftest: picture keys-page-05 overlay
+[05:28:43.156] selftest: press press-18 BACK
+[05:28:43.379] pipe: key BACK: key: pressed for 150 ms
+[05:28:44.149] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[05:28:44.149] selftest: press press-19 DOWN
+[05:28:44.164] pipe: key DOWN: key: pressed for 150 ms
+[05:28:44.743] selftest: press press-20 ENTER
+[05:28:44.945] pipe: key ENTER: key: pressed for 150 ms
+[05:28:45.450] selftest: picture keys-page-06 overlay
+[05:28:46.218] selftest: press press-21 BACK
+[05:28:46.306] pipe: key BACK: key: pressed for 150 ms
+[05:28:47.026] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[05:28:47.026] selftest: press press-22 DOWN
+[05:28:47.097] pipe: key DOWN: key: pressed for 150 ms
+[05:28:47.806] selftest: press press-23 ENTER
+[05:28:47.887] pipe: key ENTER: key: pressed for 150 ms
+[05:28:48.453] selftest: picture keys-page-07 overlay
+[05:28:49.144] selftest: press press-24 BACK
+[05:28:49.377] pipe: key BACK: key: pressed for 150 ms
+[05:28:50.146] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / Hour +1 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[05:28:50.146] selftest: press press-25 DOWN
+[05:28:50.159] pipe: key DOWN: key: pressed for 150 ms
+[05:28:51.002] selftest: press press-26 ENTER
+[05:28:51.203] pipe: key ENTER: key: pressed for 150 ms
+[05:28:52.052] selftest: picture keys-page-08 overlay
+[05:28:53.104] selftest: press press-27 BACK
+[05:28:53.164] pipe: key BACK: key: pressed for 150 ms
+[05:28:54.014] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[05:28:54.014] selftest: press press-28 DOWN
+[05:28:54.206] pipe: key DOWN: key: pressed for 150 ms
+[05:28:54.918] selftest: press press-29 ENTER
+[05:28:54.992] pipe: key ENTER: key: pressed for 150 ms
+[05:28:55.674] selftest: picture keys-page-09 overlay
+[05:28:56.526] selftest: press press-30 BACK
+[05:28:56.624] pipe: key BACK: key: pressed for 150 ms
+[05:28:57.417] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[05:28:57.417] selftest: press press-31 DOWN
+[05:28:57.668] pipe: key DOWN: key: pressed for 150 ms
+[05:28:58.368] selftest: press press-32 ENTER
+[05:28:58.446] pipe: key ENTER: key: pressed for 150 ms
+[05:28:59.059] selftest: picture keys-page-10 overlay
+[05:28:59.960] selftest: press press-33 BACK
+[05:29:00.212] pipe: key BACK: key: pressed for 150 ms
+[05:29:01.029] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[05:29:01.029] selftest: press press-34 DOWN
+[05:29:01.255] pipe: key DOWN: key: pressed for 150 ms
+[05:29:02.120] selftest: press press-35 ENTER
+[05:29:02.299] pipe: key ENTER: key: pressed for 150 ms
+[05:29:03.297] selftest: picture keys-page-11 overlay
+[05:29:03.868] selftest: press press-36 BACK
+[05:29:04.124] pipe: key BACK: key: pressed for 150 ms
+[05:29:04.795] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[05:29:04.795] selftest: press press-37 DOWN
+[05:29:04.907] pipe: key DOWN: key: pressed for 150 ms
+[05:29:05.993] selftest: press press-38 ENTER
+[05:29:06.496] pipe: key ENTER: key: pressed for 150 ms
+[05:29:07.113] selftest: picture keys-page-12 overlay
+[05:29:08.169] selftest: press press-39 BACK
+[05:29:08.254] pipe: key BACK: key: pressed for 150 ms
+[05:29:09.036] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / Garage 1.2.0 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[05:29:09.036] selftest: press press-40 DOWN
+[05:29:09.039] pipe: key DOWN: key: pressed for 150 ms
+[05:29:09.935] selftest: press press-41 ENTER
+[05:29:10.080] pipe: key ENTER: key: pressed for 150 ms
+[05:29:10.868] selftest: picture keys-page-13 overlay
+[05:29:11.594] selftest: press press-42 BACK
+[05:29:11.812] pipe: key BACK: key: pressed for 150 ms
+[05:29:12.708] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[05:29:12.708] selftest: press press-43 DOWN
+[05:29:12.856] pipe: key DOWN: key: pressed for 150 ms
+[05:29:13.625] selftest: press press-44 ENTER
+[05:29:13.641] pipe: key ENTER: key: pressed for 150 ms
+[05:29:14.581] selftest: picture keys-page-14 overlay
+[05:29:15.357] selftest: press press-45 BACK
+[05:29:15.561] pipe: key BACK: key: pressed for 150 ms
+[05:29:16.372] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[05:29:16.372] selftest: press press-46 DOWN
+[05:29:16.600] pipe: key DOWN: key: pressed for 150 ms
+[05:29:17.488] selftest: press press-47 ENTER
+[05:29:17.641] pipe: key ENTER: key: pressed for 150 ms
+[05:29:18.220] selftest: picture keys-page-15 overlay
+[05:29:19.154] selftest: press press-48 BACK
+[05:29:19.375] pipe: key BACK: key: pressed for 150 ms
+[05:29:20.041] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.13.0 dev 2989e21 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[05:29:20.041] selftest: press press-49 F4
+[05:29:20.164] pipe: key F4: key: pressed for 150 ms
+[05:29:20.572] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[05:29:20.749] selftest PASS [strict]: story: flow status (program 0x550000000  runner type rec 0x550BDD578 (hash 0x8976664462BD8B56)  state rec 0x550C5B9D0  provider rec 0x550BBF428)
+[05:29:21.053] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 965; getFlowActiveNodes 965, first 80375723)
+[05:29:21.600] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[05:29:21.600] selftest: done: 85 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 2989e21; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[05:29:21.600] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== Run 2: t1-2989e21-victory-nvidia-20261217-053000-run2
+build: commit 2989e21; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (52 region checks, tools/shotcheck.py)
+shot PASS change-model-own: the own character (spread 627)
+shot PASS change-model: another ped where the own character stood (74.8% differs from change-model-own)
+shot PASS favourites-page: the favourites page is drawn (8.7% drawn)
+shot PASS keys-main: the menu's header (100.0% drawn)
+shot PASS keys-main: the menu's rows (100.0% drawn)
+shot PASS keys-main: a long list (the main page's rows reach this far) (100.0% drawn)
+shot PASS keys-main: nothing at the right (0.0% drawn)
+shot PASS keys-page-00: the menu's header (100.0% drawn)
+shot PASS keys-page-00: another page than the main page (53.9% differs from keys-main)
+shot PASS keys-page-01: the menu's header (100.0% drawn)
+shot PASS keys-page-01: another page than the main page (8.7% differs from keys-main)
+shot PASS keys-page-02: the menu's header (100.0% drawn)
+shot PASS keys-page-02: another page than the main page (13.3% differs from keys-main)
+shot PASS keys-page-03: the menu's header (100.0% drawn)
+shot PASS keys-page-03: another page than the main page (7.5% differs from keys-main)
+shot PASS keys-page-04: the menu's header (100.0% drawn)
+shot PASS keys-page-04: another page than the main page (7.3% differs from keys-main)
+shot PASS keys-page-05: the menu's header (100.0% drawn)
+shot PASS keys-page-05: another page than the main page (14.9% differs from keys-main)
+shot PASS keys-page-06: the menu's header (100.0% drawn)
+shot PASS keys-page-06: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-07: the menu's header (100.0% drawn)
+shot PASS keys-page-07: another page than the main page (7.7% differs from keys-main)
+shot PASS keys-page-08: the menu's header (100.0% drawn)
+shot PASS keys-page-08: another page than the main page (7.6% differs from keys-main)
+shot PASS keys-page-09: the menu's header (100.0% drawn)
+shot PASS keys-page-09: another page than the main page (9.3% differs from keys-main)
+shot PASS keys-page-10: the menu's header (100.0% drawn)
+shot PASS keys-page-10: another page than the main page (8.1% differs from keys-main)
+shot PASS keys-page-11: the menu's header (100.0% drawn)
+shot PASS keys-page-11: another page than the main page (10.6% differs from keys-main)
+shot PASS keys-page-12: the menu's header (100.0% drawn)
+shot PASS keys-page-12: another page than the main page (18.1% differs from keys-main)
+shot PASS keys-page-13: the menu's header (100.0% drawn)
+shot PASS keys-page-13: another page than the main page (54.1% differs from keys-main)
+shot PASS keys-page-14: the menu's header (100.0% drawn)
+shot PASS keys-page-14: another page than the main page (10.0% differs from keys-main)
+shot PASS keys-page-15: the menu's header (100.0% drawn)
+shot PASS keys-page-15: another page than the main page (11.0% differs from keys-main)
+shot PASS lang-before: the main page is drawn (14.6% drawn)
+shot PASS lang-test: the main page is drawn (14.6% drawn)
+shot PASS lang-test: a label in the test language (0.0% differs from lang-before)
+shot PASS last-car-at-night: [accepted: a window picture shows only that the game drew a scene there, not which car] a scene in the middle (not one flat colour) (spread 162)
+shot PASS saved-and-copy: [accepted: a window picture shows only that the game drew a scene there, not which car] a scene in the middle (not one flat colour) (spread 606)
+shot PASS search-page: the search page is drawn (9.4% drawn)
+shot PASS text-width: the bar (100.0% drawn)
+shot PASS text-width: white text on the first line (14.5% within 40 of #FFFFFF)
+shot PASS text-width: teal text on the second line (14.0% within 40 of #2EE6D6)
+shot PASS theme-before: the main page is drawn (17.1% drawn)
+shot PASS theme-file: the Right layout draws on the right half (29.2% drawn)
+shot PASS theme-file: the look changed (31.6% differs from theme-before)
+shot PASS trim-made-same: [accepted: a window picture shows only that the game drew a scene there, not which car] a scene in the middle (not one flat colour) (spread 567)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[05:30:02.795] ViceHook 0.13.0 (dev 2989e21) in <mods>
+[05:30:02.796] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[05:30:03.290] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[05:30:03.290] natives bound: 6820
+[05:30:04.083] plugin ViceHookConformance.asi loaded
+[05:30:04.266] plugin ViceMenu.asi loaded
+[05:30:31.721] selftest: waiting for the player ped
+[05:30:31.721] selftest: player ped found, checking in 15 s
+[05:30:31.746] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[05:30:31.746] selftest: the start: 12:00, weather sunny
+[05:30:46.736] selftest PASS [strict]: lua: Garage loaded and running (2 mods, garage at 0)
+[05:30:46.736] selftest: no last car was waiting (the first run of this series)
+[05:30:56.793] selftest PASS [strict]: vehicle parts: a fresh banshee's parts are read from the game (148 parts: 00d34c67,0180c1fb,041746ac,04611880,05f50f71,09ad1256,0d4b6f95,11682522,13dfa405,16f1ee64,172cc303,1753a9ca,1771567a,19acf96a,19e54102,1a0723f2,1b246f88,1c06d296,21e48fe9,232be68a,240dea09,2798da69,2954c7e7,2a99048e,2b2c47f5,2e11500e,39c92275,3a402c7e,3a5e7f0c,3bb5c845,415e8319,4177f85d,42f9fbfd,4747b671,477493a9,4b253772,4b52fc69,4fc940e1,502b23b2,50caf167,5131ca5f,547568b0,5641ec2d,5ecf4c3f,5f4312f0,61c49cb3,642a68ca,64cbbe69,65bfe5e1,66579eb2,670f8d4c,67258400,674d1aa8,67d53b08,6813801f,683f9392,68bc3b8f,6dbc6f63,6e48e7fb,6e9df9e4,...)
+[05:30:59.488] selftest PASS [strict]: vehicle parts: a banshee of another trim is made exactly another (remove + add) (of 1 spawned, one differed in 44 parts; after: missing ; extra )
+[05:31:03.695] selftest: picture trim-made-same: hour 12, time-cycle 63, thermal 0, faded in 1, loaded 1, at 658 369 10, visible 1, interior 0, script cam 1, gameplay cam 0
+[05:31:03.695] selftest: picture trim-made-same window
+[05:31:09.277] selftest PASS [strict]: vehicle parts: paint 1 set through ViceMenu shows in the list (paint 1 635d3720: not listed (a preset); new a094de29,aa7e2ef6; gone 4177f85d,d6dea63d)
+[05:31:09.809] selftest PASS [strict]: vehicle parts: paint 2 set through ViceMenu shows in the list (paint 2 72f3a38b: not listed (a preset); new 9224162f,ffda2d5f; gone 64cbbe69,a02c4799)
+[05:31:10.348] selftest PASS [strict]: vehicle parts: window tint set through ViceMenu shows in the list (window tint ca30c7b9: not listed (a preset); new 01bc9c32,19f49b7b,3d6b5b2b,83f17461,951d9c0c,c7962957,de6c6db6; gone )
+[05:31:10.872] selftest PASS [strict]: vehicle parts: rims set through ViceMenu shows in the list (rims 84750a17: listed; new 84750a17; gone 8b6ed7ea)
+[05:31:11.415] selftest PASS [strict]: vehicle parts: engine set through ViceMenu shows in the list (engine eab2ba57: listed; new eab2ba57; gone )
+[05:31:12.504] selftest PASS [strict]: vehicle parts: the neon kit's lights show in the list (neon option 3 (part ccb1ebde, listed): new 36ab438a,785f13e4,7ea2cfd7,ccb1ebde, gone )
+[05:31:13.231] selftest PASS [strict]: garage: Save this vehicle writes every part, marked full (0x4892BE1F9E76DE37 0 =2597077719,2328275795,2016870472,2495628390,3695887359,568627177,1717018290,1001769029,3315205035,3822667038,604891657,1855846884,2357970559,2759618567,292037922,1680500938,3727661697,4069579288,2262420801,1746108447,1195882097,2537892671,2405805994,2851977734,2074547216,416176)
+[05:31:19.419] selftest: the Garage copy 0 ms: 0 missing, 0 extra; 500 ms: 0 missing, 0 extra; 1000 ms: 0 missing, 0 extra; 2000 ms: 0 missing, 0 extra; 3000 ms: 0 missing, 0 extra; 5000 ms: 0 missing, 0 extra; 
+[05:31:19.419] selftest PASS [strict]: garage: the spawned copy has exactly the saved car's parts (copy 1, 160 parts, saved 160; missing ; extra )
+[05:31:19.419] selftest PASS [strict]: garage: the player is put in the copy ()
+[05:31:23.970] selftest: picture saved-and-copy: hour 12, time-cycle -1, thermal 0, faded in 1, loaded 1, at 658 365 10, visible 1, interior 0, script cam 1, gameplay cam 0
+[05:31:23.970] selftest: picture saved-and-copy window
+[05:31:35.300] selftest PASS [strict]: garage: F11 spawns the favourite with its parts (F11 bound 1, F9 bound 0, spawned 1, parts match 1)
+[05:31:36.123] selftest: Keep my last car is on (garage.txt)
+[05:31:39.139] selftest: out of the car by TASK_LEAVE_VEHICLE
+[05:31:40.129] selftest PASS [strict]: garage: keep my last car records it when the player gets out (out 1; last= 1 full 1, 160 parts, at 662.2 368.7 4.5, car at 662.2 368.7 4.5)
+[05:31:43.577] selftest PASS [strict]: garage: Reload Lua mods brings no second copy of the last car (spawns after the reload: 0)
+[05:32:06.010] selftest PASS [strict]: garage: far away, the last car waits; near, it comes back on the ground (0 spawns while 2 km away; then at 662.19 368.72 5.02, 12 s later 662.20 368.73 4.52; left at 662.19 368.72 4.52)
+[05:32:06.010] selftest PASS [strict]: garage: it has exactly its saved parts ()
+[05:32:10.045] selftest: picture last-car-at-night: hour 23, time-cycle -1, thermal 0, faded in 1, loaded 1, at 662 369 5, visible 1, interior 0, script cam 1, gameplay cam 0
+[05:32:10.045] selftest: picture last-car-at-night window
+[05:32:15.590] selftest: garage.txt now: # Garage save file (README.md: "Save file"). Format 3.
+[05:32:17.908] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 20 calls by game scripts in 2 s, 0 more during 50 of mine)
+[05:32:17.908] selftest PASS [strict]: player ped and position (ped 8d2383e186c0f661:000200036b23e3f5 at 658.6 359.5 9.0)
+[05:32:17.908] selftest PASS [strict]: health (health 170 / 170)
+[05:32:18.053] selftest PASS [strict]: clock +1 hour (12 -> 13)
+[05:32:18.207] selftest PASS [strict]: teleport up 5 m (z 8.96 -> 14.89)
+[05:32:18.207] selftest PASS [strict]: heal (health 170 / 170)
+[05:32:18.207] selftest INFO: max wanted level read (6)
+[05:32:18.207] selftest INFO: waypoint query (not set)
+[05:32:19.152] selftest PASS [strict]: waypoint teleport (at 958.6 659.5 4.0, toward 958.6 659.5)
+[05:32:21.240] selftest PASS [strict]: waypoint teleport found the ground (z 3.0 -> 3.1, 1.0 m above ground, in air 0, falling 0, after 2 s)
+[05:32:22.614] selftest INFO: cash balance read ($10407)
+[05:32:23.060] selftest PASS [strict]: cash cheat (ran 1, $10407 -> $20000)
+[05:32:23.884] selftest PASS [strict]: spawn prop (prop_am_gurney_01a 8d2383e186c0f661:0002019a6b23e467 visible 1)
+[05:32:25.054] selftest PASS [strict]: spawn ped (a_f_m_aa_corporate_formal_mixed_high_00 8d2383e186c0f661:000201fa6b23e469 visible 1)
+[05:32:25.789] selftest PASS [strict]: spawn vehicle (banshee 8d2383e186c0f661:000202256b23e469 visible 0)
+[05:32:26.335] selftest PASS [strict]: looks: in the spawned vehicle to paint it (paint 1 option 2)
+[05:32:26.336] selftest PASS [strict]: settings text reads back (60 rows, 0 bad)
+[05:32:26.338] selftest PASS [strict]: ViceMenu.ini written (872 bytes on disk, 872 expected)
+[05:32:26.347] selftest PASS [strict]: search (4 rows for "banshee")
+[05:32:26.354] selftest PASS [strict]: search: an option on another page is found and switched from the search page (Speedometer  (Misc); Speedometer off, then on)
+[05:32:27.030] selftest: picture search-page overlay
+[05:32:27.900] selftest PASS [strict]: favourites: an option is a favourite, kept in ViceMenu.ini; a gone one is left out (1 rows on Favourites; ViceMenu.ini gives back 2 names)
+[05:32:28.523] selftest: picture favourites-page overlay
+[05:32:30.127] selftest: picture lang-before overlay
+[05:32:31.708] selftest: picture lang-test overlay
+[05:32:33.192] selftest PASS [strict]: languages: a file in ViceMenu-lang adds a language without a rebuild (12 languages; Player shows as "PLAYER XX")
+[05:32:33.939] ViceMenu: Mods: vh-selftest-mod installed
+[05:32:34.563] selftest PASS [strict]: mods: a zip installed, switched off and removed without leaving the game (zipped 1, installed 1, runs 1, switched off and kept off 1, removed to the Recycle Bin 1)
+[05:32:34.563] selftest PASS [strict]: time page: the built-in Lua mod, same ids as before (time mod built in; ids Hour +1|Hour -1|Morning (07:00)|Noon (12:00)|Evening (19:00)|Midnight (00:00)|Freeze clock|Follow PC clock|Game speed)
+[05:32:34.564] ViceMenu: Profile selftest in use
+[05:32:34.564] selftest PASS [strict]: profiles: switching a profile applies it at once; everything off; reset (everything off 1, the profile back 1, reset 1, in ViceMenu.ini 1)
+[05:32:34.574] selftest PASS [strict]: help: every help text reaches its row (153 of 153 reach a row; not found: none)
+[05:32:35.318] selftest: picture theme-before overlay
+[05:32:38.814] selftest: picture theme-file overlay
+[05:32:40.439] selftest PASS [strict]: theme: a theme file changes the look without a restart (accent FF3E9AFF and the Right layout after 600 ms; back to Misc's look: yes)
+[05:32:40.965] selftest PASS [strict]: garage: save the painted vehicle and spawn it again with its looks (saved 1, spawned 8d2383e186c0f661:000202476b23e478)
+[05:32:40.965] selftest PASS [strict]: garage: every part of a saved vehicle is on the copy (146 parts saved, 146 of them on the copy (150 parts in all); in ViceMenu.ini 1)
+[05:32:41.187] selftest PASS [strict]: give one weapon (Duke 1922) (gave 1, HAS_PED_GOT_WEAPON 1)
+[05:32:41.221] selftest PASS [strict]: give a whole weapon group (8 of 8 Pistols)
+[05:32:41.221] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0308, ViceVice 0.0616, the sample 0.3202 of the window's width; empty 0.0000)
+[05:32:42.243] selftest: picture text-width overlay
+[05:32:43.150] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[05:32:43.365] selftest PASS [strict]: saved position: named, gone to, in the ini (0 -> 1 positions, back at 662.3 350.1 9.1 (saved 662.3 350.1 8.6), ini reads 1, 0 bad)
+[05:32:44.250] selftest PASS [strict]: landmark teleport (Adventures in Babysitting: at 658.5 359.7 9.5, landmark 658.5 359.7 4.7, ground 1)
+[05:32:45.011] selftest PASS [strict]: prop editor: the spawned prop moves up 1 m and turns 15 degrees (listed 1, z 8.14 -> 9.14, yaw 0.000 -> 0.262 rad (turned 15.0 deg))
+[05:32:45.012] ViceMenu: Saved 1 props as ViceMenu selftest.txt
+[05:32:45.387] ViceMenu: Loaded ViceMenu selftest: 1 of 1 props
+[05:32:45.505] selftest PASS [strict]: prop set: saved to a file, the prop deleted, loaded back where it was (saved 1 (129 bytes), deleted 1, loaded 1 at z 9.14 yaw 0.262 rad)
+[05:32:45.505] selftest PASS [strict]: performance part added without a fault (in a vehicle 1, engine part 0x21D5A89C added)
+[05:32:45.506] selftest PASS [strict]: keys kept from the game while open (Backspace Enter End Home Left Up Right Down Num 0 Num 2 Num 4 Num 5 Num 6 Num 8 Num * Num / F4 )
+[05:32:45.506] selftest INFO: NumLock as the menu sees it (NumLock on (GetKeyState 1), hint not shown)
+[05:32:45.517] selftest PASS [strict]: keys page: a key set in game is written to the ini (second Up key I, ini has up2=I)
+[05:32:45.525] selftest PASS [strict]: hotkey: F13 turns God mode on with the menu closed, saved, a taken key refused (god 1 after F13, F13 refused for a second item 1, ini has F13=God mode)
+[05:32:45.527] selftest PASS [strict]: bindings: Ctrl+F14 runs only where it is set to work; a pad combo runs too (set 1; in a vehicle: not run where it doesn't work 1, run where it does 1, F14 alone left it 1; LB+X 1)
+[05:32:45.528] selftest PASS [strict]: update question: asked once, the answer kept, checks off (asked 1, answer 0, ini has checkUpdates=0, asked again 0)
+[05:32:45.533] selftest: clipboard after Copy for bug report: ViceHook 0.13.0 dev 2989e21 / Game build: 1794606036 (Xbox Series 1.0.2.1) / Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll) / Natives bound: 6820 / Patterns: 7 of 7 engine patterns resolved / Log: <mods>\ViceHook.log / 
+[05:32:45.533] selftest PASS [strict]: about: Copy for bug report puts the lines on the clipboard (selected 1, 303 chars, starts "ViceHook 0.13.0 dev ")
+[05:32:45.533] selftest PASS [strict]: about page (ViceHook 0.13.0 dev 2989e21 | Game build: 1794606036 (Xbox Series 1.0.2.1) | Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f)
+[05:32:45.535] selftest PASS [strict]: a press made while an action runs doesn't run it again (#18) (ran 1 time(s))
+[05:32:46.061] selftest PASS [strict]: ViceMenu.ini changed on disk is read again, the garage kept (#17) (wrote 1, enterSpawned 1 -> 0, garage 0 -> 0)
+[05:32:51.056] selftest: picture change-model-own: hour 13, faded in 1, loaded 1, at 663 351 4, gameplay cam 1
+[05:32:51.056] selftest: picture change-model-own window
+[05:32:52.677] selftest PASS [strict]: change model: the player is a new ped of the chosen model (on foot 1, ped 8d2383e186c0f661:0002029c6b23e484 model 05fe32fb3876d61d (want 05fe32fb3876d61d), own fbf1dae41545b75d parked 1)
+[05:32:54.269] selftest: picture change-model: hour 13, faded in 1, loaded 1, at 663 351 5, gameplay cam 1
+[05:32:54.269] selftest: picture change-model window
+[05:32:58.098] selftest PASS [strict]: change model: back to the player's own character (own again 1, model fbf1dae41545b75d (own fbf1dae41545b75d), the model's ped gone 1)
+[05:32:58.938] selftest: menu open on the Player page for 60 s; paint 1 and the rims change every 8 s
+[05:33:07.004] selftest: paint 1 option 3, rims Davis Multi Crossed Wires Eight-sided Nut
+[05:33:15.097] selftest: paint 1 option 4, rims Flower Donk Rims
+[05:33:23.126] selftest: paint 1 option 5, rims Laced Up Snowflake Wire Tri-Wing
+[05:33:30.939] selftest: paint 1 option 6, rims Rebel Rims Classic 5 Rims
+[05:33:38.939] selftest: paint 1 option 7, rims Six Gun Muscle Rims
+[05:33:47.024] selftest: paint 1 option 8, rims Swooping Disc Rims
+[05:33:54.943] selftest: paint 1 option 9, rims 10s SUV Rims
+[05:33:59.082] selftest: showing keys page, NumLock off for 10 s
+[05:33:59.082] selftest: page Keys (24): | Select one, then press the new key | Open / close: F4 | Open / close, second key: none | Up: Num 8
+[05:34:09.205] selftest: showing about page for 10 s
+[05:34:09.205] selftest: page About (16): | ViceHook 0.13.0 dev 2989e21 | Game build: 1794606036 (Xbox Series  |     1.0.2.1) | Layer: VIctory (or a fork) (victory.exe;
+[05:34:19.278] selftest: showing search "banshee" for 10 s
+[05:34:19.278] selftest: page Search (4): | Type a name: banshee_ | * Selftest car 237828 (banshee)  (Garage) | banshee | prop_am_ld_wb_decal_bravadobanshee
+[05:34:29.799] selftest: showing garage for 10 s
+[05:34:29.799] selftest: page Garage (saved vehicles) (1): | Save this vehicle (with the looks set here)
+[05:34:40.119] selftest: showing story for 10 s
+[05:34:40.119] selftest: page Story (7): | Flow status | Missions on offer: pass one | Arm a mission that starts by itself | Show armed missions
+[05:34:50.122] selftest: showing saved positions for 10 s
+[05:34:50.122] selftest: page Saved positions (2): | Save this position (type a name) | Save this position now
+[05:35:00.131] selftest: showing landmarks for 10 s
+[05:35:00.131] selftest: page Landmarks (mission starts) (149): | Adventures in Babysitting | Afternoon Delight | Amateur Hour | Ambulance Chaser
+[05:35:10.215] selftest: showing prop editor for 10 s
+[05:35:10.215] selftest: page Prop editor (5): | Spawn a prop | Edit: prop_am_gurney_01a | Save these props as a set | Load a set
+[05:35:20.341] selftest: showing performance parts for 10 s
+[05:35:20.341] selftest: page Performance parts (6): | Engine | Transmission | Brakes | Suspension
+[05:35:30.500] selftest: showing change model for 10 s
+[05:35:30.500] selftest: page Change model (31): | Save first: missions expect your own character | A save made as a model may load another lead | Back to my own character | Play as the nearest NPC
+[05:35:40.639] selftest: showing zh-CN main page for 10 s
+[05:35:40.639] selftest: page ViceMenu (16): | 收藏 | 玩家 | 武器 | 载具
+[05:35:50.700] selftest: press press-1 F4
+[05:35:50.790] pipe: key F4: key: pressed for 150 ms
+[05:35:51.738] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[05:35:51.738] selftest: picture keys-main overlay
+[05:35:52.514] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[05:35:52.514] selftest: press press-2 ENTER
+[05:35:52.555] pipe: key ENTER: key: pressed for 150 ms
+[05:35:53.570] selftest: picture keys-page-00 overlay
+[05:35:54.364] selftest: press press-3 BACK
+[05:35:54.445] pipe: key BACK: key: pressed for 150 ms
+[05:35:55.577] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[05:35:55.578] selftest: press press-4 DOWN
+[05:35:55.750] pipe: key DOWN: key: pressed for 150 ms
+[05:35:56.956] selftest: press press-5 ENTER
+[05:35:57.047] pipe: key ENTER: key: pressed for 150 ms
+[05:35:58.201] selftest: picture keys-page-01 overlay
+[05:35:59.327] selftest: press press-6 BACK
+[05:35:59.536] pipe: key BACK: key: pressed for 150 ms
+[05:36:00.592] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[05:36:00.592] selftest: press press-7 DOWN
+[05:36:00.840] pipe: key DOWN: key: pressed for 150 ms
+[05:36:02.002] selftest: press press-8 ENTER
+[05:36:02.142] pipe: key ENTER: key: pressed for 150 ms
+[05:36:03.108] selftest: picture keys-page-02 overlay
+[05:36:03.823] selftest: press press-9 BACK
+[05:36:04.074] pipe: key BACK: key: pressed for 150 ms
+[05:36:05.062] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[05:36:05.062] selftest: press press-10 DOWN
+[05:36:05.117] pipe: key DOWN: key: pressed for 150 ms
+[05:36:05.848] selftest: press press-11 ENTER
+[05:36:05.898] pipe: key ENTER: key: pressed for 150 ms
+[05:36:06.693] selftest: picture keys-page-03 overlay
+[05:36:07.685] selftest: press press-12 BACK
+[05:36:07.807] pipe: key BACK: key: pressed for 150 ms
+[05:36:08.359] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[05:36:08.359] selftest: press press-13 DOWN
+[05:36:08.597] pipe: key DOWN: key: pressed for 150 ms
+[05:36:09.470] selftest: press press-14 ENTER
+[05:36:09.647] pipe: key ENTER: key: pressed for 150 ms
+[05:36:10.219] selftest: picture keys-page-04 overlay
+[05:36:11.292] selftest: press press-15 BACK
+[05:36:11.426] pipe: key BACK: key: pressed for 150 ms
+[05:36:12.288] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[05:36:12.288] selftest: press press-16 DOWN
+[05:36:12.473] pipe: key DOWN: key: pressed for 150 ms
+[05:36:13.232] selftest: press press-17 ENTER
+[05:36:13.258] pipe: key ENTER: key: pressed for 150 ms
+[05:36:13.984] selftest: picture keys-page-05 overlay
+[05:36:14.543] selftest: press press-18 BACK
+[05:36:14.727] pipe: key BACK: key: pressed for 150 ms
+[05:36:15.557] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[05:36:15.557] selftest: press press-19 DOWN
+[05:36:15.770] pipe: key DOWN: key: pressed for 150 ms
+[05:36:16.534] selftest: press press-20 ENTER
+[05:36:16.556] pipe: key ENTER: key: pressed for 150 ms
+[05:36:17.237] selftest: picture keys-page-06 overlay
+[05:36:17.848] selftest: press press-21 BACK
+[05:36:18.056] pipe: key BACK: key: pressed for 150 ms
+[05:36:19.014] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[05:36:19.014] selftest: press press-22 DOWN
+[05:36:19.100] pipe: key DOWN: key: pressed for 150 ms
+[05:36:19.908] selftest: press press-23 ENTER
+[05:36:20.147] pipe: key ENTER: key: pressed for 150 ms
+[05:36:20.742] selftest: picture keys-page-07 overlay
+[05:36:21.792] selftest: press press-24 BACK
+[05:36:21.854] pipe: key BACK: key: pressed for 150 ms
+[05:36:22.619] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / Hour +1 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[05:36:22.619] selftest: press press-25 DOWN
+[05:36:22.637] pipe: key DOWN: key: pressed for 150 ms
+[05:36:23.351] selftest: press press-26 ENTER
+[05:36:23.417] pipe: key ENTER: key: pressed for 150 ms
+[05:36:24.445] selftest: picture keys-page-08 overlay
+[05:36:25.463] selftest: press press-27 BACK
+[05:36:25.585] pipe: key BACK: key: pressed for 150 ms
+[05:36:26.732] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[05:36:26.732] selftest: press press-28 DOWN
+[05:36:26.887] pipe: key DOWN: key: pressed for 150 ms
+[05:36:27.659] selftest: press press-29 ENTER
+[05:36:27.675] pipe: key ENTER: key: pressed for 150 ms
+[05:36:28.454] selftest: picture keys-page-09 overlay
+[05:36:29.001] selftest: press press-30 BACK
+[05:36:29.261] pipe: key BACK: key: pressed for 150 ms
+[05:36:30.246] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[05:36:30.246] selftest: press press-31 DOWN
+[05:36:30.304] pipe: key DOWN: key: pressed for 150 ms
+[05:36:31.277] selftest: press press-32 ENTER
+[05:36:31.346] pipe: key ENTER: key: pressed for 150 ms
+[05:36:32.110] selftest: picture keys-page-10 overlay
+[05:36:32.839] selftest: press press-33 BACK
+[05:36:33.523] pipe: key BACK: key: pressed for 150 ms
+[05:36:34.292] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[05:36:34.293] selftest: press press-34 DOWN
+[05:36:34.303] pipe: key DOWN: key: pressed for 150 ms
+[05:36:35.254] selftest: press press-35 ENTER
+[05:36:35.344] pipe: key ENTER: key: pressed for 150 ms
+[05:36:36.318] selftest: picture keys-page-11 overlay
+[05:36:36.907] selftest: press press-36 BACK
+[05:36:37.142] pipe: key BACK: key: pressed for 150 ms
+[05:36:38.033] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[05:36:38.033] selftest: press press-37 DOWN
+[05:36:38.185] pipe: key DOWN: key: pressed for 150 ms
+[05:36:38.981] selftest: press press-38 ENTER
+[05:36:39.232] pipe: key ENTER: key: pressed for 150 ms
+[05:36:40.065] selftest: picture keys-page-12 overlay
+[05:36:41.188] selftest: press press-39 BACK
+[05:36:41.214] pipe: key BACK: key: pressed for 150 ms
+[05:36:41.787] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / Garage 1.2.0 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[05:36:41.787] selftest: press press-40 DOWN
+[05:36:42.009] pipe: key DOWN: key: pressed for 150 ms
+[05:36:42.738] selftest: press press-41 ENTER
+[05:36:42.795] pipe: key ENTER: key: pressed for 150 ms
+[05:36:43.531] selftest: picture keys-page-13 overlay
+[05:36:44.211] selftest: press press-42 BACK
+[05:36:44.453] pipe: key BACK: key: pressed for 150 ms
+[05:36:45.116] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[05:36:45.117] selftest: press press-43 DOWN
+[05:36:45.234] pipe: key DOWN: key: pressed for 150 ms
+[05:36:45.888] selftest: press press-44 ENTER
+[05:36:46.020] pipe: key ENTER: key: pressed for 150 ms
+[05:36:46.711] selftest: picture keys-page-14 overlay
+[05:36:47.479] selftest: press press-45 BACK
+[05:36:47.615] pipe: key BACK: key: pressed for 150 ms
+[05:36:48.399] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[05:36:48.399] selftest: press press-46 DOWN
+[05:36:48.402] pipe: key DOWN: key: pressed for 150 ms
+[05:36:49.276] selftest: press press-47 ENTER
+[05:36:49.442] pipe: key ENTER: key: pressed for 150 ms
+[05:36:49.885] selftest: picture keys-page-15 overlay
+[05:36:50.881] selftest: press press-48 BACK
+[05:36:51.038] pipe: key BACK: key: pressed for 150 ms
+[05:36:51.787] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.13.0 dev 2989e21 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[05:36:51.787] selftest: press press-49 F4
+[05:36:51.821] pipe: key F4: key: pressed for 150 ms
+[05:36:52.508] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[05:36:52.664] selftest PASS [strict]: story: flow status (program 0x550000000  runner type rec 0x550BDD578 (hash 0x8976664462BD8B56)  state rec 0x550C5B9D0  provider rec 0x550BBF428)
+[05:36:52.966] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 968; getFlowActiveNodes 968, first 80375723)
+[05:36:53.500] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[05:36:53.500] selftest: done: 85 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 2989e21; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[05:36:53.500] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu

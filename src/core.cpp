@@ -42,7 +42,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000D00;  // 0.13.0
+constexpr uint32_t kHookVersion = 0x000E00;  // 0.14.0
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -466,7 +466,8 @@ void pollKeyboard() {
     // Pads also while another program is in front but the game is in plain view (Discord on another monitor): a pad
     // isn't typed into that program. Keyboard keys only with the game in front.
     const bool padOk = focus || overlayGameInView();
-    WORD pad = padOk ? padButtonsRaw() : 0;
+    WORD pad = (padOk ? padButtonsRaw() : 0) | padPressedNow();  // a test script's press counts without focus too
+    padPressSay();
     uint8_t triggers = padOk ? padTriggersRaw() : 0;
     for (int vk = 1; vk < 255; vk++) {
         bool down;
@@ -476,7 +477,7 @@ void pollKeyboard() {
             if (vk == VK_GAMEPAD_LEFT_TRIGGER) down = (triggers & 1) != 0;
             if (vk == VK_GAMEPAD_RIGHT_TRIGGER) down = (triggers & 2) != 0;
         } else {
-            down = focus && keyDownRaw(vk);
+            down = (focus && keyDownRaw(vk)) || keyPressedPoll(vk);
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
@@ -749,6 +750,7 @@ void onTick() {
     traceTick();
     flowTick();
     asScript(mapMarkersTick);
+    asScript(audioTick);
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
@@ -1009,8 +1011,11 @@ size_t loadPlugins() {
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
-        viseLoad(m, name);  // a VISE plugin: its vise_plugin_init, with ViceHook's VISE host table
-        shviLoad(m, name);  // a ScriptHook VI plugin: its shvi_plugin_load, with ViceHook's table for it
+        // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
+        // exports both (Modmee) would otherwise run twice.
+        if (!viseLoad(m, name)) shviLoad(m, name);
+        else if (GetProcAddress(m, "shvi_plugin_load"))
+            vhLog("plugin %s has ScriptHook VI's entry too: started once, on the VISE host", name);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();
@@ -1096,11 +1101,12 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
     asScript(mapMarkersDrop);
+    audioDropAll();
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
@@ -1178,6 +1184,10 @@ DWORD WINAPI start(void*) {
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     loadHookKeys();
     loadDebug();
+    if (GetPrivateProfileIntW(L"overlay", L"in_frame", 0, hookIniPath().c_str())) {
+        vhLog("overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window");
+        frameInFrameSetting(true);
+    }
     if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(L"\\\\.\\pipe\\ViceHook");
     size_t natives = 0;
     for (int i = 0;; i++) {
@@ -1203,6 +1213,12 @@ DWORD WINAPI start(void*) {
         return 0;
     }
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
+    // The unknown-build drill (docs/NEW-BUILD.md): ViceHook.ini [debug] pretend_build=<stamp> takes the game for that
+    // build, so every feature tied to a build's layout must switch itself off and say why
+    if (const UINT pretend = GetPrivateProfileIntW(L"debug", L"pretend_build", 0, hookIniPath().c_str())) {
+        vhLog("debug: the game is taken for build %u, not %u (ViceHook.ini [debug] pretend_build)", pretend, g_build);
+        g_build = pretend;
+    }
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
@@ -1309,11 +1325,22 @@ void warnOnce(uint64_t id, const char* what) {
     vhLog("native 0x%016llX: %s", static_cast<unsigned long long>(id), what);
 }
 
+// Where the last handler fault was: the instruction, and for an access violation the address read (0) or written (1)
+uintptr_t g_faultAt, g_faultData;
+int g_faultWrite = -1;
+int faultFilter(EXCEPTION_POINTERS* e) {
+    const EXCEPTION_RECORD* r = e->ExceptionRecord;
+    g_faultAt = reinterpret_cast<uintptr_t>(r->ExceptionAddress);
+    const bool av = r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2;
+    g_faultWrite = av ? static_cast<int>(r->ExceptionInformation[0]) : -1;
+    g_faultData = av ? static_cast<uintptr_t>(r->ExceptionInformation[1]) : 0;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 int callHandler(void* handler, NativeContext* ctx) {
     __try {
         reinterpret_cast<Handler>(handler)(ctx);
         return 0;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (faultFilter(GetExceptionInformation())) {
         return static_cast<int>(GetExceptionCode());
     }
 }
@@ -1357,10 +1384,22 @@ uint64_t* callNative(bool counted) {
     int& run = g_faultRun[g_id];
     if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
+    const uint32_t held = nativeLockHeld();
     int code = callHandler(it->second, &ctx);
     if (code) {
-        char msg[64];
-        snprintf(msg, sizeof(msg), "faulted (0x%08X)", static_cast<unsigned>(code));
+        // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
+        if (const int n = nativeLockReleaseTo(held))
+            vhLog("native 0x%016llX: faulted holding the natives' lock: given back (%d)", static_cast<unsigned long long>(g_id), n);
+        char msg[200], at[64];
+        const uintptr_t base = reinterpret_cast<uintptr_t>(g_base);
+        if (base && g_faultAt >= base && g_faultAt - base < 0x10000000) snprintf(at, sizeof(at), "game+0x%llX", static_cast<unsigned long long>(g_faultAt - base));
+        else snprintf(at, sizeof(at), "%p", reinterpret_cast<void*>(g_faultAt));
+        // shortcut: an address 0x10000000 or more past the image's start is shown as it is, not as game+
+        char data[48] = "";
+        if (g_faultWrite >= 0)
+            snprintf(data, sizeof(data), ", %s 0x%llX", g_faultWrite == 1 ? "writing" : g_faultWrite == 8 ? "running" : "reading",
+                     static_cast<unsigned long long>(g_faultData));
+        snprintf(msg, sizeof(msg), "faulted (0x%08X) at %s%s", static_cast<unsigned>(code), at, data);
         warnOnce(g_id, msg);
         memset(g_ret, 0, sizeof(g_ret));
         g_lastFault = code;
@@ -1538,7 +1577,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -1670,6 +1709,19 @@ VH_API int getHookFeature(const char* name) {
     for (const char* s : kSpawn)  // and the task layout of a known build
         if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
+    if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
+    if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
+    if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
+    if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
+    if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
+    if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
+    if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});
+    if (!strcmp(name, "hudPrompt")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_PROMPT_LOOKUP, P_PROMPT_SET_TEXT});
+    if (!strcmp(name, "mapMarkerInfo")) return found({P_BLIP_POOL});
+    if (!strcmp(name, "hudHint")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER});
+    if (!strcmp(name, "worldGetAll")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE});
+    if (!strcmp(name, "moneyAdd")) return knownBuild() && found({P_PAY_CREDIT, P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
     return 1;

@@ -309,8 +309,11 @@ int aGameUnhook(void* target) {
     return SHVI_E_INVALID_ARG;
 }
 
+std::vector<HMODULE> g_started;  // the plugins this host started: only they get shvi_plugin_unload
+
 void forget(HMODULE m) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
+    g_started.erase(std::remove(g_started.begin(), g_started.end(), m), g_started.end());
     g_ticks.erase(std::remove_if(g_ticks.begin(), g_ticks.end(), [&](const Tick& t) { return t.module == m; }), g_ticks.end());
     g_keys.erase(std::remove_if(g_keys.begin(), g_keys.end(), [&](const Key& k) { return k.module == m; }), g_keys.end());
     for (HMODULE& t : g_tickModules)
@@ -339,6 +342,10 @@ bool shviLoad(HMODULE module, const char* name) {
     if (!load) return false;
     static std::once_flag once;
     std::call_once(once, fill);
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        g_started.push_back(module);
+    }
     DWORD fault = 0;
     const int r = guardLoad(load, &g_api, &fault);
     if (fault) vhLog("ScriptHook VI plugin %s: shvi_plugin_load faulted (0x%08lX)", name, fault);
@@ -353,7 +360,10 @@ bool shviLoad(HMODULE module, const char* name) {
 }
 
 void shviUnload(HMODULE module) {
-    if (!GetProcAddress(module, "shvi_plugin_load")) return;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        if (std::find(g_started.begin(), g_started.end(), module) == g_started.end()) return;  // not started here
+    }
     auto unload = reinterpret_cast<shvi_plugin_unload_fn>(GetProcAddress(module, "shvi_plugin_unload"));
     if (unload && !guardUnload(unload)) vhLog("ScriptHook VI plugin of module %p: shvi_plugin_unload faulted", module);
     forget(module);

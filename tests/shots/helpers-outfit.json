@@ -1,0 +1,10 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the player in the other ped's outfit, the ped in front in the player's (the scene is drawn)",
+   "box": [0.2, 0.1, 0.6, 0.8],
+   "expect": "drawn"
+  }
+ ]
+}

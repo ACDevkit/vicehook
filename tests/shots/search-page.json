@@ -1,0 +1,16 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the search page is drawn",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn",
+   "min": 0.005
+  }
+ ]
+}

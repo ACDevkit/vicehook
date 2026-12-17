@@ -148,6 +148,12 @@ $official = @{
     '859e7da16dbd94d1afd0d1c416a25d9ce6ee848e4b17b250b7b453801c160359' = 'ViceMenu.asi 0.11.0'
     '16746888a07ffd1794960957131b22395408c18358c8df1c7836c319b00e7f7d' = 'ViceHook.dll 0.12.0'
     '978ea1b82a0913e2cb4f5b82e510857f282563873fe0129f0e2ccf3d197d623d' = 'ViceMenu.asi 0.12.0'
+    # 0.13.0 was built twice from the same source: the first build was on the release page for an hour on
+    # 2026-12-17, so both are official
+    '0b316c85b3cd36aca827510235d914546a1233a048107ab2984a365e3b28b0c3' = 'ViceHook.dll 0.13.0'
+    '1372e4b93107c5b777c9a3487138db979b9ed206b645b4c93629211f5aae9a91' = 'ViceMenu.asi 0.13.0'
+    '4bfb5c67614bfe3fec5e1b5da1c352cfd3c5c7eded48dd2e4204508f92c68402' = 'ViceHook.dll 0.13.0'
+    '16badea83e360f43e26145fd1cc6352df958c4a32f386ba8c74852adcce494eb' = 'ViceMenu.asi 0.13.0'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it
@@ -333,6 +339,51 @@ function Read-Package([string]$path, [string[]]$names) {
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $scripts; Asi = $asi; Data = $data }
 }
+# Other launchers' packages (docs/PACKAGE.md, "Other formats"): Keystone's mod.json and VISE's mods.json. Each becomes
+# a package of .asi files only, read from where they are in the zip. What ViceHook can't run is refused, with why.
+function Read-OtherPackage([string]$path, [string[]]$names) {
+    $ks = @($names | Where-Object { $_ -match '^([^/]+/)?mod\.json$' })
+    $vise = @($names | Where-Object { $_ -match '^([^/]+/)?mods\.json$' })
+    $file = if ($ks.Count -eq 1) { $ks[0] } elseif ($vise.Count -eq 1) { $vise[0] } else { return $null }
+    $top = $file.Substring(0, $file.Length - $file.Split('/')[-1].Length)  # '' or '<folder>/'
+    if ($top -and @($names | Where-Object { -not $_.StartsWith($top) })) { return $null }
+    $what = $file.Substring($top.Length)
+    try { $m = Read-ZipText $path $file | ConvertFrom-Json } catch { Write-Host "$path`: $what is not valid JSON"; exit 1 }
+    $plain = @($names | Where-Object { $_ -ne $file -and $_.Substring($top.Length) -notmatch '^(README|LICENSE|CHANGELOG)[^/]*$|\.(md|txt)$' })
+    if ($what -eq 'mod.json') {  # Keystone (dazacode/keystone, docs/spec/mod-json.md)
+        if ($m.spec -ne 1 -or $m.id -notmatch '^[a-z0-9-]+\.[a-z0-9-]+$' -or -not $m.name -or -not $m.version) {
+            Write-Host "$path`: mod.json needs spec 1, an id (author.name), a name and a version"; exit 1
+        }
+        $fw = "$($m.framework.id)"
+        $why = switch ("$($m.kind)") {
+            'plugin' { if ($fw -notin 'vicehook', 'scripthook-vi', 'vise') { "a plugin for $(if ($fw) { $fw } else { 'no framework' }), which needs Keystone's own loader" } }
+            'script' { "a script for $fw, and ViceHook runs only Lua scripts (as its own mods)" }
+            'framework' { 'a mod framework itself, and ViceHook is one already' }
+            default { "a $($m.kind) mod, for a framework that serves files" }
+        }
+        if ($why) { Write-Host "$path`: $($m.id) is $why. Not installed."; exit 1 }
+        $entries = @("$top$($m.entry)")
+        $id = $m.id.Replace('.', '_')
+    } else {  # VISE (letilav0/VISE, docs/luau-cookbook.md: mods.json)
+        if ($m.schema -ne 'vise.mod_package.v1' -or $m.id -notmatch '^[A-Za-z0-9_-]{1,64}$' -or -not $m.name -or -not $m.version) {
+            Write-Host "$path`: mods.json needs schema vise.mod_package.v1, an id, a name and a version"; exit 1
+        }
+        $luau = @($names | Where-Object { $_ -like '*.luau' })
+        if ($luau -or "$($m.type)" -eq 'luau') { Write-Host "$path`: $($m.id) is a Luau mod, which needs VISE's Luau runtime. Not installed."; exit 1 }
+        $entries = @($m.files | ForEach-Object { "$top$_" })
+        $id = $m.id
+    }
+    $bad = @($entries | Where-Object { [IO.Path]::GetExtension($_) -notin '.asi', '.dll' -or $names -notcontains $_ })
+    if (-not $entries -or $bad) { Write-Host "$path`: $(if ($bad) { "$($bad[0]) is not an .asi or .dll in the zip" } else { 'no plugin file is named' })"; exit 1 }
+    $rest = @($plain | Where-Object { $_ -notin $entries })
+    if ($rest) { Write-Host "$path`: $($rest[0]) is beside the plugin, and this installer places only the plugin. Not installed."; exit 1 }
+    $from = @{}
+    foreach ($e in $entries) { $from[$e.Split('/')[-1]] = $e }
+    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
+    [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
+                       Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
+}
 $mods = @()
 foreach ($z in $Mod) {
     if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z"; exit 1 }
@@ -341,9 +392,10 @@ foreach ($z in $Mod) {
     try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
     if (@($names | Where-Object { $_ -match '(^|/)\.\.(/|$)|\\|:' }).Count) { Write-Host "$z has a path that leaves its folder: refused"; exit 1 }
     if ($names -contains 'vicemod.json') { $mods += Read-Package $full $names; continue }
+    if ($o = Read-OtherPackage $full $names) { $mods += $o; continue }
     $ids = @($names | ForEach-Object { if ($_ -match '^scripts/([A-Za-z0-9_-]+)/[^:\\]+$') { $Matches[1] } else { '' } } | Sort-Object -Unique)
     $bad = $ids.Count -ne 1 -or -not $ids[0] -or ($names -notcontains "scripts/$($ids[0])/main.lua")
-    if ($bad) { Write-Host "$z is not a Lua mod zip (every file under scripts/<id>/, with scripts/<id>/main.lua) nor a mod package (vicemod.json on top)"; exit 1 }
+    if ($bad) { Write-Host "$z is not a Lua mod zip (every file under scripts/<id>/, with scripts/<id>/main.lua) nor a mod package (vicemod.json, Keystone's mod.json or VISE's mods.json on top)"; exit 1 }
     $mods += [pscustomobject]@{ Path = $full; Id = $ids[0]; Count = $names.Count; Package = $false; Scripts = $true; Asi = @(); Data = $null }
 }
 
@@ -614,7 +666,7 @@ function Install-Package([string]$dir, $m) {
         foreach ($a in $m.Asi) {
             $to = Join-Path $dir $a
             if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) { Write-Host ($row -f $a, "kept off (turned off in VODKA's launcher)"); continue }
-            $b = Get-EntryBytes $zip "asi/$a"
+            $b = Get-EntryBytes $zip $(if ($m.AsiFrom) { $m.AsiFrom[$a] } else { "asi/$a" })
             $h = Get-Sha256 $b
             $old = Read-Bytes $to
             $state = 'added'

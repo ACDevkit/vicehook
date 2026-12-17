@@ -1,0 +1,138 @@
+ViceHook 460a662 (dev build), self-test part lua2 under larp, two fresh boots from the 2026-12-13 save backup, 2026-12-17. T1 rules: each check strict or accepted with its reason, pictures compared by tools/shotcheck.py, runs summed by tools/runsummary.py.
+
+Changes to checks after they failed: tests/test-changes.md in the repo.
+
+== Summary over the runs (tools/runsummary.py)
+runs: 2
+  t1-460a662-larp-lua2-20261217-011233-run1: selftest: done (part): 20 PASS (1 accepted), 1 FAIL; ViceHook 0.13.0 dev 460a662; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+  t1-460a662-larp-lua2-20261217-011909-run2: selftest: done (part): 21 PASS (2 accepted), 0 FAIL; ViceHook 0.13.0 dev 460a662; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+strict: 30 passed in every run
+accepted: 1 passed in every run under a looser rule
+  A3: a mod reads a key held in the game (vh.key_down) [accepted: no pad is connected, so only the key is read (the owner OKed A3 so)]
+failed: 0 in every run
+flaky: 1 (not the same in every run)
+  A5: the built-in events reach a Lua mod and a plugin: FAIL, pass
+
+== Run 1: t1-460a662-larp-lua2-20261217-011233-run1
+build: commit 460a662; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (11 region checks, tools/shotcheck.py)
+shot PASS b2-plugin-page: the menu's header (100.0% drawn)
+shot PASS b2-plugin-page: its first row (100.0% drawn)
+shot PASS b2-plugin-page: no long list under it (a short page, not the main page) (0.0% drawn)
+shot PASS lua2-hud: the HUD's box (100.0% drawn)
+shot PASS lua2-hud: the orange picture from the mod's folder (100.0% within 40 of #FF8020)
+shot PASS lua2-settings: the menu's header (100.0% drawn)
+shot PASS lua2-settings: its first row (100.0% drawn)
+shot PASS lua2-settings: no long list under it (a short page, not the main page) (0.0% drawn)
+shot PASS lua2-slow: the newest notice's box, bottom left (100.0% drawn)
+shot PASS lua2-slow: its pink edge (100.0% within 40 of #FF3E9A)
+shot PASS lua2-slow: its text (11.8% within 40 of #F2F2F7)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[01:12:33.733] ViceHook 0.13.0 (dev 460a662) in <mods>
+[01:12:33.737] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[01:12:34.768] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[01:12:34.768] natives bound: 6820
+[01:12:38.455] plugin MyPlugin.asi loaded
+[01:12:40.027] plugin vh-fault.asi loaded
+[01:12:40.428] plugin vh-slow.asi loaded
+[01:12:40.612] plugin ViceMenu.asi loaded
+[01:13:30.004] selftest: waiting for the player ped
+[01:13:30.004] selftest: player ped found, checking in 15 s
+[01:13:30.017] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[01:13:30.043] selftest: the start: 12:00, weather sunny
+[01:13:45.065] selftest PASS [strict]: lua2: the test mod loads ()
+[01:13:46.580] selftest PASS [strict]: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"game":400,"frames":7,"ms":532})
+[01:13:47.142] selftest PASS [accepted: no pad is connected, so only the key is read (the owner OKed A3 so)]: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 12 frames; a pad is not there here (vh.pad() nil))
+[01:13:47.142] selftest PASS [strict]: A1: a Lua mod draws a HUD with a picture from its folder (drew 352 frames, the picture loaded)
+[01:13:47.142] selftest: picture lua2-hud overlay
+[01:13:47.945] selftest PASS [strict]: A1: a picture of the HUD (lua2-hud)
+[01:13:48.007] selftest PASS [strict]: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"got":7,"version":1})
+[01:13:48.097] selftest PASS [strict]: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -255 -688: ViceMenu 0.30, Lua {"h":0.30000001192092896,"ok":true})
+[01:13:48.458] selftest PASS [strict]: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"flow":true,"marker":true,"removed":true,"mem":true,"moved":true,"hold":true,"autosave":true,"weapon":true})
+[01:13:50.993] selftest PASS [strict]: A15: a mod over 5 ms a frame is named (8.1 ms a frame on average, named 1)
+[01:13:51.027] selftest: picture lua2-slow overlay
+[01:13:51.625] selftest PASS [strict]: A15: the slow mod's notice on screen (picture lua2-slow) (named again)
+[01:13:54.843] selftest: lua2: wanted level after raising it to 2: 0
+[01:13:58.817] selftest: lua2: 0 ms after queueing: autosaveRunning 0; save_started no, save_done no
+[01:14:43.860] selftest: lua2: autosave queued again
+[01:15:28.885] selftest: lua2: autosave queued again
+[01:16:13.919] selftest: lua2: autosave queued again
+[01:16:59.031] selftest: lua2: autosave queued again
+[01:17:44.073] selftest: lua2: autosave queued again
+[01:18:48.189] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle player_died mods_reloading mod_loaded mission_started | ViceMenu only: | not raised: wanted_changed save_started save_done player_spawned mission_ended 
+[01:18:48.189] selftest FAIL [accepted: missions are not started by this test, and the game kept the wanted level at 0 here, so wanted_changed is not raised either]: A5: the built-in events reach a Lua mod and a plugin (seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle player_died mods_reloading mod_loaded mission_started | ViceMenu only: | not raised: wanted_changed save_started save_done player_spawned mission_ended )
+[01:18:48.189] selftest PASS [strict]: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[01:18:49.808] selftest PASS [strict]: A12: a Lua mod's settings page is listed under it, and a change in the menu is kept (vh-lua2: settings listed: yes, Loud off, after the switch on, after a reload on)
+[01:18:49.808] selftest: picture lua2-settings overlay
+[01:18:50.558] selftest PASS [strict]: A12: the settings page on screen (picture lua2-settings) (shown: vh-lua2 settings / Loud)
+[01:18:50.565] selftest PASS [strict]: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[01:18:54.338] selftest PASS [strict]: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"got":2,"version":2}; after a syntax error {"got":3,"version":2})
+[01:18:54.512] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[01:18:54.512] selftest PASS [strict]: B2: the C++ template's page shows under ViceMenu > Plugins (My plugin)
+[01:18:54.512] selftest: picture b2-plugin-page overlay
+[01:18:55.183] selftest PASS [strict]: B2: the plugin's page on screen (picture b2-plugin-page) (shown: My plugin / Heal me)
+[01:18:55.183] selftest PASS [strict]: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.4 ms a frame on average, 9.4 at most)
+[01:18:55.792] selftest PASS [strict]: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[01:18:57.542] selftest: done (part): 20 PASS (1 accepted), 1 FAIL; ViceHook 0.13.0 dev 460a662; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[01:18:57.542] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== Run 2: t1-460a662-larp-lua2-20261217-011909-run2
+build: commit 460a662; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (11 region checks, tools/shotcheck.py)
+shot PASS b2-plugin-page: the menu's header (100.0% drawn)
+shot PASS b2-plugin-page: its first row (100.0% drawn)
+shot PASS b2-plugin-page: no long list under it (a short page, not the main page) (0.0% drawn)
+shot PASS lua2-hud: the HUD's box (100.0% drawn)
+shot PASS lua2-hud: the orange picture from the mod's folder (100.0% within 40 of #FF8020)
+shot PASS lua2-settings: the menu's header (100.0% drawn)
+shot PASS lua2-settings: its first row (100.0% drawn)
+shot PASS lua2-settings: no long list under it (a short page, not the main page) (0.0% drawn)
+shot PASS lua2-slow: the newest notice's box, bottom left (100.0% drawn)
+shot PASS lua2-slow: its pink edge (100.0% within 40 of #FF3E9A)
+shot PASS lua2-slow: its text (11.8% within 40 of #F2F2F7)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[01:19:10.375] ViceHook 0.13.0 (dev 460a662) in <mods>
+[01:19:10.378] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[01:19:11.404] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[01:19:11.404] natives bound: 6820
+[01:19:12.081] plugin MyPlugin.asi loaded
+[01:19:12.128] plugin vh-fault.asi loaded
+[01:19:12.173] plugin vh-slow.asi loaded
+[01:19:12.341] plugin ViceMenu.asi loaded
+[01:19:58.129] selftest: waiting for the player ped
+[01:19:58.129] selftest: player ped found, checking in 15 s
+[01:19:58.144] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[01:19:58.173] selftest: the start: 12:00, weather sunny
+[01:20:13.198] selftest PASS [strict]: lua2: the test mod loads ()
+[01:20:14.703] selftest PASS [strict]: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"frames":3,"game":173,"ms":532})
+[01:20:15.431] selftest PASS [accepted: no pad is connected, so only the key is read (the owner OKed A3 so)]: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 12 frames; a pad is not there here (vh.pad() nil))
+[01:20:15.431] selftest PASS [strict]: A1: a Lua mod draws a HUD with a picture from its folder (drew 337 frames, the picture loaded)
+[01:20:15.431] selftest: picture lua2-hud overlay
+[01:20:16.073] selftest PASS [strict]: A1: a picture of the HUD (lua2-hud)
+[01:20:16.164] selftest PASS [strict]: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"version":1,"got":7})
+[01:20:16.226] selftest PASS [strict]: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -255 -688: ViceMenu 0.30, Lua {"h":0.30000001192092896,"ok":true})
+[01:20:16.603] selftest PASS [strict]: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"mem":true,"flow":true,"hold":true,"marker":true,"weapon":true,"autosave":true,"removed":true,"moved":true})
+[01:20:19.144] selftest PASS [strict]: A15: a mod over 5 ms a frame is named (8.0 ms a frame on average, named 1)
+[01:20:19.176] selftest: picture lua2-slow overlay
+[01:20:19.765] selftest PASS [strict]: A15: the slow mod's notice on screen (picture lua2-slow) (named again)
+[01:20:22.970] selftest: lua2: wanted level after raising it to 2: 0
+[01:20:27.237] selftest: lua2: 0 ms after queueing: autosaveRunning 0; save_started no, save_done no
+[01:21:12.248] selftest: lua2: autosave queued again
+[01:21:15.079] selftest: lua2: 47844 ms after queueing: autosaveRunning 1; save_started yes, save_done no
+[01:21:16.798] selftest: lua2: 49562 ms after queueing: autosaveRunning 0; save_started yes, save_done yes
+[01:21:28.499] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed mission_started mission_ended 
+[01:21:28.499] selftest PASS [accepted: missions are not started by this test, and the game kept the wanted level at 0 here, so wanted_changed is not raised either]: A5: the built-in events reach a Lua mod and a plugin (seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed mission_started mission_ended )
+[01:21:28.499] selftest PASS [strict]: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[01:21:30.335] selftest PASS [strict]: A12: a Lua mod's settings page is listed under it, and a change in the menu is kept (vh-lua2: settings listed: yes, Loud off, after the switch on, after a reload on)
+[01:21:30.335] selftest: picture lua2-settings overlay
+[01:21:30.968] selftest PASS [strict]: A12: the settings page on screen (picture lua2-settings) (shown: vh-lua2 settings / Loud)
+[01:21:30.974] selftest PASS [strict]: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[01:21:34.868] selftest PASS [strict]: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"version":2,"got":2}; after a syntax error {"version":2,"got":3})
+[01:21:35.066] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[01:21:35.066] selftest PASS [strict]: B2: the C++ template's page shows under ViceMenu > Plugins (My plugin)
+[01:21:35.066] selftest: picture b2-plugin-page overlay
+[01:21:35.748] selftest PASS [strict]: B2: the plugin's page on screen (picture b2-plugin-page) (shown: My plugin / Heal me)
+[01:21:35.748] selftest PASS [strict]: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.4 ms a frame on average, 9.4 at most)
+[01:21:36.367] selftest PASS [strict]: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[01:21:38.077] selftest: done (part): 21 PASS (2 accepted), 0 FAIL; ViceHook 0.13.0 dev 460a662; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[01:21:38.077] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu

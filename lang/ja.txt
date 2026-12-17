@@ -248,7 +248,6 @@ Save this position (type a name)	この位置を保存（名前を入力）
 Save this position now	今すぐこの位置を保存
 Save this vehicle (with the looks set here)	この車両を保存（ここで設定した外見を含む）
 Saved %d props as %s	プロップ %d 個を %s として保存しました
-Saved %s with %d looks set here	%s を保存しました（ここで設定した外見 %d 種）
 Saved position: %s	保存した位置：%s
 Saved positions	保存した位置
 Search	検索
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	一番近いNPCの見た目になる
 You are now the nearest NPC	一番近いNPCになりました
 Your model could not be read	モデルを読み取れませんでした
 Too far to bite: get within 3 m	遠すぎて噛めません：3 m 以内に近づいてください
+%s (%.0f m)	%s（%.0f m）
+Back to where I was	元の場所に戻る
+Cities and towns	市と町
+Counties	郡
+Districts	地区
+Go to coordinates (type x y z)	座標へ移動（x y z を入力）
+Nearest places	近くの場所
+Neighbourhoods	地域
+No teleport to undo	元に戻すテレポートはありません
+Places (the map's regions)	場所（マップの地域）
+Smaller areas	小さな地域
+State	州
+Type two or three numbers: x y [z]	2つか3つの数字を入力：x y [z]
+Type x y and z (z is optional)	x、y、z を入力（z は省略可）
+Water	水域
+Clear the time-cycle preset	タイムサイクルのプリセットを解除
+Every weather type	すべての天候
+Lightning flash	稲妻
+Thermal vision	サーマルビジョン
+Time-cycle presets	タイムサイクルのプリセット
+Waves	波
+%d interiors	%d か所の屋内
+Interiors	屋内
+Interiors (the game's own)	屋内（ゲーム本来のもの）
+Fill focus	集中力を満タンにする
+Focus %.0f	集中力 %.0f
+Go back to your own character first	先に自分のキャラクターに戻ってください
+Health regeneration	体力回復
+Heat %d	ヒート %d
+Off	オフ
+Refill stamina	スタミナを回復
+Show heat	ヒートを表示
+Show wallet and stash	財布と隠し場所を表示
+Switch to the other character	もう一人のキャラクターに切り替え
+The game would not switch you	ゲームが切り替えを許可しませんでした
+Unlimited focus	集中力無限
+Wallet $%lld, stash $%lld	財布 $%lld、隠し場所 $%lld
+You are the other character now	もう一人のキャラクターになりました
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	%s（地面が見つからず：水上）
+No ground found: on the water	地面が見つからず：水上
+Night vision	暗視
+Animations	アニメーション
+Big ones	大きいもの
+Birds	鳥
+Carry	運ぶ
+Cower	すくむ
+Kneel	ひざまずく
+Lean	寄りかかる
+Lie down	横になる
+Mammals	哺乳類
+Other animals	その他の動物
+Reptiles	爬虫類
+Shared	共有
+Short ones	短いもの
+Sit	座る
+Squat	しゃがむ
+Stand	立つ
+Stop the animation	アニメーションを止める
+Swim	泳ぐ
+The animal ones play when you are that animal (Change model)	動物のものはその動物になっているときに動きます（モデル変更）
+Use an item	アイテムを使う
+With a prop	小道具あり
+With a vehicle	乗り物あり
+Assault	アサルト
+Forget a loadout	装備セットを消す
+Heavy	重火器
+Loadouts	装備セット
+Loadouts are full (%d): forget one first	装備セットがいっぱいです（%d）：先に1つ消してください
+No saved loadouts	保存した装備セットはありません
+Preset	プリセット
+Save my weapons as a loadout	今の武器を装備セットとして保存
+Saved %s (%d weapons)	%sを保存しました（武器%d個）
+Sniper	スナイパー
+Street	ストリート
+You have no weapons to save	保存する武器がありません
+%d in the squad	部隊に%d人
+Aim at someone first	先に誰かを狙ってください
+Attack what I aim at	狙っている相手を攻撃
+Attacking	攻撃中
+Bodyguards	ボディーガード
+Dismiss the squad	部隊を解散
+Follow me	ついて来い
+Following you	ついて来ています
+No bodyguard model in this build's list	このバージョンのリストにボディーガードのモデルがありません
+No one to take on	加えられる人がいません
+Recruit the nearest NPC	一番近いNPCを仲間にする
+Spawn a bodyguard	ボディーガードを出す
+Squad dismissed	部隊を解散しました
+Stay here	ここで待て
+Staying here	ここで待機中
+The game refused the bodyguard	ゲームがボディーガードを拒否しました
+The squad is full (%d)	部隊は満員です（%d）
+Saved %s with %d parts	%sを%d個のパーツと一緒に保存しました
+Auto drive	自動運転
+Drive me to the waypoint	ウェイポイントまで運転
+Driving to the waypoint	ウェイポイントへ運転中
+Fly (W goes where the camera points)	飛行（Wでカメラの向きへ進む）
+Delete	削除
+Freeze	固定
+Gun mode (what a shot does to the target)	銃モード（撃った相手に起きること）
+Push	押す
+Set on fire	火をつける
+Teleport to	そこへテレポート
+Spawn by name or key (type it)	名前かキーで出す（入力）
+Spawned %s as a ped	%sを歩行者として出しました
+Spawned %s as a vehicle	%sを乗り物として出しました
+Spawned %s as an object	%sを物体として出しました
+The game has no model %s (ViceHook.log says why)	ゲームにモデル%sはありません（理由はViceHook.log）
+Type a model name or its 16-digit key	モデル名か16桁のキーを入力
+Type a model name or its key	モデル名かキーを入力
+Stunt jumps	スタントジャンプ
+Base jumps	ベースジャンプ
+Bridges to fly under	下をくぐる橋
+Knife flights	ナイフフライト
+Drone races	ドローンレース
+Photo spots	写真スポット
+Discoverables	発見物
+Puzzles	パズル
+Secrets	秘密
+Activities and strangers	アクティビティと見知らぬ人
+Points of interest	注目スポット
+Shops	ショップ
+Gas stations	ガソリンスタンド
+Properties	物件
+Show bank (checking and savings)	銀行を表示（当座と貯蓄）
+Checking $%lld, savings $%lld	当座 $%lld、貯蓄 $%lld
+Show relationship (Jason and Lucia)	関係を表示（ジェイソンとルシア）
+Relationship: %d of 4	関係：4 段階中 %d
+Siren	サイレン
+Lights only	ライトのみ
+Lights and sound	ライトと音

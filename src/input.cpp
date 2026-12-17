@@ -54,8 +54,32 @@ bool keyBlocked(int vk) {
 
 SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
 
+// padPress (the console's and the pipe's "pad"): buttons held down for a moment, as if on a pad in slot 0. For test
+// scripts that drive the game and ViceMenu by pad where no keys file reaches (larp); never sent by ViceHook itself.
+std::atomic<WORD> g_press;
+std::atomic<ULONGLONG> g_pressUntil;
+WORD pressedNow() { return GetTickCount64() < g_pressUntil.load(std::memory_order_relaxed) ? g_press.load(std::memory_order_relaxed) : 0; }
+// How often the layer read the pad while a press was down (XInput slot 0, SDL buttons): said once it is over, so a
+// test script can tell a press the game never read from one it read and ignored.
+std::atomic<int> g_pressXinputReads, g_pressSdlReads;
+std::atomic<bool> g_pressToSay;
+// Once a test script has pressed (or said "pad CONNECT"), slot 0 stays a connected pad with nothing pressed: larp
+// polls a slot it sees as empty only now and then (2026-12-17: half the 500 ms presses were never read).
+std::atomic<bool> g_padPresent;
+
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
+    if (slot == 0 && state) {
+        const WORD p = pressedNow();
+        if (p) g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
+        else padPressSay();
+        if (r != ERROR_SUCCESS && (p || g_padPresent.load(std::memory_order_relaxed)))
+            memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
+        if (p) {
+            state->Gamepad.wButtons |= p;
+            state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
+        }
+    }
     if (r == ERROR_SUCCESS && state && blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
     return r;
 }
@@ -149,6 +173,11 @@ bool sdlNav(int b) { return b == kSdlSouth || b == kSdlEast || (b >= kSdlUp && b
 
 bool __cdecl hkSdlButton(void* pad, int b) {
     bool down = g_sdlButton(pad, b);
+    if (const WORD p = pressedNow()) {
+        g_pressSdlReads.fetch_add(1, std::memory_order_relaxed);
+        for (const auto& k : kSdlButtons)
+            if (k.sdl == b && (p & k.bit)) down = true;
+    } else padPressSay();
     if (b >= 0 && b < 32) {
         ULONGLONG now = GetTickCount64();
         if (SdlSeen* s = sdlSlot(pad, now)) {
@@ -248,6 +277,11 @@ void pollPads() {
 void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
+    if (const WORD p = pressedNow()) {  // a padPress reaches plugins (ViceMenu) as well as the game
+        XINPUT_GAMEPAD g{};
+        g.wButtons = p;
+        merge(g);
+    }
     // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second
     // apart: they all go empty together, and asked together they cost one frame about 4 ms every 2 s, a hitch on a
     // steady beat for anyone with no Xbox pad (Kerosene issue #119). After that each keeps its own 2 s beat, so no
@@ -392,6 +426,43 @@ VH_API BOOL getMouseState(VhMouse* out) {
 }
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
+
+std::atomic<ULONGLONG> g_keyUntil[256];  // keyPress: until when each key reads as down
+std::atomic<bool> g_keyOwed[256];    // a press no key poll has seen down yet
+void keyPress(int vk, DWORD ms) {
+    if (vk > 0 && vk < 256) g_keyOwed[vk] = true, g_keyUntil[vk].store(GetTickCount64() + ms, std::memory_order_relaxed);
+}
+bool keyPressedNow(int vk) { return vk > 0 && vk < 256 && GetTickCount64() < g_keyUntil[vk].load(std::memory_order_relaxed); }
+// For the key poll: a press reads as down until its time is up AND the poll has seen it down once, so a slow script
+// tick (longer than the press) can't miss it.
+bool keyPressedPoll(int vk) {
+    if (vk <= 0 || vk >= 256) return false;
+    if (keyPressedNow(vk)) return g_keyOwed[vk] = false, true;
+    return g_keyOwed[vk].exchange(false);
+}
+WORD padPressedNow() { return pressedNow(); }
+
+void padPressSay() {
+    if (!g_pressToSay.load() || GetTickCount64() < g_pressUntil.load() || !g_pressToSay.exchange(false)) return;
+    vhLog("pad press over: the layer read XInput slot 0 %d times and SDL buttons %d times while it was down",
+          g_pressXinputReads.load(), g_pressSdlReads.load());
+}
+
+void padConnect() { g_padPresent = true; }
+
+void padPress(WORD buttons, DWORD ms) {
+    g_padPresent = true;
+    padPressSay();  // the one before, if it wasn't said yet
+    g_pressXinputReads = 0, g_pressSdlReads = 0;
+    g_pressToSay = true;
+    g_pressUntil.store(0, std::memory_order_relaxed);
+    g_press.store(buttons, std::memory_order_relaxed);
+    g_pressUntil.store(GetTickCount64() + ms, std::memory_order_relaxed);
+}
+DWORD inputPadHookForTest(DWORD slot, void* state, void* original) {
+    g_pad = reinterpret_cast<PadFn>(original);
+    return hkPad(slot, static_cast<XINPUT_STATE*>(state));
+}
 
 // selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }

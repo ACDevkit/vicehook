@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.14.0 (2026-12-17)
+
+- **Drawing in the game's frame.** With `[overlay] in_frame=1` in `ViceHook.ini` the overlay is drawn into the game's
+  own picture, so a game capture records the menu. Plugins draw there with Direct3D 12 through `presentRegister`,
+  which hands them an open command list each frame.
+
+- **The game's HUD.** `hudObjective` writes the game's own objective line (never over one of the game's), and
+  `hudHint` shows the game's hint box with your words, `hudSubtitle` a subtitle line, `hudNotice`
+  a tip or a toast, and `hudPrompt` a button prompt with your label.
+  Lua mods get them as `vh.hud`.
+- **Map markers:** `mapMarkerSprite`, `mapMarkerColour` and `mapMarkerScale` change a marker's icon, colour and size,
+  and `mapMarkerInfo` reads back what the game holds for it.
+- **The world.** `worldGetAll` lists every ped, vehicle, object and pickup the game has now, from its own lists.
+- **Helpers for menus.** `giveItem` gives any inventory item with a count. `outfitSave` and `outfitApply` save what
+  a ped wears and put it on any ped, and `spawnPedOutfit` makes a ped in it. `timecycleSet` and `timecycleClear` put
+  the game's time-cycle modifiers on and off, `moneyGet` reads the wallet, the stash and both bank accounts, and `moneyAdd` pays money into the wallet
+  or takes it out, or deposits it into the stash, the way the game does.
+- **Sound.** Plugins play a WAV or MP3 with `audioPlay`, or at a place in the world with `audioPlayAt`, quieter with
+  distance from the camera, and `audioStop` and `audioVolume` it. Lua mods get the same as `vh.audio.play`, `play_at`,
+  `stop` and `volume`, for files in the mod's folder ([docs/lua-api.md](docs/lua-api.md#sound)).
+- **Other launchers' packages:** `install.bat -Mod` takes Keystone's `mod.json` and VISE's `mods.json` packages for
+  their plugins, and says why when it can't run one (a Luau mod, a Keystone script or framework).
+- **Loader under four more names:** the loader zip has `other-names\` with `version.dll`, `winmm.dll`, `dinput8.dll`
+  and `dxgi.dll`, for a program that doesn't import `xinput1_4.dll`. One that finds `<name>.next.dll` beside it (a
+  proxy that was there first, renamed) passes its calls on to that, so both keep working.
+- **The unknown-build drill:** `pretend_build` under `[debug]` in ViceHook.ini makes ViceHook take the game for another
+  build, and the self-test part `drill` checks that everything tied to the known build switches off and says why
+  ([docs/NEW-BUILD.md](docs/NEW-BUILD.md)).
+- **Console:** `pad BUTTON [ms]` and `key KEY [ms]` press pad buttons and keys for test scripts, through the control
+  pipe too, where they answer at once, also under the pause menu.
+- **Fix:** a plugin with both VISE's and ScriptHook VI's entry points was started twice. It now starts once, on the VISE
+  host.
+- **Fix:** a native that faulted while holding the game's natives lock left it held, and the game hung on its next
+  native. ViceHook now gives back what that native took.
+- **ViceMenu: places.** Teleport > Places has 3,278 places from the map's shapes: its own regions with ground to stand on (1,088, 94 named
+  from the game's text, the rest by the region they lie in) and 2,190 activity spots in 15 kinds (stunt jumps, shops,
+  gas stations, photo spots ...), plus Nearest places, Back to where I was, Go to coordinates, and
+  the game's own interiors (about 2,590), read from the game and named from the game's files.
+- **ViceMenu: weather.** Every weather type the game can set (167), its 4,591 time-cycle presets, a lightning flash,
+  thermal and night vision, and waves. The weather types now take at once (the old ones often didn't).
+- **ViceMenu: player.** Switch to the other character, health regeneration (Off to x10), fill and unlimited focus,
+  refill stamina, wallet, stash and bank (checking and savings, from the game's own stats), and heat. The game gives no
+  health back by itself on this build, so regeneration's x2, x5 and x10 are the menu's own. Jason and Lucia's relationship (1 to 4). Armour, training levels and criminal profile can't be read
+  on this game build; [docs/VICEMENU.md](docs/VICEMENU.md) says why.
+- **ViceMenu: animations.** Player > Animations has 1,212 of the game's scenarios in 20 categories, named after the
+  anim scenes they play, from the game's scenario files.
+- **ViceMenu: loadouts.** Weapons > Loadouts saves the weapons you have (up to 20 loadouts) and gives them back, with
+  four presets.
+- **ViceMenu: pictures from your own game.** `tools/previews.py` draws a picture of every prop and of each vehicle
+  the game has none for, from your copy of the game's models (vicerpf and Blender), into `VicePreviews`. The menu
+  shows them beside the row.
+- **ViceMenu: siren stages.** Vehicle > Siren turns a car's siren off, to lights only, or to lights and sound.
+- **ViceMenu: every object.** Spawn > Props has every model under the game's props and vegetation: 26,566 (was about
+  13,500), with prefabs, plants, rocks, the props in the two packs the story loads, and the flat cards the game draws for plants far away.
+- **ViceMenu: bodyguards.** Spawn > Bodyguards makes or recruits up to 7, with follow, stay, attack and dismiss.
+- **ViceMenu: garage.** Vehicle > Garage keeps every part a car has, for up to 200 cars (was the looks set in
+  ViceMenu, for 10).
+- **ViceMenu: vehicle.** Fly, auto drive, and drive me to the waypoint.
+- **ViceMenu: gun modes.** A shot can delete, push, freeze, set on fire or teleport you to its target.
+- **ViceMenu: spawn by name or key.** Type any model name or key on the Spawn page.
+- **ViceMenu self-test:** landing is judged by a separate height probe, each part puts the weather, heat and position
+  back, and checks that could not fail are now INFO lines.
+
 ## 0.13.0 (2026-12-16)
 
 - **vicerpf mods from plugins:** `rpfModInstall`, `rpfModUninstall`, `rpfModList`, `rpfModJobState`,

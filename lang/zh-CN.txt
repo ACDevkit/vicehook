@@ -123,7 +123,6 @@ Neon	霓虹灯
 Wheels	车轮
 Rims	轮毂
 Save this vehicle (with the looks set here)	保存这辆载具（含在此设置的外观）
-Saved %s with %d looks set here	已保存 %s，含 %d 项在此设置的外观
 This vehicle is not in the spawn list, so it can't be saved	这辆载具不在生成列表中，无法保存
 The garage is full (%d): forget one first	车库已满（%d）：请先删除一辆
 %s (%d looks)	%s（%d 项外观）
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	换上最近NPC的外观
 You are now the nearest NPC	你现在是最近的NPC
 Your model could not be read	无法读取你的模型
 Too far to bite: get within 3 m	太远咬不到：靠近到 3 米以内
+%s (%.0f m)	%s（%.0f 米）
+Back to where I was	回到原来的位置
+Cities and towns	城市和城镇
+Counties	县
+Districts	区
+Go to coordinates (type x y z)	前往坐标（输入 x y z）
+Nearest places	最近的地点
+Neighbourhoods	街区
+No teleport to undo	没有可撤销的传送
+Places (the map's regions)	地点（地图的区域）
+Smaller areas	较小的区域
+State	州
+Type two or three numbers: x y [z]	输入两个或三个数字：x y [z]
+Type x y and z (z is optional)	输入 x、y 和 z（z 可省略）
+Water	水域
+Clear the time-cycle preset	清除时间循环预设
+Every weather type	所有天气类型
+Lightning flash	闪电
+Thermal vision	热成像
+Time-cycle presets	时间循环预设
+Waves	海浪
+%d interiors	%d 个室内场所
+Interiors	室内场所
+Interiors (the game's own)	室内场所（游戏自带）
+Fill focus	充满专注
+Focus %.0f	专注 %.0f
+Go back to your own character first	请先回到你自己的角色
+Health regeneration	生命恢复
+Heat %d	热度 %d
+Off	关
+Refill stamina	补满耐力
+Show heat	显示热度
+Show wallet and stash	显示钱包和藏匿处
+Switch to the other character	切换到另一位角色
+The game would not switch you	游戏不允许你切换
+Unlimited focus	无限专注
+Wallet $%lld, stash $%lld	钱包 $%lld，藏匿处 $%lld
+You are the other character now	你现在是另一位角色
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	在 %s（未找到地面：在水面上）
+No ground found: on the water	未找到地面：在水面上
+Night vision	夜视
+Animations	动作
+Big ones	大型
+Birds	鸟类
+Carry	搬运
+Cower	畏缩
+Kneel	下跪
+Lean	倚靠
+Lie down	躺下
+Mammals	哺乳动物
+Other animals	其他动物
+Reptiles	爬行动物
+Shared	共用
+Short ones	短动作
+Sit	坐下
+Squat	蹲下
+Stand	站立
+Stop the animation	停止动作
+Swim	游泳
+The animal ones play when you are that animal (Change model)	动物动作在你变成该动物时才会播放（更换模型）
+Use an item	使用物品
+With a prop	带道具
+With a vehicle	带载具
+Assault	突击
+Forget a loadout	删除一套装备
+Heavy	重型
+Loadouts	装备套装
+Loadouts are full (%d): forget one first	装备套装已满（%d）：请先删除一套
+No saved loadouts	没有保存的装备套装
+Preset	预设
+Save my weapons as a loadout	把我的武器存为一套装备
+Saved %s (%d weapons)	已保存 %s（%d 件武器）
+Sniper	狙击
+Street	街头
+You have no weapons to save	你没有可保存的武器
+%d in the squad	小队里有 %d 人
+Aim at someone first	先瞄准一个人
+Attack what I aim at	攻击我瞄准的目标
+Attacking	正在攻击
+Bodyguards	保镖
+Dismiss the squad	解散小队
+Follow me	跟着我
+Following you	正在跟随你
+No bodyguard model in this build's list	此版本的列表中没有保镖模型
+No one to take on	没有可招募的人
+Recruit the nearest NPC	招募最近的 NPC
+Spawn a bodyguard	生成保镖
+Squad dismissed	小队已解散
+Stay here	待在这里
+Staying here	待在原地
+The game refused the bodyguard	游戏拒绝了保镖
+The squad is full (%d)	小队已满（%d）
+Saved %s with %d parts	已保存 %s（%d 个部件）
+Auto drive	自动驾驶
+Drive me to the waypoint	开车送我到导航点
+Driving to the waypoint	正在开往导航点
+Fly (W goes where the camera points)	飞行（按 W 朝镜头方向前进）
+Delete	删除
+Freeze	冻结
+Gun mode (what a shot does to the target)	枪械模式（射击对目标的效果）
+Push	推开
+Set on fire	点燃
+Teleport to	传送过去
+Spawn by name or key (type it)	按名称或键生成（输入）
+Spawned %s as a ped	已将 %s 生成为行人
+Spawned %s as a vehicle	已将 %s 生成为载具
+Spawned %s as an object	已将 %s 生成为物体
+The game has no model %s (ViceHook.log says why)	游戏中没有模型 %s（原因见 ViceHook.log）
+Type a model name or its 16-digit key	输入模型名或其 16 位键
+Type a model name or its key	输入模型名或键
+Stunt jumps	特技跳跃
+Base jumps	低空跳伞
+Bridges to fly under	可从下方飞过的桥
+Knife flights	侧翼飞行
+Drone races	无人机竞速
+Photo spots	拍照地点
+Discoverables	可发现物
+Puzzles	谜题
+Secrets	秘密
+Activities and strangers	活动与陌生人
+Points of interest	兴趣点
+Shops	商店
+Gas stations	加油站
+Properties	房产
+Show bank (checking and savings)	查看银行（支票和储蓄）
+Checking $%lld, savings $%lld	支票 $%lld，储蓄 $%lld
+Show relationship (Jason and Lucia)	查看关系（杰森和露西娅）
+Relationship: %d of 4	关系：%d / 4
+Siren	警笛
+Lights only	仅灯光
+Lights and sound	灯光和声音

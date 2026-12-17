@@ -248,7 +248,6 @@ Save this position (type a name)	حفظ هذا الموقع (اكتب اسمًا
 Save this position now	حفظ هذا الموقع الآن
 Save this vehicle (with the looks set here)	حفظ هذه المركبة (مع المظهر المعيّن هنا)
 Saved %d props as %s	حُفظ %d عنصر باسم %s
-Saved %s with %d looks set here	حُفظ %s مع %d مظهر معيّن هنا
 Saved position: %s	الموقع المحفوظ: %s
 Saved positions	المواقع المحفوظة
 Search	بحث
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	البس مظهر أقرب شخصية
 You are now the nearest NPC	أنت الآن أقرب شخصية
 Your model could not be read	تعذّرت قراءة نموذجك
 Too far to bite: get within 3 m	بعيد جدًا عن العض: اقترب إلى 3 م
+%s (%.0f m)	%s (%.0f م)
+Back to where I was	ارجع إلى حيث كنت
+Cities and towns	المدن والبلدات
+Counties	المقاطعات
+Districts	الأحياء الكبرى
+Go to coordinates (type x y z)	انتقل إلى إحداثيات (اكتب x y z)
+Nearest places	أقرب الأماكن
+Neighbourhoods	الأحياء
+No teleport to undo	لا يوجد انتقال للتراجع عنه
+Places (the map's regions)	الأماكن (مناطق الخريطة)
+Smaller areas	مناطق أصغر
+State	الولاية
+Type two or three numbers: x y [z]	اكتب رقمين أو ثلاثة: x y [z]
+Type x y and z (z is optional)	اكتب x و y و z (z اختياري)
+Water	المياه
+Clear the time-cycle preset	أزل إعداد دورة الوقت
+Every weather type	كل أنواع الطقس
+Lightning flash	وميض البرق
+Thermal vision	الرؤية الحرارية
+Time-cycle presets	إعدادات دورة الوقت
+Waves	الأمواج
+%d interiors	%d من الأماكن الداخلية
+Interiors	الأماكن الداخلية
+Interiors (the game's own)	الأماكن الداخلية (من اللعبة)
+Fill focus	املأ التركيز
+Focus %.0f	التركيز %.0f
+Go back to your own character first	عد إلى شخصيتك أولًا
+Health regeneration	تجدد الصحة
+Heat %d	الملاحقة %d
+Off	إيقاف
+Refill stamina	املأ القدرة على التحمل
+Show heat	اعرض الملاحقة
+Show wallet and stash	اعرض المحفظة والمخبأ
+Switch to the other character	بدّل إلى الشخصية الأخرى
+The game would not switch you	لم تسمح اللعبة بالتبديل
+Unlimited focus	تركيز غير محدود
+Wallet $%lld, stash $%lld	المحفظة $%lld، المخبأ $%lld
+You are the other character now	أنت الآن الشخصية الأخرى
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	في %s (لم يُعثر على أرض: على الماء)
+No ground found: on the water	لم يُعثر على أرض: على الماء
+Night vision	الرؤية الليلية
+Animations	الرسوم المتحركة
+Big ones	الكبيرة
+Birds	الطيور
+Carry	حمل
+Cower	الانكماش
+Kneel	الركوع
+Lean	الاتكاء
+Lie down	الاستلقاء
+Mammals	الثدييات
+Other animals	حيوانات أخرى
+Reptiles	الزواحف
+Shared	مشتركة
+Short ones	القصيرة
+Sit	الجلوس
+Squat	القرفصاء
+Stand	الوقوف
+Stop the animation	إيقاف الحركة
+Swim	السباحة
+The animal ones play when you are that animal (Change model)	تعمل حركات الحيوانات عندما تكون ذلك الحيوان (تغيير النموذج)
+Use an item	استخدام غرض
+With a prop	مع أداة
+With a vehicle	مع مركبة
+Assault	هجوم
+Forget a loadout	نسيان مجموعة أسلحة
+Heavy	ثقيل
+Loadouts	مجموعات الأسلحة
+Loadouts are full (%d): forget one first	المجموعات ممتلئة (%d): احذف واحدة أولاً
+No saved loadouts	لا توجد مجموعات محفوظة
+Preset	جاهز
+Save my weapons as a loadout	حفظ أسلحتي كمجموعة
+Saved %s (%d weapons)	تم حفظ %s (%d أسلحة)
+Sniper	قناص
+Street	الشارع
+You have no weapons to save	ليس لديك أسلحة لحفظها
+%d in the squad	%d في الفرقة
+Aim at someone first	صوّب على شخص أولاً
+Attack what I aim at	هاجم ما أصوّب عليه
+Attacking	يهاجمون
+Bodyguards	الحراس الشخصيون
+Dismiss the squad	تسريح الفرقة
+Follow me	اتبعوني
+Following you	يتبعونك
+No bodyguard model in this build's list	لا يوجد نموذج حارس في قائمة هذا الإصدار
+No one to take on	لا يوجد أحد لضمه
+Recruit the nearest NPC	تجنيد أقرب شخصية
+Spawn a bodyguard	استدعاء حارس شخصي
+Squad dismissed	تم تسريح الفرقة
+Stay here	ابقوا هنا
+Staying here	يبقون هنا
+The game refused the bodyguard	رفضت اللعبة الحارس
+The squad is full (%d)	الفرقة ممتلئة (%d)
+Saved %s with %d parts	تم حفظ %s مع %d قطعة
+Auto drive	قيادة تلقائية
+Drive me to the waypoint	خذني إلى نقطة الطريق
+Driving to the waypoint	القيادة إلى نقطة الطريق
+Fly (W goes where the camera points)	طيران (W يتجه حيث تشير الكاميرا)
+Delete	حذف
+Freeze	تجميد
+Gun mode (what a shot does to the target)	وضع السلاح (ما تفعله الطلقة بالهدف)
+Push	دفع
+Set on fire	إشعال النار
+Teleport to	الانتقال إليه
+Spawn by name or key (type it)	استدعاء بالاسم أو المفتاح (اكتبه)
+Spawned %s as a ped	تم استدعاء %s كشخص
+Spawned %s as a vehicle	تم استدعاء %s كمركبة
+Spawned %s as an object	تم استدعاء %s ككائن
+The game has no model %s (ViceHook.log says why)	لا تحتوي اللعبة على النموذج %s (يذكر ViceHook.log السبب)
+Type a model name or its 16-digit key	اكتب اسم نموذج أو مفتاحه المكوّن من 16 رقماً
+Type a model name or its key	اكتب اسم نموذج أو مفتاحه
+Stunt jumps	قفزات استعراضية
+Base jumps	قفزات بيس
+Bridges to fly under	جسور للطيران تحتها
+Knife flights	طيران بحافة الجناح
+Drone races	سباقات الطائرات المسيّرة
+Photo spots	أماكن التصوير
+Discoverables	أشياء للاكتشاف
+Puzzles	ألغاز
+Secrets	أسرار
+Activities and strangers	أنشطة وغرباء
+Points of interest	أماكن مهمة
+Shops	متاجر
+Gas stations	محطات وقود
+Properties	عقارات
+Show bank (checking and savings)	عرض البنك (الحساب الجاري والتوفير)
+Checking $%lld, savings $%lld	الحساب الجاري $%lld، التوفير $%lld
+Show relationship (Jason and Lucia)	عرض العلاقة (جيسون ولوسيا)
+Relationship: %d of 4	العلاقة: %d من 4
+Siren	صفارة الإنذار
+Lights only	الأضواء فقط
+Lights and sound	الأضواء والصوت

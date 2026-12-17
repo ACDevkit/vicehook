@@ -25,6 +25,8 @@ void vhLog(const char* fmt, ...) {
 
 std::atomic<bool> g_perfLog{false};  // core.cpp's, which this test doesn't build
 double perfMs() { return static_cast<double>(GetTickCount64()); }
+bool frameInFrameNow() { return false; }  // present.cpp's, which this test doesn't build: the overlay keeps its window
+void framePicture(const uint32_t*, int, int, RECT, int, int) {}
 
 const std::wstring& vhDir() {
     static std::wstring d = L".";

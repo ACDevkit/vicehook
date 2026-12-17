@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "a ped where it was made, 3 m ahead of the player (above the player in the picture)",
+   "box": [
+    0.4,
+    0.1,
+    0.2,
+    0.35
+   ],
+   "expect": "differs",
+   "from": "ped-before",
+   "min": 0.02
+  }
+ ]
+}

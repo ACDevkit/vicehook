@@ -1,0 +1,17 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the plugin's menu shows after its key",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "differs",
+   "from": "others-before",
+   "min": 0.01
+  }
+ ]
+}

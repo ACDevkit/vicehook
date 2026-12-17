@@ -33,6 +33,16 @@ jobs:
         run: build\Release\visetest.exe build\Release\visestub.asi
       - name: shvitest
         run: build\Release\shvitest.exe build\Release\shvistub.asi
+      - name: presenttest
+        run: build\Release\presenttest.exe
+      - name: loadergen selftest
+        run: python tools/loadergen.py selftest
+      - name: shotcheck selftest
+        run: python tools/shotcheck.py selftest
+      - name: runsummary selftest
+        run: python tools/runsummary.py selftest
+      - name: previews selftest
+        run: python tools/previews.py selftest
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.

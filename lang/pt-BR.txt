@@ -248,7 +248,6 @@ Save this position (type a name)	Salvar esta posição (digite um nome)
 Save this position now	Salvar esta posição agora
 Save this vehicle (with the looks set here)	Salvar este veículo (com os visuais definidos aqui)
 Saved %d props as %s	%d props salvos como %s
-Saved %s with %d looks set here	%s salvo com %d visuais definidos aqui
 Saved position: %s	Posição salva: %s
 Saved positions	Posições salvas
 Search	Buscar
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	Usar o visual do NPC mais próximo
 You are now the nearest NPC	Agora você é o NPC mais próximo
 Your model could not be read	Não foi possível ler seu modelo
 Too far to bite: get within 3 m	Longe demais para morder: chegue a 3 m
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Voltar para onde eu estava
+Cities and towns	Cidades e vilas
+Counties	Condados
+Districts	Distritos
+Go to coordinates (type x y z)	Ir para coordenadas (digite x y z)
+Nearest places	Lugares mais próximos
+Neighbourhoods	Bairros
+No teleport to undo	Nenhum teleporte para desfazer
+Places (the map's regions)	Lugares (as regiões do mapa)
+Smaller areas	Áreas menores
+State	Estado
+Type two or three numbers: x y [z]	Digite dois ou três números: x y [z]
+Type x y and z (z is optional)	Digite x, y e z (z é opcional)
+Water	Água
+Clear the time-cycle preset	Remover a predefinição de ciclo de tempo
+Every weather type	Todos os tipos de clima
+Lightning flash	Relâmpago
+Thermal vision	Visão térmica
+Time-cycle presets	Predefinições de ciclo de tempo
+Waves	Ondas
+%d interiors	%d interiores
+Interiors	Interiores
+Interiors (the game's own)	Interiores (os do jogo)
+Fill focus	Encher o foco
+Focus %.0f	Foco %.0f
+Go back to your own character first	Volte primeiro ao seu próprio personagem
+Health regeneration	Regeneração de vida
+Heat %d	Calor %d
+Off	Desligado
+Refill stamina	Recarregar a resistência
+Show heat	Mostrar calor
+Show wallet and stash	Mostrar carteira e esconderijo
+Switch to the other character	Trocar para o outro personagem
+The game would not switch you	O jogo não deixou você trocar
+Unlimited focus	Foco ilimitado
+Wallet $%lld, stash $%lld	Carteira $%lld, esconderijo $%lld
+You are the other character now	Agora você é o outro personagem
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	Em %s (nenhum chão encontrado: na água)
+No ground found: on the water	Nenhum chão encontrado: na água
+Night vision	Visão noturna
+Animations	Animações
+Big ones	Grandes
+Birds	Aves
+Carry	Carregar
+Cower	Encolher-se
+Kneel	Ajoelhar
+Lean	Encostar
+Lie down	Deitar
+Mammals	Mamíferos
+Other animals	Outros animais
+Reptiles	Répteis
+Shared	Compartilhadas
+Short ones	Curtas
+Sit	Sentar
+Squat	Agachar
+Stand	Em pé
+Stop the animation	Parar a animação
+Swim	Nadar
+The animal ones play when you are that animal (Change model)	As de animais funcionam quando você é esse animal (Trocar modelo)
+Use an item	Usar um item
+With a prop	Com um objeto
+With a vehicle	Com um veículo
+Assault	Assalto
+Forget a loadout	Esquecer um equipamento
+Heavy	Pesado
+Loadouts	Equipamentos
+Loadouts are full (%d): forget one first	Equipamentos cheios (%d): esqueça um primeiro
+No saved loadouts	Nenhum equipamento salvo
+Preset	Predefinido
+Save my weapons as a loadout	Salvar minhas armas como equipamento
+Saved %s (%d weapons)	%s salvo (%d armas)
+Sniper	Atirador
+Street	Rua
+You have no weapons to save	Você não tem armas para salvar
+%d in the squad	%d no esquadrão
+Aim at someone first	Mire em alguém primeiro
+Attack what I aim at	Atacar o que eu miro
+Attacking	Atacando
+Bodyguards	Guarda-costas
+Dismiss the squad	Dispensar o esquadrão
+Follow me	Sigam-me
+Following you	Seguindo você
+No bodyguard model in this build's list	Nenhum modelo de guarda-costas na lista desta versão
+No one to take on	Ninguém para recrutar
+Recruit the nearest NPC	Recrutar o NPC mais próximo
+Spawn a bodyguard	Gerar um guarda-costas
+Squad dismissed	Esquadrão dispensado
+Stay here	Fiquem aqui
+Staying here	Ficando aqui
+The game refused the bodyguard	O jogo recusou o guarda-costas
+The squad is full (%d)	O esquadrão está cheio (%d)
+Saved %s with %d parts	%s salvo com %d peças
+Auto drive	Direção automática
+Drive me to the waypoint	Me leve ao ponto de rota
+Driving to the waypoint	Dirigindo até o ponto de rota
+Fly (W goes where the camera points)	Voar (W vai para onde a câmera aponta)
+Delete	Apagar
+Freeze	Congelar
+Gun mode (what a shot does to the target)	Modo de arma (o que um tiro faz ao alvo)
+Push	Empurrar
+Set on fire	Incendiar
+Teleport to	Teleportar até
+Spawn by name or key (type it)	Gerar por nome ou chave (digite)
+Spawned %s as a ped	%s gerado como pedestre
+Spawned %s as a vehicle	%s gerado como veículo
+Spawned %s as an object	%s gerado como objeto
+The game has no model %s (ViceHook.log says why)	O jogo não tem o modelo %s (o ViceHook.log diz por quê)
+Type a model name or its 16-digit key	Digite um nome de modelo ou sua chave de 16 dígitos
+Type a model name or its key	Digite um nome de modelo ou sua chave
+Stunt jumps	Saltos acrobáticos
+Base jumps	Saltos de BASE jump
+Bridges to fly under	Pontes para voar por baixo
+Knife flights	Voos de faca
+Drone races	Corridas de drone
+Photo spots	Pontos de foto
+Discoverables	Descobertas
+Puzzles	Quebra-cabeças
+Secrets	Segredos
+Activities and strangers	Atividades e desconhecidos
+Points of interest	Pontos de interesse
+Shops	Lojas
+Gas stations	Postos de gasolina
+Properties	Imóveis
+Show bank (checking and savings)	Ver banco (corrente e poupança)
+Checking $%lld, savings $%lld	Corrente $%lld, poupança $%lld
+Show relationship (Jason and Lucia)	Ver relacionamento (Jason e Lucia)
+Relationship: %d of 4	Relacionamento: %d de 4
+Siren	Sirene
+Lights only	Só luzes
+Lights and sound	Luzes e som

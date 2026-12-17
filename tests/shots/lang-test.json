@@ -1,0 +1,28 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the main page is drawn",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn",
+   "min": 0.005
+  },
+  {
+   "name": "a label in the test language",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "differs",
+   "from": "lang-before",
+   "min": 0.0002
+  }
+ ]
+}

@@ -55,6 +55,13 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
 // events.cpp: GAME: also raise the built-in game events (a frame with the player in the world).
 void eventsTick(bool game);
 void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
+// present.cpp: the game's frame. The overlay's setting ([overlay] in_frame), whether its picture goes into the frame
+// now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
+void frameInFrameSetting(bool on);
+bool frameInFrameNow();
+void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
+bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
+void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
@@ -114,6 +121,17 @@ void inputEndFrame();
 LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT));  // selftest: the mouse hook's rules
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
+// XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
+void padPress(WORD buttons, DWORD ms);
+WORD padPressedNow();               // the buttons padPress holds down now
+void padPressSay();                 // once a press is over: logs how often the layer read the pad meanwhile
+void padConnect();                  // slot 0 reads as a connected pad from now on (padPress does it too)
+// A key held down for MS for plugins (ViceMenu) as if typed in the game, focus or not: for test scripts (the
+// console's and the pipe's "key"). The game itself doesn't get it.
+void keyPress(int vk, DWORD ms);
+bool keyPressedNow(int vk);
+bool keyPressedPoll(int vk);        // the key poll's view: also down once more if no poll saw the press yet
+DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
@@ -128,6 +146,9 @@ void consoleKey(int vk);   // a key went down while the console is open
 void consolePrint(const std::string& line);
 // Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
 std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line);
+// A "pad" or "key" line run at once on the calling thread (any): false for any other line. TEXT the answer, OK false
+// for an error. The pipe uses it so those two answer while scripts are held (the pause menu).
+bool consolePress(const std::string& line, std::string* text, bool* ok);
 // pipe.cpp: the control pipe ([pipe] on = 1 in ViceHook.ini). pipeTick runs the lines that wait (the tick).
 void pipeStart(const std::wstring& name);
 void pipeTick();
@@ -141,7 +162,12 @@ bool consoleArgs(const char* params, const std::vector<std::string>& args, size_
                  std::vector<uint64_t>& cells, std::string& error);
 
 // patterns.cpp: engine functions and globals that are not natives, found by byte pattern (none by fixed address)
-enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_AUTOSAVE_JOB, P_COUNT };
+enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_AUTOSAVE_JOB, P_OUTFIT_REQUEST, P_PAY_CREDIT, P_NO_TRANSACTION,
+                     P_LOCAL_INVENTORY, P_PAY_OUT, P_PED_POOL,
+                     P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
+                     P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
+                     P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
+                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -168,6 +194,16 @@ struct VehPartsCode {
     uint32_t count, list, pendingAdd, pendingRemove;
 };
 bool vehPartsDecode(uint8_t* addPartHandler, uint8_t* removePartHandler, VehPartsCode* out, const char** why);
+// The natives' lock is recursive: its first 8 bytes hold the owner's game thread id in the top half, and a count says
+// how often the owner took it. A native that faults after taking it would leave it held, and the game's next native
+// would wait for it for ever. nativeLockHeld is how often this thread holds it now (0: not), nativeLockReleaseTo
+// gives it back down to HELD and returns how many times it did. Off (0) when the lock's code is not the shape known.
+uint32_t nativeLockHeld();
+int nativeLockReleaseTo(uint32_t held);
+// What the two above read, from the lock function's code (mov edi, [rax + owner]; inc dword [rsi + count]).
+bool nativeLockOffsets(const uint8_t* lockFn, uint32_t* ownerOff, uint32_t* countOff);
+// The release itself, for tests: LOCK as described, ME this thread's game id, UNLOCK the game's release function.
+int nativeLockReleaseWith(uint8_t* lock, uint32_t countOff, uint32_t me, uint32_t held, void (*unlock)(uint8_t*));
 
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>
@@ -179,6 +215,11 @@ void watchersDrop();       // script thread, a reload: forgets every plugin's na
 void mapMarkersDrop();     // script thread, a reload: removes every marker of mapMarkerAdd and mapMarkerAddForEntity
 void mapMarkersTick();     // script thread: moves each marker of mapMarkerAddForEntity to its entity
 void traceTick();          // script thread: ends a count when its time is up
+// audio.cpp: sound for plugins and Lua mods
+void audioTick();          // script thread: audioPlayAt's volumes, from where the game camera is now
+void audioDropAll();       // a reload: stops every sound
+bool audioReady();         // XAudio2 and Media Foundation started (getHookFeature)
+float audioGain(float d, float range);  // audioPlayAt: how loud, of its own volume, D metres from the spot
 
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
 // stop/start, the game's flow jump)

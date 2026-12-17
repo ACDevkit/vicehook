@@ -248,7 +248,6 @@ Save this position (type a name)	Сохранить позицию (введи �
 Save this position now	Сохранить позицию сейчас
 Save this vehicle (with the looks set here)	Сохранить машину (с этим видом)
 Saved %d props as %s	Сохранено объектов: %d, набор %s
-Saved %s with %d looks set here	Сохранено %s, видов задано: %d
 Saved position: %s	Позиция сохранена: %s
 Saved positions	Сохранённые позиции
 Search	Поиск
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	Принять облик ближайшего NPC
 You are now the nearest NPC	Теперь вы ближайший NPC
 Your model could not be read	Не удалось прочитать вашу модель
 Too far to bite: get within 3 m	Слишком далеко для укуса: подойдите на 3 м
+%s (%.0f m)	%s (%.0f м)
+Back to where I was	Вернуться туда, где был
+Cities and towns	Города и посёлки
+Counties	Округа
+Districts	Районы
+Go to coordinates (type x y z)	К координатам (введите x y z)
+Nearest places	Ближайшие места
+Neighbourhoods	Кварталы
+No teleport to undo	Нечего отменять
+Places (the map's regions)	Места (районы карты)
+Smaller areas	Небольшие районы
+State	Штат
+Type two or three numbers: x y [z]	Введите два или три числа: x y [z]
+Type x y and z (z is optional)	Введите x, y и z (z можно не вводить)
+Water	Вода
+Clear the time-cycle preset	Убрать пресет таймцикла
+Every weather type	Все типы погоды
+Lightning flash	Вспышка молнии
+Thermal vision	Тепловизор
+Time-cycle presets	Пресеты таймцикла
+Waves	Волны
+%d interiors	Интерьеров: %d
+Interiors	Интерьеры
+Interiors (the game's own)	Интерьеры (из игры)
+Fill focus	Заполнить фокус
+Focus %.0f	Фокус %.0f
+Go back to your own character first	Сначала вернитесь к своему персонажу
+Health regeneration	Восстановление здоровья
+Heat %d	Розыск %d
+Off	Выкл.
+Refill stamina	Восстановить выносливость
+Show heat	Показать розыск
+Show wallet and stash	Показать кошелёк и тайник
+Switch to the other character	Переключиться на другого персонажа
+The game would not switch you	Игра не дала переключиться
+Unlimited focus	Бесконечный фокус
+Wallet $%lld, stash $%lld	Кошелёк $%lld, тайник $%lld
+You are the other character now	Теперь вы другой персонаж
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	В %s (земля не найдена: на воде)
+No ground found: on the water	Земля не найдена: на воде
+Night vision	Ночное видение
+Animations	Анимации
+Big ones	Большие
+Birds	Птицы
+Carry	Нести
+Cower	Сжаться
+Kneel	На коленях
+Lean	Опереться
+Lie down	Лечь
+Mammals	Млекопитающие
+Other animals	Другие животные
+Reptiles	Рептилии
+Shared	Общие
+Short ones	Короткие
+Sit	Сесть
+Squat	Присесть
+Stand	Стоять
+Stop the animation	Остановить анимацию
+Swim	Плавать
+The animal ones play when you are that animal (Change model)	Анимации животных работают, когда вы это животное (Сменить модель)
+Use an item	Использовать предмет
+With a prop	С предметом
+With a vehicle	С транспортом
+Assault	Штурм
+Forget a loadout	Забыть набор
+Heavy	Тяжёлый
+Loadouts	Наборы оружия
+Loadouts are full (%d): forget one first	Наборы заполнены (%d): сначала забудьте один
+No saved loadouts	Нет сохранённых наборов
+Preset	Готовый
+Save my weapons as a loadout	Сохранить моё оружие как набор
+Saved %s (%d weapons)	%s сохранён (%d оружия)
+Sniper	Снайпер
+Street	Улица
+You have no weapons to save	У вас нет оружия для сохранения
+%d in the squad	%d в отряде
+Aim at someone first	Сначала прицельтесь в кого-нибудь
+Attack what I aim at	Атаковать цель прицела
+Attacking	Атакуют
+Bodyguards	Телохранители
+Dismiss the squad	Распустить отряд
+Follow me	За мной
+Following you	Следуют за вами
+No bodyguard model in this build's list	В списке этой версии нет модели телохранителя
+No one to take on	Некого взять
+Recruit the nearest NPC	Нанять ближайшего NPC
+Spawn a bodyguard	Создать телохранителя
+Squad dismissed	Отряд распущен
+Stay here	Оставаться здесь
+Staying here	Остаются здесь
+The game refused the bodyguard	Игра отказала в телохранителе
+The squad is full (%d)	Отряд полон (%d)
+Saved %s with %d parts	%s сохранён с %d деталями
+Auto drive	Автовождение
+Drive me to the waypoint	Отвези меня к метке
+Driving to the waypoint	Едем к метке
+Fly (W goes where the camera points)	Полёт (W — туда, куда смотрит камера)
+Delete	Удалить
+Freeze	Заморозить
+Gun mode (what a shot does to the target)	Режим оружия (что выстрел делает с целью)
+Push	Толкнуть
+Set on fire	Поджечь
+Teleport to	Телепорт к цели
+Spawn by name or key (type it)	Создать по имени или ключу (ввести)
+Spawned %s as a ped	%s создан как пешеход
+Spawned %s as a vehicle	%s создан как транспорт
+Spawned %s as an object	%s создан как объект
+The game has no model %s (ViceHook.log says why)	В игре нет модели %s (причина в ViceHook.log)
+Type a model name or its 16-digit key	Введите имя модели или её 16-значный ключ
+Type a model name or its key	Введите имя модели или ключ
+Stunt jumps	Трюковые прыжки
+Base jumps	Бейсджампинг
+Bridges to fly under	Мосты для пролёта
+Knife flights	Полёты на ребре
+Drone races	Гонки дронов
+Photo spots	Места для фото
+Discoverables	Находки
+Puzzles	Головоломки
+Secrets	Секреты
+Activities and strangers	Занятия и незнакомцы
+Points of interest	Интересные места
+Shops	Магазины
+Gas stations	Заправки
+Properties	Недвижимость
+Show bank (checking and savings)	Показать банк (текущий и сберегательный)
+Checking $%lld, savings $%lld	Текущий $%lld, сбережения $%lld
+Show relationship (Jason and Lucia)	Показать отношения (Джейсон и Люсия)
+Relationship: %d of 4	Отношения: %d из 4
+Siren	Сирена
+Lights only	Только огни
+Lights and sound	Огни и звук

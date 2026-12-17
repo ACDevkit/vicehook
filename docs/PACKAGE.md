@@ -69,3 +69,20 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 
 - The installer doesn't check `needs` or `game_build` yet.
 - A plugin in `asi/` runs with the game's rights, as every `.asi` does. Install packages from people you trust.
+
+## Other formats
+
+`install.bat -Mod` also takes two other launchers' packages, for the plugins in them:
+
+- **Keystone's `mod.json`** (at the top of the zip, or in one folder): a `plugin` mod for `vicehook`, `scripthook-vi`
+  or `vise`. Its `entry` goes into the mods folder, since ViceHook runs all three kinds of plugin.
+- **VISE's `mods.json`** (`"schema": "vise.mod_package.v1"`): the `.asi` files its `files` list names.
+
+The installer refuses, and says why: a Keystone `script`, `framework` or `data` mod, a `native` plugin (that needs
+Keystone's own loader), a VISE Luau mod (that needs VISE's Luau runtime), and a package with other files beside the
+plugin (this installer places only the plugin). A README, LICENSE or `.md` and `.txt` files are fine. The install is
+recorded under `ViceHook-mods` like any package, so `-RemoveMod <id>` takes it out. A Keystone id's dot becomes `_`
+there (`someone.horn` is `someone_horn`).
+
+VISE's `vise.mod.json` and Nerr's `.vmod` are not read yet. Neither format is published anywhere this installer could
+be checked against.

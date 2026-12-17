@@ -19,12 +19,17 @@ stay off there and say so in `ViceHook.log`.
 
 | Build | PE timestamp | Natives bound | Engine patterns | Story tools, spawning, phone tiles | Status |
 |---|---|---|---|---|---|
-| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | 7 of 7, one match each | on | supported since 0.1.0 |
+| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | 29 of 29, one match each | on | supported since 0.1.0 |
 
 ## Runs
 
 | Date | Layer | ViceHook | Result | Evidence |
 |---|---|---|---|---|
+| 2026-12-17 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 34a0868, self-test part lua2, two fresh boots each | sound (A11, B17): a Lua mod played a WAV through audioPlay and the sound device took samples; play_at at 5, 15 and 40 m of a 20 m range gave 0.075, 0.025 (once 0.031, the camera moved) and 0 of a 0.1 volume; stop and a missing file as they should. VIctory 25 PASS, 0 FAIL in both runs; larp 24 PASS, 1 FAIL in both (A5: no mission start or wanted level in those boots) | [VIctory](compat/victory-nvidia-20261217-a11-b17.txt), [larp](compat/larp-20261217-a11-b17.txt) |
+| 2026-12-17 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 2989e21, the full self-test, two fresh boots each | 85 PASS, 0 FAIL in all four runs. Every picture compared by tools/shotcheck.py; ViceMenu driven by keys through the control pipe, page and row read back after each press. Over both runs per layer: 134 checks strict, 3 accepted with their reason (Garage's window pictures show a scene, not which car), none failed, none flaky | [VIctory](compat/victory-nvidia-20261217-t1.txt), [larp](compat/larp-20261217-t1.txt) |
+| 2026-12-17 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 460a662, self-test part lua2, two fresh boots each | the Lua and plugin checks with pictures of what a player sees (the HUD, the slow-mod notice, a settings page, a plugin's page) compared by tools/shotcheck.py: 21 PASS, 0 FAIL in both VIctory runs; under larp 21 PASS in one run and 20 PASS, 1 FAIL in the other (A5: that boot's game started a mission and did no save, so other events came) | [VIctory](compat/victory-nvidia-20261217-t1-lua2.txt), [larp](compat/larp-20261217-t1-lua2.txt) |
+| 2026-12-16 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build dc8bbfd and the lock test after it; vicerpf-modloader v0.1.1 | a native that faulted holding the natives' lock gave it back and the game kept running: 2 PASS, 0 FAIL under both. Under larp the loader as dxgi.dll beside larp.exe carried the game's DXGI calls and loaded ViceHook | [VIctory](compat/victory-nvidia-20261216-lock.txt), [larp](compat/larp-20261216-lock.txt) |
+| 2026-12-16 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 1d1bea0, ViceHook.ini [debug] pretend_build = 1 | the unknown-build drill: 4 PASS, 0 FAIL under both. Spawning, giving a weapon, phone tiles and the story tools were off, and ViceHook.log said why; natives and the menu still worked | [VIctory](compat/victory-nvidia-20261216-drill.txt), [larp](compat/larp-20261216-drill.txt) |
 | 2026-12-16 | VIctory-NVIDIA c71899d and larp 3384f9f | 0.12.0 release (the published files, 3a92580) | lua2 part 16 PASS, 0 FAIL and guard part 3 PASS, 0 FAIL under both | [VIctory](compat/release-0.12.0-victory-nvidia.txt), [larp](compat/release-0.12.0-larp.txt) |
 | 2026-12-16 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build a7fed4f, the phone-app example as one mod package | install.ps1 -Mod put in all three parts; PhoneApp.asi loaded, the Lua part ran, the game read the rebuilt data.rpf under both. The phone part's tile check passed under larp; under VIctory this save opens the phone into a story chat, so the tile list never showed. The focus check fails under larp with or without the package | [VIctory](compat/package-phone-app-victory-nvidia-20261216.txt), [larp](compat/package-phone-app-larp-20261216.txt) |
 | 2026-12-16 | VIctory-NVIDIA c71899d, built from source | dev build c012ea1 (the 1.0 audit: thread rules, C header, getHookFeature) | self-test 59 PASS, 0 FAIL; conformance plugin 73 of 73 exports, RESULT PASS | [compat/victory-nvidia-20261216-audit.txt](compat/victory-nvidia-20261216-audit.txt) |
@@ -65,6 +70,50 @@ larp starts in its Safe Mode, without mods, after a run that was force-closed. T
 Each evidence file holds every self-test line. It also holds what the logs say about the game image, the natives,
 the engine patterns, the hooks and each open of `common.rpf`, with local paths replaced. VODKA's also holds the lines
 where it reports the GPU device removed.
+
+## Other projects' mods on ViceHook
+
+Each plugin was run alone beside ViceHook dev build d8b093a on 2026-12-17, under VIctory-NVIDIA c71899d and larp
+3384f9f, with the self-test part others: it checks the plugin loaded on ViceHook's VISE or ScriptHook VI host, runs
+20 s of play with no fault, then presses the plugin's own key and takes a picture of ViceHook's overlay. Each is its
+author's own release, put in by hand. "Ten most starred" is from GitHub's search for VISE mods for GTA VI on that day.
+
+| Mod | Kind | Stars | Runs | What worked |
+|---|---|---|---|---|
+| Modmee Character Editor 0.4.3 | VISE plugin | 174 | 2 per layer | loads on the VISE host (its ABI 1.1), "core loaded", 20 s with no fault in all four. Its F5 menu reads the real keyboard only (GetAsyncKeyState), so the test's key press doesn't open it |
+| nofilter | VISE Luau script | 63 | none | not run: ViceHook runs Lua 5.4 mods, not VISE's Luau (a Luau host is row D3) |
+| Leonida Patrol | VISE Luau script with a small native helper | 17 | none | not run: its release is an installer program only, and the mod itself is Luau |
+| GTA VI Rich Presence | VISE Luau script with a Discord program | 15 | none | not run: Luau |
+| ai-npcs | VISE Luau script with a Python helper | 14 | none | not run: no release, and it needs an outside voice service |
+| VI-Stance 0.8.5-alpha.1 | VISE plugin | 5 | 1 per layer | loads on the VISE host, its Mod Shop backend "verified", 20 s with no fault under both. Its F6 page doesn't draw on ViceHook's overlay |
+| vice-hud-meters | ViceHook plugin (no VISE or ScriptHook VI entry) | 5 | 1 per layer | loads as a ViceHook plugin, 20 s with no fault, and F12 shows its meters on the overlay under both (the part's host check fails: it is not on either host) |
+| Bank Heist Mod 0.9.9 | VISE plugin (bhm-alarm-guard) with a Luau script | 5 | 1 per layer | the plugin loads on the VISE host, "vault alarm hook active", 20 s with no fault; the heist itself is the Luau script, not run |
+| lightbar | VISE Luau script | 4 | none | not run: Luau |
+| Palmshift | VISE Luau phone app | 4 | none | not run: Luau |
+| Chiev VI trainer 0.7.6 | ScriptHook VI plugin | | 2 per layer | loads on the ScriptHook VI host, 20 s with no fault in all four. Its F4 menu doesn't draw on ViceHook's overlay |
+| vi-menu | ScriptHook VI plugin | | 2 per layer | loads on the ScriptHook VI host, 20 s with no fault in all four. Its F4 menu doesn't draw on ViceHook's overlay |
+| gta6-spotify-radio | ScriptHook VI plugin | 9 | 1 per layer | loads on the ScriptHook VI host, 20 s with no fault under both. No Spotify was running, so it played nothing |
+| OpenVault 0.2.0 | VISE plugin | | 2 per layer | loads on the VISE host, reads its ini and waits for the world, 20 s with no fault; one larp boot ended in a GPU reset of larp's own ("host GPU device removed") before the part finished |
+| prone-firing 0.1.0 | VISE plugin | | 2 per layer | loads on the VISE host, 20 s with no fault in all four |
+
+Evidence: [VIctory](compat/victory-nvidia-20261217-others.txt), [larp](compat/larp-20261217-others.txt).
+
+## Beside other projects
+
+Each pair was started once under VIctory-NVIDIA c71899d and once under larp 3384f9f on 2026-12-17, with ViceHook dev
+build 34a0868 in the mods folder and the self-test part keys, which opens ViceMenu with F4 and drives it by keys.
+The other project's files were put in by hand, never by its installer.
+
+| Beside | How it was put in | ViceMenu | The other project |
+|---|---|---|---|
+| VISE (from vicesouls 1.7.0) | its loader (xinput1_4.dll), vise_core.dll, vise.ini and profiles beside the layer's program | opens, 19 PASS 0 FAIL under both | started under both: its log matched the game image and loaded its native map |
+| Chiev VI's ScriptHook VI fork 0.7.6 | shvi_core.dll in the mods folder, its shvi folder in the game folder | opens, 19 PASS 0 FAIL under both | started under both: its overlay hooked the swap chain |
+| Menyoo DX12 4.3.1, trainer build | MenyooDX12.dll and menyooStuff in the mods folder | opens, 19 PASS 0 FAIL under both | started under both: "overlay ready" in its log |
+| GrandTheftMenu 0.8.6 | GTM_Host.dll and GTM\plugins in the mods folder | opens, 19 PASS 0 FAIL under both | turns itself off beside ViceHook: "Conflicting host or duplicate plugin. GTM disabled." (larp; under VIctory it wrote no log). Its installer also stops when ViceHook.dll is there |
+
+ViceHook's installer never removes or replaces another project's file without asking: tests/installtest.ps1 checks
+it with all of these files in place. Evidence: [VIctory](compat/victory-nvidia-20261217-d10.txt),
+[larp](compat/larp-20261217-d10.txt).
 
 ## The conformance plugin
 

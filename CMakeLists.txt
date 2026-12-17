@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ViceHook CXX C)
+project(ViceHook CXX C ASM_MASM)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "ViceHook is x64 only")
@@ -99,7 +99,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
@@ -139,6 +139,22 @@ target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ge
 set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4  # $<CONFIG>: no second per-config folder
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>)
 target_compile_options(ViceHookLoader PRIVATE /W4)
+# The proxy loaders (loader/proxy.cpp): the same, under the names other programs import. loader/gen is written by
+# tools/loadergen.py.
+foreach(proxy version winmm dinput8 dxgi)
+  # Its version info names ViceHook, not Microsoft: it stands in for the system DLL of its name and says so
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/proxy_${proxy}.rc
+    "#define VH_FILE_DESCRIPTION \"ViceHook loader: loads ViceHook.dll and passes calls on to the DLL it stands in front of\"\n"
+    "#define VH_INTERNAL_NAME \"ViceHookLoader\"\n#define VH_ORIGINAL_FILENAME \"${proxy}.dll\"\n"
+    "#include \"${CMAKE_SOURCE_DIR}/src/versioninfo.rch\"\n")
+  add_library(ViceHookLoader_${proxy} SHARED loader/proxy.cpp ${CMAKE_CURRENT_BINARY_DIR}/generated/proxy_${proxy}.rc
+              loader/gen/${proxy}.asm loader/gen/${proxy}.def)
+  target_include_directories(ViceHookLoader_${proxy} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+  target_compile_definitions(ViceHookLoader_${proxy} PRIVATE PROXY_NAME=L"${proxy}" PROXY_INC="gen/${proxy}.inc")
+  set_target_properties(ViceHookLoader_${proxy} PROPERTIES OUTPUT_NAME ${proxy}
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>/${proxy})
+  target_compile_options(ViceHookLoader_${proxy} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
+endforeach()
 
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
@@ -171,7 +187,7 @@ install(CODE [[
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp)
+add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
@@ -192,23 +208,28 @@ endforeach()
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp)
+add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
 # The VISE plugin host without the game: build/Release/visetest.exe build/Release/visestub.asi
 add_library(visestub SHARED tests/visestub.cpp)
 set_target_properties(visestub PROPERTIES SUFFIX ".asi")
-add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp)
+add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(visetest PRIVATE minhook psapi gamepictures)
 target_compile_options(visetest PRIVATE /EHa)
 add_dependencies(visetest visestub)
 add_library(shvistub SHARED tests/shvistub.cpp)
 set_target_properties(shvistub PROPERTIES SUFFIX ".asi")
-add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp)
+add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(shvitest PRIVATE minhook psapi gamepictures)
 target_compile_options(shvitest PRIVATE /EHa)
 add_dependencies(shvitest shvistub)
+
+# The game's frame (src/present.cpp) on a WARP swap chain: presentRegister, the overlay in the frame, a resize
+add_executable(presenttest tests/presenttest.cpp src/present.cpp)
+target_link_libraries(presenttest PRIVATE minhook)
+target_compile_options(presenttest PRIVATE /EHa)
 
 # Spawning experiments in game (docs/SPAWNING.md): copy build/Release/SpawnLab.asi into the mods folder, then reload
 add_library(SpawnLab SHARED tests/spawnlab.cpp)
@@ -286,7 +307,10 @@ target_link_libraries(loaderhost PRIVATE xinput)
 target_compile_options(loaderhost PRIVATE /W4)
 add_executable(loadertest tests/loadertest.cpp)
 target_compile_options(loadertest PRIVATE /W4)
-add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean)
+add_executable(proxyhost tests/proxyhost.cpp)
+add_library(proxynext SHARED tests/proxynext.cpp)
+add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean proxyhost proxynext
+  ViceHookLoader_version ViceHookLoader_winmm ViceHookLoader_dinput8 ViceHookLoader_dxgi)
 
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

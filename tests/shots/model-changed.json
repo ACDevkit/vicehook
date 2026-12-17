@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "another ped where the own character stood",
+   "box": [
+    0.3,
+    0.15,
+    0.4,
+    0.75
+   ],
+   "expect": "differs",
+   "from": "model-own",
+   "min": 0.05
+  }
+ ]
+}

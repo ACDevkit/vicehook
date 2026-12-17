@@ -76,6 +76,20 @@ struct Game {
     virtual bool giveWeapon(Entity, uint32_t) { return false; }
     virtual bool memRead(uint64_t, void*, size_t) { return false; }
     virtual uint64_t gameBase() { return 0; }
+    // vh.audio: ViceHook's audioPlay (AT null) or audioPlayAt (sdk/inc/main.h). An id > 0, or 0 with WHY. The
+    // defaults say "no sound here". soundPlaying: 1 playing (or still loading), 0 done, -1 no such sound.
+    virtual int soundPlay(const std::wstring&, float, bool, const Vector3*, float, std::string* why) {
+        return *why = "no sound in this ViceHook", 0;
+    }
+    virtual bool soundStop(int) { return false; }
+    virtual bool soundVolume(int, float) { return false; }
+    virtual int soundPlaying(int) { return -1; }
+    // vh.hud: ViceHook's hud* exports (sdk/inc/main.h). KIND: 0 objective (ID 0), 7 hint, 4 tip, 11 toast, 100
+    // subtitle, 200 prompt. hudShow returns an id (objective 1), or 0 when the game took none.
+    virtual int hudShow(int kind, const std::string& title, const std::string& text, float seconds) { return 0; }
+    virtual void hudClear(int kind, int id) {}
+    virtual bool hudPromptPressed(int) { return false; }
+    virtual std::string hudObjectiveText() { return ""; }
 };
 
 struct Item {
@@ -103,6 +117,8 @@ struct Mod {
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
+    std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
+    std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s
@@ -198,7 +214,7 @@ private:
     void close();
     void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
-    void dropGameThings(Mod& m);  // its map markers and phone tiles
+    void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds
     bool load(Mod& m);
 
     Game& game_;

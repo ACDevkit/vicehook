@@ -203,6 +203,8 @@ void buildName() {
     p.title = g_nameFor == NAME_LUA       ? g_nameTitle
               : g_nameFor == NAME_SET     ? tr("Name the prop set")
               : g_nameFor == NAME_PROFILE ? tr("Name this profile")
+              : g_nameFor == NAME_COORDS  ? tr("Type x y and z (z is optional)")
+              : g_nameFor == NAME_SPAWN   ? tr("Type a model name or its key")
                                           : tr("Name this position");
     p.items.clear();
     p.items.push_back(info(trf("Name: %s_", g_name.c_str())));

@@ -7,8 +7,10 @@ void buildWeaponsPage() {
     g_pages[WEAPONS_P] = {tr("Weapons"), {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
         toggle("One-shot kills (aimed target)", &S.oneShot),
+        choice("Gun mode (what a shot does to the target)", &S.gunMode, names(kGunModes, 6)),
         toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
         action("Give every weapon", [] { giveGroups(0, std::size(kWeapons), true); }),
+        link("Loadouts", LOADOUTS_P),
     }};
     {
         Page give{tr("Give weapons"), {}};

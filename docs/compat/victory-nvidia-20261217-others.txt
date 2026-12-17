@@ -1,0 +1,371 @@
+D1, D4 and D9: other projects' plugins, each alone beside ViceHook dev build d8b093a, self-test part others under victory-nvidia, 2026-12-17. Two fresh boots each for Modmee, OpenVault, prone-firing (VISE), Chiev VI's trainer and vi-menu (ScriptHook VI); one boot each for VI-Stance, the Bank Heist Mod's plugin (VISE), gta6-spotify-radio (ScriptHook VI) and vice-hud-meters (a ViceHook plugin). Their own releases, put in by hand. Runs in this order: modmee, openvault, prone-firing, chiev, vi-menu, vi-stance, bank-heist-mod, gta6-spotify-radio, vice-hud-meters
+
+Changes to checks after they failed: tests/test-changes.md in the repo.
+
+== Summary over the runs (tools/runsummary.py)
+runs: 1
+  others-vice-hud-meters-victory-nvidia-others F12-20261217-091014-run1: selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+strict: 4 passed in every run
+accepted: 0 passed in every run under a looser rule
+failed: 1 in every run
+  others: the plugin loaded on ViceHook's VISE or ScriptHook VI host
+flaky: 0 (not the same in every run)
+
+== Run 1: others-modmee-victory-nvidia-others F5-20261217-083608-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:36:09.803] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:36:09.804] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:36:10.190] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:36:10.190] natives bound: 6820
+[08:36:11.184] plugin modmee.asi loaded
+[08:36:11.328] plugin ViceMenu.asi loaded
+[08:36:39.341] selftest: waiting for the player ped
+[08:36:39.341] selftest: player ped found, checking in 15 s
+[08:36:39.354] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:36:39.354] selftest: the start: 12:00, weather sunny
+[08:36:54.452] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin modmee.asi: Modmee Character Editor 0.4.3 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:37:14.562] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:37:14.563] selftest: picture others-before overlay
+[08:37:15.292] selftest: press press-1 F5
+[08:37:15.491] pipe: key F5: key: pressed for 150 ms
+[08:37:17.966] selftest: picture others-open overlay
+[08:37:18.816] selftest: press press-2 F5
+[08:37:18.972] pipe: key F5: key: pressed for 150 ms
+[08:37:19.482] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F5 1, the key went through 1)
+[08:37:19.483] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:37:19.484] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 2: others-modmee-victory-nvidia-others F5-20261217-083731-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:37:33.282] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:37:33.283] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:37:34.199] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:37:34.199] natives bound: 6820
+[08:37:35.487] plugin modmee.asi loaded
+[08:37:35.645] plugin ViceMenu.asi loaded
+[08:38:02.283] selftest: waiting for the player ped
+[08:38:02.283] selftest: player ped found, checking in 15 s
+[08:38:02.295] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:38:02.296] selftest: the start: 12:00, weather sunny
+[08:38:17.319] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin modmee.asi: Modmee Character Editor 0.4.3 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:38:37.499] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:38:37.500] selftest: picture others-before overlay
+[08:38:38.248] selftest: press press-1 F5
+[08:38:38.474] pipe: key F5: key: pressed for 150 ms
+[08:38:41.132] selftest: picture others-open overlay
+[08:38:41.780] selftest: press press-2 F5
+[08:38:42.017] pipe: key F5: key: pressed for 150 ms
+[08:38:42.677] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F5 1, the key went through 1)
+[08:38:42.678] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:38:42.678] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 3: others-openvault-victory-nvidia-others-20261217-084224-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:42:26.563] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:42:26.564] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:42:27.482] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:42:27.482] natives bound: 6820
+[08:42:28.513] plugin vault-open.asi loaded
+[08:42:28.669] plugin ViceMenu.asi loaded
+[08:42:55.410] selftest: waiting for the player ped
+[08:42:55.410] selftest: player ped found, checking in 15 s
+[08:42:55.425] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:42:55.425] selftest: the start: 12:00, weather sunny
+[08:43:10.502] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vault-open.asi: vault-open 0.2.0 by local, ABI 1.2, on ViceHook's VISE host (ABI 1.8)
+[08:43:30.726] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:43:30.727] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:43:30.727] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:43:30.728] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 4: others-openvault-victory-nvidia-others-20261217-084346-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:43:47.900] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:43:47.901] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:43:48.827] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:43:48.827] natives bound: 6820
+[08:43:49.930] plugin vault-open.asi loaded
+[08:43:50.124] plugin ViceMenu.asi loaded
+[08:44:17.037] selftest: waiting for the player ped
+[08:44:17.037] selftest: player ped found, checking in 15 s
+[08:44:17.052] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:44:17.052] selftest: the start: 12:00, weather sunny
+[08:44:32.127] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vault-open.asi: vault-open 0.2.0 by local, ABI 1.2, on ViceHook's VISE host (ABI 1.8)
+[08:44:52.190] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:44:52.190] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:44:52.190] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:44:52.191] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 5: others-prone-firing-victory-nvidia-others-20261217-084801-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:48:04.790] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:48:04.792] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:48:06.364] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:48:06.364] natives bound: 6820
+[08:48:07.535] plugin prone-firing.asi loaded
+[08:48:07.739] plugin ViceMenu.asi loaded
+[08:48:45.255] selftest: waiting for the player ped
+[08:48:45.255] selftest: player ped found, checking in 15 s
+[08:48:45.271] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:48:45.271] selftest: the start: 12:00, weather sunny
+[08:49:00.487] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin prone-firing.asi: prone-firing 0.1.0 by Zyder, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:49:20.673] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:49:20.673] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:49:20.673] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:49:20.673] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 6: others-prone-firing-victory-nvidia-others-20261217-084936-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:49:38.072] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:49:38.073] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:49:38.574] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:49:38.574] natives bound: 6820
+[08:49:39.803] plugin prone-firing.asi loaded
+[08:49:39.983] plugin ViceMenu.asi loaded
+[08:50:08.437] selftest: waiting for the player ped
+[08:50:08.437] selftest: player ped found, checking in 15 s
+[08:50:08.452] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:50:08.452] selftest: the start: 12:00, weather sunny
+[08:50:23.601] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin prone-firing.asi: prone-firing 0.1.0 by Zyder, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:50:43.621] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:50:43.621] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:50:43.621] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:50:43.621] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 7: others-chiev-victory-nvidia-others F4-20261217-085450-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:54:52.951] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:54:52.952] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:54:53.886] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:54:53.886] natives bound: 6820
+[08:54:55.041] plugin trainer.asi loaded
+[08:54:55.041] ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:54:55.338] plugin ViceMenu.asi loaded
+[08:55:23.544] selftest: waiting for the player ped
+[08:55:23.544] selftest: player ped found, checking in 15 s
+[08:55:23.555] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:55:23.555] selftest: the start: 12:00, weather sunny
+[08:55:38.558] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:55:58.615] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:55:58.615] selftest: picture others-before overlay
+[08:55:59.458] selftest: press press-1 F4
+[08:55:59.522] pipe: key F4: key: pressed for 150 ms
+[08:56:02.087] selftest: picture others-open overlay
+[08:56:02.639] selftest: press press-2 F4
+[08:56:02.886] pipe: key F4: key: pressed for 150 ms
+[08:56:03.355] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[08:56:03.355] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:56:03.355] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 8: others-chiev-victory-nvidia-others F4-20261217-085615-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:56:17.167] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:56:17.168] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:56:17.429] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:56:17.429] natives bound: 6820
+[08:56:18.499] plugin trainer.asi loaded
+[08:56:18.499] ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:56:18.668] plugin ViceMenu.asi loaded
+[08:56:46.003] selftest: waiting for the player ped
+[08:56:46.003] selftest: player ped found, checking in 15 s
+[08:56:46.017] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:56:46.017] selftest: the start: 12:00, weather sunny
+[08:57:01.020] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:57:21.056] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:57:21.056] selftest: picture others-before overlay
+[08:57:21.668] selftest: press press-1 F4
+[08:57:21.914] pipe: key F4: key: pressed for 150 ms
+[08:57:24.565] selftest: picture others-open overlay
+[08:57:25.574] selftest: press press-2 F4
+[08:57:25.710] pipe: key F4: key: pressed for 150 ms
+[08:57:26.301] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[08:57:26.302] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[08:57:26.302] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 9: others-vi-menu-victory-nvidia-others F4-20261217-090059-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:01:00.872] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:01:00.873] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:01:01.248] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:01:01.248] natives bound: 6820
+[09:01:02.321] plugin ViceMenu.asi loaded
+[09:01:02.398] plugin vi_menu.asi loaded
+[09:01:02.398] ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:01:30.587] selftest: waiting for the player ped
+[09:01:30.587] selftest: player ped found, checking in 15 s
+[09:01:30.599] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:01:30.599] selftest: the start: 12:00, weather sunny
+[09:01:45.617] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:02:05.638] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:02:05.638] selftest: picture others-before overlay
+[09:02:06.523] selftest: press press-1 F4
+[09:02:06.592] pipe: key F4: key: pressed for 150 ms
+[09:02:09.069] selftest: picture others-open overlay
+[09:02:09.811] selftest: press press-2 F4
+[09:02:10.035] pipe: key F4: key: pressed for 150 ms
+[09:02:10.623] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:02:10.623] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[09:02:10.623] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 10: others-vi-menu-victory-nvidia-others F4-20261217-090222-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:02:23.707] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:02:23.709] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:02:23.975] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:02:23.975] natives bound: 6820
+[09:02:25.081] plugin ViceMenu.asi loaded
+[09:02:25.151] plugin vi_menu.asi loaded
+[09:02:25.151] ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:02:53.363] selftest: waiting for the player ped
+[09:02:53.363] selftest: player ped found, checking in 15 s
+[09:02:53.378] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:02:53.378] selftest: the start: 12:00, weather sunny
+[09:03:08.389] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:03:28.396] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:03:28.396] selftest: picture others-before overlay
+[09:03:29.329] selftest: press press-1 F4
+[09:03:29.484] pipe: key F4: key: pressed for 150 ms
+[09:03:32.043] selftest: picture others-open overlay
+[09:03:32.737] selftest: press press-2 F4
+[09:03:32.959] pipe: key F4: key: pressed for 150 ms
+[09:03:33.518] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:03:33.518] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[09:03:33.518] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 11: others-vi-stance-victory-nvidia-others F6-20261217-090704-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:07:07.303] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:07:07.304] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:07:07.781] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:07:07.781] natives bound: 6820
+[09:07:08.879] plugin vi-stance.asi loaded
+[09:07:09.075] plugin ViceMenu.asi loaded
+[09:07:37.264] selftest: waiting for the player ped
+[09:07:37.264] selftest: player ped found, checking in 15 s
+[09:07:37.277] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:07:37.277] selftest: the start: 12:00, weather sunny
+[09:07:52.288] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vi-stance.asi: vi-stance 0.8.5-alpha.1 by TeamX, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[09:08:12.326] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:08:12.326] selftest: picture others-before overlay
+[09:08:13.146] selftest: press press-1 F6
+[09:08:13.320] pipe: key F6: key: pressed for 150 ms
+[09:08:15.911] selftest: picture others-open overlay
+[09:08:16.644] selftest: press press-2 F6
+[09:08:16.869] pipe: key F6: key: pressed for 150 ms
+[09:08:17.448] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F6 1, the key went through 1)
+[09:08:17.448] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[09:08:17.448] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 12: others-bank-heist-mod-victory-nvidia-others F9-20261217-091328-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:13:29.576] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:13:29.577] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:13:29.846] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:13:29.846] natives bound: 6820
+[09:13:30.825] plugin bhm-alarm-guard.asi loaded
+[09:13:31.135] plugin ViceMenu.asi loaded
+[09:13:59.516] selftest: waiting for the player ped
+[09:13:59.516] selftest: player ped found, checking in 15 s
+[09:13:59.542] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:13:59.542] selftest: the start: 12:00, weather sunny
+[09:14:14.549] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin bhm-alarm-guard.asi: bhm-alarm-guard 0.1.0 by bank-heist-mod, ABI 1.6, on ViceHook's VISE host (ABI 1.8)
+[09:14:34.750] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:14:34.750] selftest: picture others-before overlay
+[09:14:35.456] selftest: press press-1 F9
+[09:14:35.609] pipe: key F9: key: pressed for 150 ms
+[09:14:38.047] selftest: picture others-open overlay
+[09:14:38.916] selftest: press press-2 F9
+[09:14:39.114] pipe: key F9: key: pressed for 150 ms
+[09:14:39.625] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F9 1, the key went through 1)
+[09:14:39.625] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[09:14:39.625] ViceMenu: ViceHook 0.13.0 loaded: F10 (or RB + d-pad right) opens ViceMenu
+
+== Run 13: others-gta6-spotify-radio-victory-nvidia-others-20261217-091635-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:16:37.220] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:16:37.221] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:16:37.593] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:16:37.593] natives bound: 6820
+[09:16:38.590] plugin spotify_radio.asi loaded
+[09:16:38.660] ScriptHook VI plugin spotify_radio.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:16:38.836] plugin ViceMenu.asi loaded
+[09:17:07.831] [ScriptHook VI] spotify-radio: hud: game image not found; the radio menu is guessed from the station index
+[09:17:08.213] [ScriptHook VI] spotify-radio: station: game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll at 7ffe4a870000 size b06d000: code of build 1.0.2.1 (16/16 sites)
+[09:17:08.240] selftest: waiting for the player ped
+[09:17:08.240] selftest: player ped found, checking in 15 s
+[09:17:08.253] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:17:08.253] selftest: the start: 12:00, weather sunny
+[09:17:23.377] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin spotify_radio.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:17:43.427] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:17:43.429] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[09:17:43.429] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[09:17:43.431] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 14: others-vice-hud-meters-victory-nvidia-others F12-20261217-091014-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot PASS others-open: the plugin's menu shows after its key (26.3% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:10:16.797] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:10:16.798] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:10:17.057] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:10:17.057] natives bound: 6820
+[09:10:18.063] plugin HudMeters.asi loaded
+[09:10:18.233] plugin ViceMenu.asi loaded
+[09:10:45.744] selftest: waiting for the player ped
+[09:10:45.744] selftest: player ped found, checking in 15 s
+[09:10:45.759] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:10:45.759] selftest: the start: 12:00, weather sunny
+[09:11:00.841] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[09:11:20.848] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:11:20.848] selftest: picture others-before overlay
+[09:11:21.520] selftest: press press-1 F12
+[09:11:21.750] pipe: key F12: key: pressed for 150 ms
+[09:11:24.426] selftest: picture others-open overlay
+[09:11:25.130] selftest: press press-2 F12
+[09:11:25.364] pipe: key F12: key: pressed for 150 ms
+[09:11:25.989] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F12 1, the key went through 1)
+[09:11:25.990] selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[09:11:25.990] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu

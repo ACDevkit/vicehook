@@ -1,0 +1,45 @@
+The unknown-build drill under larp, 2026-12-16: ViceHook.ini [debug] pretend_build = 1 and the self-test part drill. Built from 1d1bea0 (the stamp says 07467b9-dirty: the stamp was taken before that commit). The last four selftest lines log what network natives answer in story mode.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[19:35:15.692] ViceHook 0.12.0 (dev 07467b9-dirty) in <mods>
+[19:35:17.328] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1 (UNKNOWN build: natives bind by id, may still work)
+[19:35:17.328] natives bound: 6820
+[19:35:17.343] pattern pin: game+0x381A110
+[19:35:17.359] pattern unpin: game+0x205D410
+[19:35:17.374] pattern script_call: game+0x3DE1F10
+[19:35:17.386] pattern newobj: game+0x7CD470
+[19:35:17.399] pattern young_space: game+0xABCE178
+[19:35:17.399] pattern old_space: game+0xABCE1E8
+[19:35:17.428] pattern autosave_job: game+0x78B2680
+[19:35:17.536] tick on PLAYER_PED_ID at game+0x4504480
+[19:35:18.053] plugin ViceHookConformance.asi loaded
+[19:35:18.205] plugin ViceMenu.asi loaded
+[19:36:12.089] selftest: waiting for the player ped
+[19:36:12.089] selftest: player ped found, checking in 15 s
+[19:36:12.101] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[19:36:27.110] selftest PASS: drill: the game is taken for a build ViceHook doesn't know (build 1, name "", story layout unknown)
+[19:36:27.111] selftest PASS: drill: getHookFeature says 0 for every feature tied to the build (all 0)
+[19:36:27.119] selftest PASS: drill: spawning and the flow refuse, and ViceHook.log says why (spawnPed refused, getFlowState refused, the log says why)
+[19:36:27.119] selftest PASS: drill: natives still work (PLAYER_PED_ID, GET_ENTITY_COORDS) (player at -5.4 -938.1 193.5)
+[19:36:27.119] selftest: drill: in story mode IS_PLAYER_ONLINE answers 0
+[19:36:27.119] selftest: drill: in story mode NETWORK_CAN_BAIL answers 0
+[19:36:27.119] selftest: drill: in story mode NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT answers 0
+[19:36:27.119] selftest: drill: in story mode NETWORK_IS_HOST_OF_THIS_SCRIPT answers 1
+[19:36:27.119] selftest: done (part): 4 PASS, 0 FAIL; ViceHook 0.12.0 dev 07467b9-dirty; game build 1 (unknown); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[19:36:27.119] ViceMenu: ViceHook 0.12.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

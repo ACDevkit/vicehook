@@ -248,7 +248,6 @@ Save this position (type a name)	이 위치 저장 (이름 입력)
 Save this position now	지금 이 위치 저장
 Save this vehicle (with the looks set here)	이 차량 저장 (여기서 설정한 외형 포함)
 Saved %d props as %s	소품 %d개를 %s(으)로 저장했습니다
-Saved %s with %d looks set here	%s을(를) 저장했습니다 (여기서 설정한 외형 %d개)
 Saved position: %s	저장한 위치: %s
 Saved positions	저장한 위치
 Search	검색
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	가장 가까운 NPC의 외형 입기
 You are now the nearest NPC	이제 가장 가까운 NPC입니다
 Your model could not be read	모델을 읽을 수 없습니다
 Too far to bite: get within 3 m	물기에는 너무 멉니다: 3 m 이내로 다가가세요
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	있던 곳으로 돌아가기
+Cities and towns	도시와 마을
+Counties	카운티
+Districts	지구
+Go to coordinates (type x y z)	좌표로 이동 (x y z 입력)
+Nearest places	가장 가까운 장소
+Neighbourhoods	동네
+No teleport to undo	되돌릴 순간이동이 없습니다
+Places (the map's regions)	장소 (지도의 지역)
+Smaller areas	작은 구역
+State	주
+Type two or three numbers: x y [z]	숫자 두세 개를 입력하세요: x y [z]
+Type x y and z (z is optional)	x, y, z 입력 (z는 생략 가능)
+Water	수역
+Clear the time-cycle preset	타임사이클 프리셋 해제
+Every weather type	모든 날씨 유형
+Lightning flash	번개
+Thermal vision	열화상
+Time-cycle presets	타임사이클 프리셋
+Waves	파도
+%d interiors	실내 %d곳
+Interiors	실내
+Interiors (the game's own)	실내 (게임 자체)
+Fill focus	집중 채우기
+Focus %.0f	집중 %.0f
+Go back to your own character first	먼저 자신의 캐릭터로 돌아가세요
+Health regeneration	체력 회복
+Heat %d	수배 강도 %d
+Off	끔
+Refill stamina	지구력 채우기
+Show heat	수배 강도 보기
+Show wallet and stash	지갑과 은닉처 보기
+Switch to the other character	다른 캐릭터로 전환
+The game would not switch you	게임이 전환을 허용하지 않았습니다
+Unlimited focus	무한 집중
+Wallet $%lld, stash $%lld	지갑 $%lld, 은닉처 $%lld
+You are the other character now	이제 다른 캐릭터입니다
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	%s (지면을 찾지 못함: 물 위)
+No ground found: on the water	지면을 찾지 못함: 물 위
+Night vision	야간 투시
+Animations	애니메이션
+Big ones	큰 것
+Birds	새
+Carry	운반
+Cower	움츠리기
+Kneel	무릎 꿇기
+Lean	기대기
+Lie down	눕기
+Mammals	포유류
+Other animals	기타 동물
+Reptiles	파충류
+Shared	공용
+Short ones	짧은 것
+Sit	앉기
+Squat	쪼그려 앉기
+Stand	서기
+Stop the animation	애니메이션 중지
+Swim	수영
+The animal ones play when you are that animal (Change model)	동물용은 그 동물일 때 재생됩니다(모델 변경)
+Use an item	아이템 사용
+With a prop	소품과 함께
+With a vehicle	차량과 함께
+Assault	돌격
+Forget a loadout	장비 세트 삭제
+Heavy	중화기
+Loadouts	장비 세트
+Loadouts are full (%d): forget one first	장비 세트가 가득 찼습니다(%d): 먼저 하나를 삭제하세요
+No saved loadouts	저장된 장비 세트 없음
+Preset	프리셋
+Save my weapons as a loadout	내 무기를 장비 세트로 저장
+Saved %s (%d weapons)	%s 저장됨(무기 %d개)
+Sniper	저격
+Street	거리
+You have no weapons to save	저장할 무기가 없습니다
+%d in the squad	분대원 %d명
+Aim at someone first	먼저 누군가를 조준하세요
+Attack what I aim at	조준한 대상 공격
+Attacking	공격 중
+Bodyguards	경호원
+Dismiss the squad	분대 해산
+Follow me	따라와
+Following you	따라오는 중
+No bodyguard model in this build's list	이 버전 목록에 경호원 모델이 없습니다
+No one to take on	영입할 사람이 없습니다
+Recruit the nearest NPC	가장 가까운 NPC 영입
+Spawn a bodyguard	경호원 소환
+Squad dismissed	분대 해산됨
+Stay here	여기 있어
+Staying here	여기서 대기 중
+The game refused the bodyguard	게임이 경호원을 거부했습니다
+The squad is full (%d)	분대가 가득 찼습니다(%d)
+Saved %s with %d parts	%s 저장됨(부품 %d개)
+Auto drive	자동 운전
+Drive me to the waypoint	웨이포인트까지 운전
+Driving to the waypoint	웨이포인트로 운전 중
+Fly (W goes where the camera points)	비행(W: 카메라 방향으로 이동)
+Delete	삭제
+Freeze	고정
+Gun mode (what a shot does to the target)	총기 모드(사격이 대상에 하는 일)
+Push	밀기
+Set on fire	불 붙이기
+Teleport to	그곳으로 순간이동
+Spawn by name or key (type it)	이름이나 키로 소환(입력)
+Spawned %s as a ped	%s을(를) 보행자로 소환함
+Spawned %s as a vehicle	%s을(를) 차량으로 소환함
+Spawned %s as an object	%s을(를) 물체로 소환함
+The game has no model %s (ViceHook.log says why)	게임에 %s 모델이 없습니다(이유는 ViceHook.log)
+Type a model name or its 16-digit key	모델 이름이나 16자리 키를 입력하세요
+Type a model name or its key	모델 이름이나 키를 입력하세요
+Stunt jumps	스턴트 점프
+Base jumps	베이스 점프
+Bridges to fly under	아래로 비행할 다리
+Knife flights	나이프 비행
+Drone races	드론 레이스
+Photo spots	사진 명소
+Discoverables	발견물
+Puzzles	퍼즐
+Secrets	비밀
+Activities and strangers	활동과 낯선 사람
+Points of interest	관심 지점
+Shops	상점
+Gas stations	주유소
+Properties	부동산
+Show bank (checking and savings)	은행 보기 (입출금과 저축)
+Checking $%lld, savings $%lld	입출금 $%lld, 저축 $%lld
+Show relationship (Jason and Lucia)	관계 보기 (제이슨과 루시아)
+Relationship: %d of 4	관계: 4 중 %d
+Siren	사이렌
+Lights only	경광등만
+Lights and sound	경광등과 소리

@@ -1,0 +1,42 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "the bar",
+   "box": [
+    0.305,
+    0.305,
+    0.05,
+    0.08
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "white text on the first line",
+   "box": [
+    0.3,
+    0.3,
+    0.3,
+    0.04
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "tol": 40,
+   "min": 0.005
+  },
+  {
+   "name": "teal text on the second line",
+   "box": [
+    0.3,
+    0.345,
+    0.3,
+    0.04
+   ],
+   "expect": "colour",
+   "colour": "#2EE6D6",
+   "tol": 40,
+   "min": 0.005
+  }
+ ]
+}

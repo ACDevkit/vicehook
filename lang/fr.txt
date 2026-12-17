@@ -248,7 +248,6 @@ Save this position (type a name)	Enregistrer cette position (tape un nom)
 Save this position now	Enregistrer cette position maintenant
 Save this vehicle (with the looks set here)	Enregistrer ce véhicule (avec les looks réglés ici)
 Saved %d props as %s	%d props enregistrés sous %s
-Saved %s with %d looks set here	%s enregistré avec %d looks réglés ici
 Saved position: %s	Position enregistrée : %s
 Saved positions	Positions enregistrées
 Search	Chercher
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	Prendre l'apparence du PNJ le plus proche
 You are now the nearest NPC	Vous êtes maintenant le PNJ le plus proche
 Your model could not be read	Votre modèle n'a pas pu être lu
 Too far to bite: get within 3 m	Trop loin pour mordre : approchez-vous à 3 m
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Revenir où j'étais
+Cities and towns	Villes et villages
+Counties	Comtés
+Districts	Districts
+Go to coordinates (type x y z)	Aller à des coordonnées (tapez x y z)
+Nearest places	Lieux les plus proches
+Neighbourhoods	Quartiers
+No teleport to undo	Aucune téléportation à annuler
+Places (the map's regions)	Lieux (les régions de la carte)
+Smaller areas	Zones plus petites
+State	État
+Type two or three numbers: x y [z]	Tapez deux ou trois nombres : x y [z]
+Type x y and z (z is optional)	Tapez x, y et z (z est facultatif)
+Water	Eau
+Clear the time-cycle preset	Retirer le préréglage de cycle horaire
+Every weather type	Tous les types de météo
+Lightning flash	Éclair
+Thermal vision	Vision thermique
+Time-cycle presets	Préréglages de cycle horaire
+Waves	Vagues
+%d interiors	%d intérieurs
+Interiors	Intérieurs
+Interiors (the game's own)	Intérieurs (ceux du jeu)
+Fill focus	Remplir la concentration
+Focus %.0f	Concentration %.0f
+Go back to your own character first	Revenez d'abord à votre propre personnage
+Health regeneration	Régénération de la santé
+Heat %d	Chaleur %d
+Off	Désactivé
+Refill stamina	Remplir l'endurance
+Show heat	Afficher la chaleur
+Show wallet and stash	Afficher le portefeuille et la planque
+Switch to the other character	Passer à l'autre personnage
+The game would not switch you	Le jeu ne vous a pas laissé changer
+Unlimited focus	Concentration illimitée
+Wallet $%lld, stash $%lld	Portefeuille $%lld, planque $%lld
+You are the other character now	Vous êtes maintenant l'autre personnage
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	À %s (aucun sol trouvé : sur l'eau)
+No ground found: on the water	Aucun sol trouvé : sur l'eau
+Night vision	Vision nocturne
+Animations	Animations
+Big ones	Grandes
+Birds	Oiseaux
+Carry	Porter
+Cower	Se recroqueviller
+Kneel	S'agenouiller
+Lean	S'appuyer
+Lie down	S'allonger
+Mammals	Mammifères
+Other animals	Autres animaux
+Reptiles	Reptiles
+Shared	Partagées
+Short ones	Courtes
+Sit	S'asseoir
+Squat	S'accroupir
+Stand	Debout
+Stop the animation	Arrêter l'animation
+Swim	Nager
+The animal ones play when you are that animal (Change model)	Celles des animaux marchent quand vous êtes cet animal (Changer de modèle)
+Use an item	Utiliser un objet
+With a prop	Avec un accessoire
+With a vehicle	Avec un véhicule
+Assault	Assaut
+Forget a loadout	Oublier un équipement
+Heavy	Lourd
+Loadouts	Équipements
+Loadouts are full (%d): forget one first	Équipements pleins (%d) : oubliez-en un d'abord
+No saved loadouts	Aucun équipement enregistré
+Preset	Préréglage
+Save my weapons as a loadout	Enregistrer mes armes comme équipement
+Saved %s (%d weapons)	%s enregistré (%d armes)
+Sniper	Sniper
+Street	Rue
+You have no weapons to save	Vous n'avez aucune arme à enregistrer
+%d in the squad	%d dans l'escouade
+Aim at someone first	Visez d'abord quelqu'un
+Attack what I aim at	Attaquer ce que je vise
+Attacking	Attaque
+Bodyguards	Gardes du corps
+Dismiss the squad	Renvoyer l'escouade
+Follow me	Suivez-moi
+Following you	Ils vous suivent
+No bodyguard model in this build's list	Aucun modèle de garde du corps dans la liste de cette version
+No one to take on	Personne à recruter
+Recruit the nearest NPC	Recruter le PNJ le plus proche
+Spawn a bodyguard	Faire apparaître un garde du corps
+Squad dismissed	Escouade renvoyée
+Stay here	Restez ici
+Staying here	Ils restent ici
+The game refused the bodyguard	Le jeu a refusé le garde du corps
+The squad is full (%d)	L'escouade est pleine (%d)
+Saved %s with %d parts	%s enregistré avec %d pièces
+Auto drive	Conduite automatique
+Drive me to the waypoint	Conduis-moi au point de passage
+Driving to the waypoint	En route vers le point de passage
+Fly (W goes where the camera points)	Voler (W va où pointe la caméra)
+Delete	Supprimer
+Freeze	Geler
+Gun mode (what a shot does to the target)	Mode d'arme (ce qu'un tir fait à la cible)
+Push	Pousser
+Set on fire	Mettre le feu
+Teleport to	Se téléporter
+Spawn by name or key (type it)	Faire apparaître par nom ou clé (à taper)
+Spawned %s as a ped	%s créé comme piéton
+Spawned %s as a vehicle	%s créé comme véhicule
+Spawned %s as an object	%s créé comme objet
+The game has no model %s (ViceHook.log says why)	Le jeu n'a pas de modèle %s (ViceHook.log dit pourquoi)
+Type a model name or its 16-digit key	Tapez un nom de modèle ou sa clé à 16 chiffres
+Type a model name or its key	Tapez un nom de modèle ou sa clé
+Stunt jumps	Sauts acrobatiques
+Base jumps	Sauts en BASE jump
+Bridges to fly under	Ponts sous lesquels voler
+Knife flights	Vols sur la tranche
+Drone races	Courses de drones
+Photo spots	Lieux photo
+Discoverables	Découvertes
+Puzzles	Énigmes
+Secrets	Secrets
+Activities and strangers	Activités et inconnus
+Points of interest	Points d'intérêt
+Shops	Magasins
+Gas stations	Stations-service
+Properties	Propriétés
+Show bank (checking and savings)	Voir la banque (courant et épargne)
+Checking $%lld, savings $%lld	Courant $%lld, épargne $%lld
+Show relationship (Jason and Lucia)	Voir la relation (Jason et Lucia)
+Relationship: %d of 4	Relation : %d sur 4
+Siren	Sirène
+Lights only	Lumières seules
+Lights and sound	Lumières et son

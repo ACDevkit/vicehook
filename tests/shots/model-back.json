@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the own character again",
+   "box": [
+    0.3,
+    0.15,
+    0.4,
+    0.75
+   ],
+   "expect": "differs",
+   "from": "model-changed",
+   "min": 0.05
+  }
+ ]
+}

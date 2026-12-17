@@ -1,0 +1,39 @@
+The natives' lock after a fault, under larp, 2026-12-16: self-test part lock, with vicerpf-modloader v0.1.1's vicerpf_mods.dll (its draft, SHA-256 7914c16d3349c9a1...). Built from dc8bbfd plus the commit after it, which makes the lock part's fault certain (an unmapped position). The ViceHook loader built as dxgi.dll (G3) sat beside larp.exe: every DXGI call of the game went through it, and its ViceHookLoader.log says it loaded the mods folder's ViceHook.dll.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[20:32:53.302] ViceHook 0.13.0 (dev dc8bbfd) in <mods>
+[20:32:55.596] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[20:32:55.596] natives bound: 6820
+[20:32:55.609] pattern pin: game+0x381A110
+[20:32:55.626] pattern unpin: game+0x205D410
+[20:32:55.641] pattern script_call: game+0x3DE1F10
+[20:32:55.653] pattern newobj: game+0x7CD470
+[20:32:55.664] pattern young_space: game+0xABCE178
+[20:32:55.664] pattern old_space: game+0xABCE1E8
+[20:32:55.692] pattern autosave_job: game+0x78B2680
+[20:32:55.798] tick on PLAYER_PED_ID at game+0x4504480
+[20:32:56.309] plugin ViceHookConformance.asi loaded
+[20:32:56.432] plugin ViceMenu.asi loaded
+[20:33:46.239] selftest: waiting for the player ped
+[20:33:46.239] selftest: player ped found, checking in 15 s
+[20:33:46.255] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[20:34:03.293] selftest PASS: lock: a native that faults holding the natives' lock gives it back, and the game keeps running (the native faulted; the lock was given back; 50 frames in the 2 s after)
+[20:34:03.293] selftest PASS: lock: natives answer after it (player at -5.4 -938.1 193.5)
+[20:34:03.293] selftest: done (part): 2 PASS, 0 FAIL; ViceHook 0.13.0 dev dc8bbfd; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[20:34:03.293] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

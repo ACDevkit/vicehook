@@ -17,7 +17,7 @@ import csv
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 M64 = (1 << 64) - 1
 
@@ -69,7 +69,13 @@ for n, k in [("player_story000_00", 0x6B13B6B43F959856), ("prop_am_gurney_01a", 
     assert name64(n) == k, (n, hex(name64(n)))
 
 VEH = re.compile(r"^levels\.rpf/levels/americas/vehicles/vehicles_((?!mods)[a-z0-9_-]+)\.rpf/([a-z0-9]+)\.zft$")
-PROP = re.compile(r"^levels\.rpf/levels/americas/props/([a-z0-9_]+)/([a-z0-9_]+)\.rpf/(prop_[a-z0-9_]+)\.(zft|zdr)$")
+# Every model under props/ and vegetation/ (prop_, prefab_, mint_, veg_, rock_ ...): category, archive, name
+# The two packs the story loads (core_restofworld, shared_minigame000) hold 369 more under the same folders.
+PROP = re.compile(r"^(?:levels\.rpf|pack/[a-z0-9_]+/[a-z0-9_]+\.rpf)/levels/americas/(?:props|(vegetation))/([a-z0-9_]+)/(?:[a-z0-9_/]+/)?([a-z0-9_]+)\.rpf/([a-z0-9_]+)\.(zft|zdr)$")
+# Low-detail copies (_lod, slod_, batchlod, flatlod ...); a word match, so veg_pot_philodendron_01 stays.
+# The flat stand-ins the game draws for plants far away (veg_bush_lrg_01_imposter): models of their own, listed apart.
+CARD = re.compile(r"^levels\.rpf/levels/americas/vegetation/imposters\.rpf/([a-z0-9_]+)\.(zft|zdr)$")
+LOD = re.compile(r"(^|[_/])s?lod|lod(\d+)?(_[a-z0-9]+)?$|batch_?s?lod")
 # Ped models: the game's character kits, one per ped model: spawning one by its key makes that ped. A kit the name
 # list has no name for is listed by its key. The animal skeletons in metaped_fragments with no kit of their own
 # (a_c_alligator_01 and 46 more) are not models: the game refused each one tried (in game 2026-12-16).
@@ -98,13 +104,30 @@ def nice(s):
 
 def main(index, vehparts, looknames=None):
     vehicles, props = defaultdict(set), defaultdict(lambda: defaultdict(set))
+    seen_props, left_out = set(), Counter()
+    # Every model file under props/ and vegetation/, so the count can be checked: the rest are low-detail copies,
+    # far-away plant cards (vegetation/imposters.rpf) and collision meshes.
+    every = re.compile(r"/levels/americas/(?:props|vegetation)/.*/([a-z0-9_]+)\.(zft|zdr)$")
     with open(index, encoding="utf-8") as f:
         for line in f:
             path = line.split("\t", 1)[0]
             if m := VEH.match(path):
                 vehicles[m[1]].add(m[2])
-            elif (m := PROP.match(path)) and "lod" not in m[2] + m[3]:
-                props[m[1]][m[2]].add(m[3])
+                continue
+            if (c := CARD.match(path)) and not LOD.search(c[1]) and c[1] not in seen_props:
+                seen_props.add(c[1])
+                props["vegetation far-away cards"]["imposters"].add(c[1])
+                continue
+            if (e := every.search(path)) and not PROP.match(path):
+                left_out["other"] += 1
+            elif e and LOD.search(path.rsplit("/", 2)[1] + "/" + e[1]):
+                left_out["low-detail copies"] += 1
+            elif e and e[1].startswith("collision_"):
+                left_out["collision meshes"] += 1
+            if (m := PROP.match(path)) and not LOD.search(m[3] + "/" + m[4]) and not m[4].endswith("_hi") \
+                    and not m[4].startswith("collision_") and m[4] not in seen_props:
+                seen_props.add(m[4])  # once, in the first archive that holds it
+                props[("vegetation " if m[1] else "") + m[2]][m[3]].add(m[4])
     peds, kits = defaultdict(set), set()
     with open(index, encoding="utf-8") as f:
         for line in f:
@@ -180,6 +203,7 @@ def main(index, vehparts, looknames=None):
     print(f"vehicles {sum(map(len, vehicles.values()))} in {len(vehicles)} classes, "
           f"props {sum(len(p) for a in props.values() for p in a.values())} in {len(props)} categories, "
           f"peds {sum(map(len, peds.values()))} in {len(peds)} categories, looks {len(looks)} slots")
+    print("model files left out of props: " + ", ".join(f"{n} {k}" for k, n in sorted(left_out.items())))
 
 
 if __name__ == "__main__":

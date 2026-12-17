@@ -4,10 +4,17 @@
 
 #include "../menu/settings.h"
 #include "../menu/places.h"
+#include "../menu/loadouts.h"
+#include "../menu/hash64.h"
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
 #include "../menu/weaponlist.h"
 #include "../menu/spawnlist.h"
+#include "../menu/placelist.h"
+#include "../menu/interiornames.h"
+#include "../menu/weatherlist.h"
+#include "../menu/scenariolist.h"
+#include "../menu/interiorlabels.h"
 
 #include <set>
 
@@ -488,6 +495,92 @@ int main() {
         Ini looks = Ini::parse("[looks]\nsaved=" + saved + "\n");
         auto back = keyList(looks.get("looks", "saved"), 200);
         check(back.size() == 200 && back[0] == 0x1000 && back[199] == 0x1000 + 199, "saved looks: read back, at most 200");
+    }
+
+    {   // M12: the map's regions and activity spots (tools/placelist.py): every kind, names from the game's text, on the map
+        int named = 0, kinds[std::size(kPlaceKinds)] = {};
+        std::set<uint32_t> hashes;
+        bool onMap = true;
+        for (const MapPlace& p : kPlaces) {
+            named += p.named;
+            kinds[p.kind]++;
+            hashes.insert(p.hash);
+            onMap &= std::fabs(p.x) < 15000 && std::fabs(p.y) < 15000;
+        }
+        int regions = 0;
+        bool everyKind = true;
+        for (int k = 0; k < static_cast<int>(std::size(kinds)); k++) k < 7 ? regions += kinds[k] : everyKind &= kinds[k] > 0;
+        check(regions == 1088 && std::size(kPlaces) >= 2757 && everyKind && named >= 94 && onMap && kinds[3] == 50 && kinds[4] == 173,
+              "places: 1,088 map regions with ground, 2,757 or more with the activity spots, every kind, 94 or more named, on the map");
+        // and the interiors' names (tools/interiornames.py): sorted by key, and the one seen in game names right
+        bool sorted = true, seen = false;
+        for (size_t i = 0; i < std::size(kInteriorNames); i++) {
+            if (i) sorted &= kInteriorNames[i - 1].key < kInteriorNames[i].key;
+            seen |= kInteriorNames[i].key == 0x0D6D53BB4FF27AAAull && !strcmp(kInteriorNames[i].name, "nm04_clt_3_gf");
+        }
+        check(std::size(kInteriorNames) >= 961 && sorted && seen, "interiors: names sorted by key, nm04_clt_3_gf as seen in game");
+        // M13: the game's weather types and time-cycle presets (tools/weatherlist.py)
+        int presets = 0;
+        for (const TimecycleGroup& g : kTimecycles) presets += g.count;
+        check(std::size(kWeatherTypes) == 167 && presets >= 4500, "weather: 167 weather types (HAIL goes to a type the game lacks), 4,500 or more time-cycle presets");
+        // M18: spawn by a typed name or key: the name's key is the spawn list's (tools/spawnlist.py's name64)
+        check(vm::name64("prop_am_gurney_01a") == 0x69A90EE1885248A2ull && vm::name64("PROP_AM_GURNEY_01A") == 0x69A90EE1885248A2ull &&
+                  vm::typedModelKey(" prop_am_gurney_01a ") == 0x69A90EE1885248A2ull &&
+                  vm::typedModelKey("0x69A90EE1885248A2") == 0x69A90EE1885248A2ull && vm::typedModelKey("69a90ee1885248a2") == 0x69A90EE1885248A2ull &&
+                  vm::typedModelKey("") == 0,
+              "spawn by name or key: name64 as the spawn list, typed keys read");
+        {   // every name of the lists hashes to its key
+            int bad = 0;
+            for (const SpawnShelf& sh : kProps)
+                for (int g = 0; g < sh.count; g++)
+                    for (int i = 0; i < sh.groups[g].count; i++) bad += vm::name64(sh.groups[g].models[i].name) != sh.groups[g].models[i].key;
+            check(bad == 0, "spawn by name: every prop name hashes to its key");
+        }
+        // M16: loadouts in ViceMenu.ini read back as written; a bad row is counted, not read; 20 at most
+        {
+            std::vector<vm::Loadout> ls = {{"Street run", {0x63701876u, 0x29EB8AE0u}}, {"Loadout 2", {}}};
+            vm::Ini ini;
+            vm::writeLoadouts(ini, ls);
+            ini.set("loadouts", "3", "zz,12 Broken");
+            int bad = 0;
+            const auto back = vm::readLoadouts(ini, &bad);
+            check(back.size() == 2 && back[0].name == "Street run" && back[0].weapons == ls[0].weapons && back[1].weapons.empty() &&
+                      bad == 1 && vm::nextLoadoutName(ls) == "Loadout 1",
+                  "loadouts: written and read back, a bad row counted");
+            vm::Ini many;
+            for (int i = 1; i <= 25; i++) many.set("loadouts", std::to_string(i), "63701876 L" + std::to_string(i));
+            check(vm::readLoadouts(many, &bad).size() == vm::kMaxLoadouts, "loadouts: 20 at most");
+        }
+        // M18: every object model under the game's props and vegetation (tools/spawnlist.py), each once
+        {
+            std::set<uint64_t> keys;
+            int n = 0;
+            bool pack = false, plant = false;
+            for (const SpawnShelf& sh : kProps)
+                for (int g = 0; g < sh.count; g++)
+                    for (int i = 0; i < sh.groups[g].count; i++) {
+                        n++, keys.insert(sh.groups[g].models[i].key);
+                        pack |= !strcmp(sh.groups[g].models[i].name, "cvar_am_barrel_lube_01a");
+                        plant |= !strcmp(sh.groups[g].models[i].name, "veg_pot_philodendron_sml_01");
+                    }
+            check(n >= 26531 && static_cast<int>(keys.size()) == n && pack && plant,
+                  "objects: 26,531 or more object models, no key twice, pack props and philodendron in");
+        }
+        // M12: the names the game shows for its interiors, with positions (tools/interiorlabels.py)
+        {
+            std::set<std::string> names;
+            bool rusty = false;
+            for (const InteriorLabel& l : kInteriorLabels) names.insert(l.name), rusty |= !strcmp(l.name, "The Rusty Anchor");
+            check(std::size(kInteriorLabels) >= 1000 && names.size() >= 700 && rusty, "interiors: 1,000 or more named positions, 700 or more names");
+        }
+        // M14: the game's scenarios (tools/scenariolist.py), each with a name and a hash of its own
+        int scen = 0;
+        bool scenNamed = true;
+        std::set<uint32_t> scenHashes;
+        for (const ScenarioGroup& g : kScenarioGroups)
+            for (int i = 0; i < g.count; i++) scen++, scenNamed &= g.items[i].name[0] != 0, scenHashes.insert(g.items[i].hash);
+        check(scen >= 742 && std::size(kScenarioGroups) == 20 && scenNamed && static_cast<int>(scenHashes.size()) == scen,
+              "animations: 742 or more scenarios in 20 categories, each named, no hash twice");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

@@ -41,6 +41,8 @@ vh.draw = {}
 vh.ui = {}
 vh.json = {}
 vh.store = {}
+vh.audio = {}
+vh.hud = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -210,6 +212,44 @@ function vh.json.decode(text) end
 function vh.store.get(key, default) end
 function vh.store.set(key, value) end
 function vh.store.delete(key) end
+---Plays a sound file from the mod's folder (WAV, MP3, AAC, FLAC, WMA). opts: {volume = 0..1, loop = bool}.
+---@param name string
+---@param opts? {volume?: number, loop?: boolean}
+---@return integer?, string?
+function vh.audio.play(name, opts) end
+---Plays it at a place in the world: quieter with distance from the camera, silent past range metres (30 by default).
+---@param name string
+---@param pos vh.Vector
+---@param range? number
+---@param opts? {volume?: number, loop?: boolean}
+---@return integer?, string?
+function vh.audio.play_at(name, pos, range, opts) end
+---@return boolean
+function vh.audio.stop(id) end
+---@param volume number 0 to 1
+---@return boolean
+function vh.audio.volume(id, volume) end
+---The game's own objective line with your words for seconds (0 keeps it up); false when the game shows its own.
+---@return boolean
+function vh.hud.objective(text, seconds) end
+function vh.hud.objective_clear() end
+---@return string
+function vh.hud.objective_text() end
+---@return integer?
+function vh.hud.hint(body, title, seconds) end
+---@return integer?
+function vh.hud.subtitle(text, seconds) end
+---@return integer?
+function vh.hud.tip(text, seconds) end
+---@return integer?
+function vh.hud.toast(text, seconds) end
+---A button prompt (A, or E on the keyboard) with your label, until vh.hud.clear(id, "prompt").
+---@return integer?
+function vh.hud.prompt(text) end
+---@return boolean
+function vh.hud.pressed(id) end
+---@param kind "hint"|"subtitle"|"tip"|"toast"|"prompt"
+function vh.hud.clear(id, kind) end
 
 -- Every native vh.native takes by name (from natives.h).
 ---@alias vh.NativeName

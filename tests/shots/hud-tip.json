@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the test tip (the scene is drawn)",
+   "box": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

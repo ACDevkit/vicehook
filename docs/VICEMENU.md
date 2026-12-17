@@ -148,6 +148,33 @@ God mode, heal (health and all six vitals), never wanted, clear or set the wante
 ignores you, no ragdoll, invisible, unlimited stamina, fast run with a speed choice, freeze, super jump, launch up,
 bring the other protagonist to you, and show cash.
 
+Since 0.14.0 the page also has: switch to the other character, health regeneration (Normal, Off, x2, x5, x10), fill
+focus and unlimited focus, refill stamina, show wallet and stash, show bank (checking and savings), and show heat (the
+game's wanted score). The game gives the player no health back by itself on 1.0.2.1, with or without its own
+multiplier, so x2, x5 and x10 are the menu's: that many health points a second. Stash and bank come from the game's
+stats, the copy it keeps of each amount. The self-test checks each one in game. Regeneration is checked against Off,
+the stash against its own cash stack, the total against wallet + stash + checking, and heat must go back to 0 once
+the wanted level is cleared.
+
+Animations (since 0.14.0, on the Player page) has the game's own scenarios: 1,212 of them in 20 categories (sit,
+stand, lean, lie down, carry, with a prop, use an item and more, plus birds, mammals, reptiles and other animals).
+`tools/scenariolist.py` reads them from the game's scenario files, and leaves out the 187 that only start at a spot of their own (a self-test tried every one where the player stands), Mechanic among them. A scenario has no name in the files, so each one
+is named after the first anim scene it plays (scenario@sit@chair@drink@male@coreanimscene is "sit chair drink male").
+You play it where you stand, and "Stop the animation" ends it. The animal ones only play when you are that animal
+(Change model). Playing a single animation clip isn't there yet: no native of the 6,829 is known to play one.
+
+Some player values can't be read on 1.0.2.1, so the page leaves them out:
+
+- Armour: no native of the 6,829 is named for armour, and no armour value was found.
+- Training levels and criminal profile: the STAT_ID natives read a stat by its hash and scope (the bank uses them),
+  but the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so the hashes for these
+  aren't known.
+
+Show relationship gives Jason and Lucia's relationship as the game counts it, 1 to 4 ("Running on Empty (1/4)" to
+"Hot Together (4/4)"), from the native the story reads for it.
+- First person: it can be read (IS_FIRST_PERSON_CAMERA_ACTIVE). The game picks it from the active camera's type, and
+  no known native sets it.
+
 Walk on water works on foot. Nine invisible blocks follow you at the calm water level.
 
 Add cash runs the game's own `playercash` cheat. It adds $250,000, but the carried cash stops at $20,000.
@@ -181,7 +208,8 @@ the pause menu isn't held. So go back before you save there.
 ### Weapons
 
 Explosive bullets and one-shot kills work on the target you're aiming at. There's also infinite ammo with no
-reload.
+reload. Gun mode (since 0.14.0) picks what a shot does to the target: delete it, push it away, freeze it in place,
+set it on fire, or teleport you to it.
 
 Give weapons has 117 weapons by category (pistols to golf clubs), with the names the game uses. They're given the
 same way the game's own weapon cheats give them (`giveWeapon` in [PLUGINS.md](PLUGINS.md#exports)). You can give one
@@ -189,10 +217,20 @@ at a time, a whole category, or every weapon at once. Since 0.6.1 that replaces 
 aren't in any game file. Give every weapon gives the 96 on the weapon wheel (pistols to melee). The tools, sports
 items and Other are given one at a time or by category.
 
+Loadouts (since 0.14.0): "Save my weapons as a loadout" keeps the weapons you have as Loadout 1, Loadout 2 and so on,
+up to 20, under `[loadouts]` in ViceMenu.ini. Picking one gives you each of its weapons you don't have. There are
+four presets too: Street (a pistol, an SMG and a melee weapon), Assault, Sniper and Heavy. A loadout doesn't take
+weapons away: the game takes a weapon by its inventory id, not by its key, and that isn't worked out yet.
+
 ### Vehicle
 
 Repair and clean, indestructible, auto repair, engine power (up to x50), speed boost, stop, jump, flip upright, fix
 tyres, open / close all doors, lock / unlock, lights, engine on, seatbelt, invisible vehicle and explode.
+
+Since 0.14.0 also: Siren (off, lights only, or lights and sound), for any vehicle with one. Fly, which turns the
+vehicle's gravity off. W moves it the way the camera points and S backs it
+up; with neither held it stays where it is. Auto drive lets the game drive you around, and "Drive me to the waypoint"
+drives you to the map waypoint.
 
 Looks covers paint 1-5, window tint, neon, wheels and rims. Options are named where the game's data names them:
 
@@ -211,9 +249,16 @@ numbered, because no part has a known name. What each one does hasn't been tried
 
 ### Spawn
 
-It has every base vehicle (325, by class), props (about 13,500, by category and pack) and peds (2,715 in 24
+It has every base vehicle (325, by class), objects (26,566 since 0.14.0, every model under the game's props and vegetation, by category and pack) and peds (2,715 in 24
 categories: ambient, service, gangs, story and mission characters, the two leads and 260 animals). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
+
+Spawn by name or key (since 0.14.0): type a model's name (prop_am_barrel_biohazard_01a) or its 16-digit key. A model
+of the lists spawns as what it is; any other one is tried as an object, then a ped, then a vehicle.
+
+Bodyguards (since 0.14.0, on the Spawn page): spawn one (a private security guard with a Kalinga .50) or recruit
+the nearest NPC, up to 7. They join your group, so they follow you and fight whoever fights you. Orders: follow me,
+stay here, attack what I aim at, and dismiss the squad (which deletes them).
 
 Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,
 `-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle invisible`
@@ -245,7 +290,18 @@ without `0x`. A 400 × 225 image works well. WebP needs a compatible Windows ima
 WebP file isn't there. If an image is missing, the menu looks the way it did before. Garage shows the base model.
 Restart the game after changing the files.
 
-The optional files are available in a pack by afkarxyz,
+Since 0.14.0 you can also make these files yourself from your own copy of the game, with no download:
+
+1. Install [Blender](https://www.blender.org/) and vicerpf (0.3.4 or later), and build vicerpf's archive index
+   (`vicerpf index <game>`).
+2. Run `python tools/previews.py <game> <index.tsv> <mods>\VicePreviews --vicerpf <path to vicerpf.exe>`.
+
+It draws every prop of the lists, and every vehicle the game has no picture of, from the game's own models and
+textures: 400 × 225, a three-quarter view. It takes about a second a model, so all 26,566 props take most of a
+day. Add `--only 20` for a quick try, or `--kinds vehicles` for the 47 vehicles alone. Pictures already there are
+kept. Nothing from the game is put in ViceHook's downloads: the pictures are made on your machine.
+
+The optional files are also available in a pack by afkarxyz,
 [VicePreviews.zip](https://github.com/afkarxyz/vicehook/releases/tag/VicePreviews) (121 MB), with 13,948 of them
 (every vehicle, prop and weapon). Unzip it into the mods folder.
 
@@ -262,9 +318,10 @@ It's one line per prop: `0xMODEL x y z pitch roll yaw`.
 
 ### Garage
 
-Save the vehicle you're sitting in, with the Looks you set on it here. It saves only those, for up to 10 vehicles.
-You can spawn one again with its looks, or forget it. For the whole car with every part it has, use the Garage Lua
-mod ([examples/garage/](../examples/garage/)).
+Save the vehicle you're sitting in, with every part it has (paint, wheels, trims, performance parts and the rest,
+read from the game), for up to 200 vehicles. You can spawn one again with all of them, or forget it. Since 0.14.0 it
+keeps every part, as the Garage Lua mod ([examples/garage/](../examples/garage/)) does; before, it kept only the
+Looks set through ViceMenu, for 10 vehicles.
 
 ### Story
 
@@ -290,12 +347,42 @@ or forget it. A hotkey can go to one (`Go to <name>`).
 Landmarks: 149 places by name. They're the start points of the story's missions, from the game's script data (build
 1.0.2.1, `tools/landmarks.py`). You get to them the same way as the waypoint.
 
+Places (since 0.14.0): the map's own regions, 1,088 of them, from the game's map shapes (`tools/placelist.py`): the
+state, 5 counties, 2 districts, 50 cities and towns, 173 neighbourhoods, 791 smaller areas and 66 bodies of water.
+That leaves out the 56 whose point has no ground, or ground under water (a self-test visited every one). A region's
+name hash is the joaat of `region_` and its name, so 94 of them get their name from the game's own text
+(Little Cuba, Port Gellhorn, Vice-Dale County). The files give no name for the rest, so they're listed by the region
+they lie in ("Downtown, area 1"). Then 2,190 activity spots in 15 kinds, from the shapes the game uses for them:
+stunt jumps, base jumps, bridges to fly under, knife flights, drone races, photo spots, discoverables, puzzles,
+secrets, activities and strangers, points of interest, shops, gas stations, properties and sports. The game gives a
+spot no name, so it's listed by kind and region ("Little Cuba, shop 2"). That makes 3,278 places. The menu search
+finds them all. You go to a point inside the region and the menu
+finds the ground, as for the waypoint. Also: Nearest places (the 20 closest), Back to where I was (the last 20
+teleports), and Go to coordinates (type x y and an optional z, in whole metres). The 35 regions outside every county
+lie on the open sea around the map. A place's point is inside its region and, for land, outside every body of water.
+
+Interiors: the game's own, about 2,590 of them on 1.0.2.1, by kind (clothes shops, apartments, warehouses...). The menu
+reads them from the game's interior pool the first time you open the page, the same fields the game's own
+GET_INTERIOR_LOCATION_AND_NAMEHASH reads: the position and the name64 of the name (nm04_clt_3_gf). It doesn't call
+that native, which hangs the game on an interior the pool no longer holds. A byte pattern finds the pool; on a build
+where it isn't found, the page is empty and the log says so. The names come from
+`tools/interiornames.py` (the interior definitions in the game's files and vicerpf's name list); one with no known
+name is shown by its key. You go in at the interior's position once the game has it loaded. An interior also gets the name the
+game shows for it ("The Rusty Anchor"), from the nearest of 1,119 named positions in the game's
+locationnamelookups.meta (`tools/interiorlabels.py`, 735 names).
+
 ### Time, Weather, World, Misc
 
 - Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion). Since 0.12.0 this page is a Lua mod built into
   ViceMenu (Lua mods lists it as Time). It keeps its three settings in `scripts\time\store.json`, and moves them there
   from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
-- Weather: eleven weather types, keep the weather, back to normal, rain, wind speed.
+- Weather: eleven weather types, keep the weather, back to normal, rain, wind speed. Since 0.14.0 also every weather
+  type of the game's weather.xml that it can set (167 of 168: HAIL is sent on to AM_Hail, which the game doesn't
+  have), its 4,591 time-cycle presets by file, a lightning flash, thermal vision, night vision and waves. Thermal vision is a
+  native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads. Night vision is the game's own
+  night-vision look, its time-cycle preset EquipmentNightVision (the native that would set it starts an effect this
+  build's data doesn't have). There is no snow on 1.0.2.1: no weather type has it, and the game doesn't ship the
+  fallen-snow coverage its snow settings point to, so writing the snow level drew nothing in game.
 - World: traffic and pedestrian density, no random police / trains / boats, pedestrians flee, gravity, clear the
   area, explosion ahead.
 - Misc: show position, speedometer, clear screen effects, next radio track, stop camera shake, log position, language

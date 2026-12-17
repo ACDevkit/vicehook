@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the objective line at the bottom with the test words (the scene is drawn)",
+   "box": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

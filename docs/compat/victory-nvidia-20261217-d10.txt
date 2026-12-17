@@ -1,0 +1,786 @@
+D10: ViceHook beside VISE (its loader beside the layer's program), Chiev VI's ScriptHook VI fork, Menyoo DX12 (trainer build, mods folder) and GrandTheftMenu, one boot each, self-test part keys at 34a0868 under victory-nvidia, 2026-12-17. Runs in this order: VISE, ScriptHook VI fork, Menyoo DX12, GrandTheftMenu
+
+Changes to checks after they failed: tests/test-changes.md in the repo.
+
+== Summary over the runs (tools/runsummary.py)
+runs: 1
+  d10-vise-victory-nvidia-keys-20261217-072741-run1: selftest: done (part): 19 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 34a0868; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+strict: 55 passed in every run
+accepted: 0 passed in every run under a looser rule
+failed: 0 in every run
+flaky: 0 (not the same in every run)
+
+== Run 1: d10-gtm-victory-nvidia-keys-20261217-074117-run1
+build: commit 34a0868; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (36 region checks, tools/shotcheck.py)
+shot PASS keys-main: the menu's header (100.0% drawn)
+shot PASS keys-main: the menu's rows (100.0% drawn)
+shot PASS keys-main: a long list (the main page's rows reach this far) (100.0% drawn)
+shot PASS keys-main: nothing at the right (0.0% drawn)
+shot PASS keys-page-00: the menu's header (100.0% drawn)
+shot PASS keys-page-00: another page than the main page (53.9% differs from keys-main)
+shot PASS keys-page-01: the menu's header (100.0% drawn)
+shot PASS keys-page-01: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-02: the menu's header (100.0% drawn)
+shot PASS keys-page-02: another page than the main page (13.3% differs from keys-main)
+shot PASS keys-page-03: the menu's header (100.0% drawn)
+shot PASS keys-page-03: another page than the main page (7.5% differs from keys-main)
+shot PASS keys-page-04: the menu's header (100.0% drawn)
+shot PASS keys-page-04: another page than the main page (7.3% differs from keys-main)
+shot PASS keys-page-05: the menu's header (100.0% drawn)
+shot PASS keys-page-05: another page than the main page (14.9% differs from keys-main)
+shot PASS keys-page-06: the menu's header (100.0% drawn)
+shot PASS keys-page-06: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-07: the menu's header (100.0% drawn)
+shot PASS keys-page-07: another page than the main page (54.0% differs from keys-main)
+shot PASS keys-page-08: the menu's header (100.0% drawn)
+shot PASS keys-page-08: another page than the main page (7.6% differs from keys-main)
+shot PASS keys-page-09: the menu's header (100.0% drawn)
+shot PASS keys-page-09: another page than the main page (9.3% differs from keys-main)
+shot PASS keys-page-10: the menu's header (100.0% drawn)
+shot PASS keys-page-10: another page than the main page (8.1% differs from keys-main)
+shot PASS keys-page-11: the menu's header (100.0% drawn)
+shot PASS keys-page-11: another page than the main page (11.3% differs from keys-main)
+shot PASS keys-page-12: the menu's header (100.0% drawn)
+shot PASS keys-page-12: another page than the main page (39.4% differs from keys-main)
+shot PASS keys-page-13: the menu's header (100.0% drawn)
+shot PASS keys-page-13: another page than the main page (54.1% differs from keys-main)
+shot PASS keys-page-14: the menu's header (100.0% drawn)
+shot PASS keys-page-14: another page than the main page (10.0% differs from keys-main)
+shot PASS keys-page-15: the menu's header (100.0% drawn)
+shot PASS keys-page-15: another page than the main page (11.1% differs from keys-main)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[07:41:20.427] ViceHook 0.13.0 (dev 34a0868) in <mods>
+[07:41:20.428] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[07:41:21.461] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[07:41:21.461] natives bound: 6820
+[07:41:22.334] plugin ViceMenu.asi loaded
+[07:41:50.039] selftest: waiting for the player ped
+[07:41:50.039] selftest: player ped found, checking in 15 s
+[07:41:50.051] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[07:41:50.051] selftest: the start: 12:00, weather sunny
+[07:42:05.170] selftest: press press-1 F4
+[07:42:05.186] pipe: key F4: key: pressed for 150 ms
+[07:42:05.676] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[07:42:05.676] selftest: picture keys-main overlay
+[07:42:06.208] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[07:42:06.208] selftest: press press-2 ENTER
+[07:42:06.447] pipe: key ENTER: key: pressed for 150 ms
+[07:42:06.846] selftest: picture keys-page-00 overlay
+[07:42:07.532] selftest: press press-3 BACK
+[07:42:07.783] pipe: key BACK: key: pressed for 150 ms
+[07:42:08.269] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[07:42:08.269] selftest: press press-4 DOWN
+[07:42:08.306] pipe: key DOWN: key: pressed for 150 ms
+[07:42:08.749] selftest: press press-5 ENTER
+[07:42:08.827] pipe: key ENTER: key: pressed for 150 ms
+[07:42:09.275] selftest: picture keys-page-01 overlay
+[07:42:09.820] selftest: press press-6 BACK
+[07:42:10.057] pipe: key BACK: key: pressed for 150 ms
+[07:42:10.432] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[07:42:10.433] selftest: press press-7 DOWN
+[07:42:10.574] pipe: key DOWN: key: pressed for 150 ms
+[07:42:10.934] selftest: press press-8 ENTER
+[07:42:11.098] pipe: key ENTER: key: pressed for 150 ms
+[07:42:12.119] selftest: picture keys-page-02 overlay
+[07:42:12.609] selftest: press press-9 BACK
+[07:42:12.858] pipe: key BACK: key: pressed for 150 ms
+[07:42:13.175] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[07:42:13.175] selftest: press press-10 DOWN
+[07:42:13.378] pipe: key DOWN: key: pressed for 150 ms
+[07:42:13.622] selftest: press press-11 ENTER
+[07:42:13.640] pipe: key ENTER: key: pressed for 150 ms
+[07:42:14.032] selftest: picture keys-page-03 overlay
+[07:42:15.343] selftest: press press-12 BACK
+[07:42:15.595] pipe: key BACK: key: pressed for 150 ms
+[07:42:16.129] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[07:42:16.129] selftest: press press-13 DOWN
+[07:42:16.376] pipe: key DOWN: key: pressed for 150 ms
+[07:42:16.958] selftest: press press-14 ENTER
+[07:42:17.158] pipe: key ENTER: key: pressed for 150 ms
+[07:42:17.714] selftest: picture keys-page-04 overlay
+[07:42:18.563] selftest: press press-15 BACK
+[07:42:18.817] pipe: key BACK: key: pressed for 150 ms
+[07:42:19.278] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[07:42:19.278] selftest: press press-16 DOWN
+[07:42:19.352] pipe: key DOWN: key: pressed for 150 ms
+[07:42:19.802] selftest: press press-17 ENTER
+[07:42:20.162] pipe: key ENTER: key: pressed for 150 ms
+[07:42:20.653] selftest: picture keys-page-05 overlay
+[07:42:21.401] selftest: press press-18 BACK
+[07:42:21.637] pipe: key BACK: key: pressed for 150 ms
+[07:42:22.227] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[07:42:22.227] selftest: press press-19 DOWN
+[07:42:22.422] pipe: key DOWN: key: pressed for 150 ms
+[07:42:22.928] selftest: press press-20 ENTER
+[07:42:22.944] pipe: key ENTER: key: pressed for 150 ms
+[07:42:23.443] selftest: picture keys-page-06 overlay
+[07:42:24.305] selftest: press press-21 BACK
+[07:42:24.418] pipe: key BACK: key: pressed for 150 ms
+[07:42:24.939] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[07:42:24.939] selftest: press press-22 DOWN
+[07:42:24.942] pipe: key DOWN: key: pressed for 150 ms
+[07:42:25.465] selftest: press press-23 ENTER
+[07:42:25.723] pipe: key ENTER: key: pressed for 150 ms
+[07:42:26.158] selftest: picture keys-page-07 overlay
+[07:42:27.079] selftest: press press-24 BACK
+[07:42:27.313] pipe: key BACK: key: pressed for 150 ms
+[07:42:27.716] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / The Time mod isn't running: ViceMenu > Lua mods says why 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[07:42:27.716] selftest: press press-25 DOWN
+[07:42:27.833] pipe: key DOWN: key: pressed for 150 ms
+[07:42:28.488] selftest: press press-26 ENTER
+[07:42:28.615] pipe: key ENTER: key: pressed for 150 ms
+[07:42:29.108] selftest: picture keys-page-08 overlay
+[07:42:30.032] selftest: press press-27 BACK
+[07:42:30.076] pipe: key BACK: key: pressed for 150 ms
+[07:42:30.597] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[07:42:30.597] selftest: press press-28 DOWN
+[07:42:30.597] pipe: key DOWN: key: pressed for 150 ms
+[07:42:31.117] selftest: press press-29 ENTER
+[07:42:31.118] pipe: key ENTER: key: pressed for 150 ms
+[07:42:31.637] selftest: picture keys-page-09 overlay
+[07:42:32.405] selftest: press press-30 BACK
+[07:42:32.615] pipe: key BACK: key: pressed for 150 ms
+[07:42:33.168] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[07:42:33.169] selftest: press press-31 DOWN
+[07:42:33.393] pipe: key DOWN: key: pressed for 150 ms
+[07:42:33.915] selftest: press press-32 ENTER
+[07:42:33.918] pipe: key ENTER: key: pressed for 150 ms
+[07:42:34.426] selftest: picture keys-page-10 overlay
+[07:42:35.225] selftest: press press-33 BACK
+[07:42:35.402] pipe: key BACK: key: pressed for 150 ms
+[07:42:35.903] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[07:42:35.903] selftest: press press-34 DOWN
+[07:42:35.922] pipe: key DOWN: key: pressed for 150 ms
+[07:42:36.417] selftest: press press-35 ENTER
+[07:42:36.444] pipe: key ENTER: key: pressed for 150 ms
+[07:42:36.996] selftest: picture keys-page-11 overlay
+[07:42:37.975] selftest: press press-36 BACK
+[07:42:38.208] pipe: key BACK: key: pressed for 150 ms
+[07:42:38.834] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[07:42:38.834] selftest: press press-37 DOWN
+[07:42:38.991] pipe: key DOWN: key: pressed for 150 ms
+[07:42:39.510] selftest: press press-38 ENTER
+[07:42:39.512] pipe: key ENTER: key: pressed for 150 ms
+[07:42:40.039] selftest: picture keys-page-12 overlay
+[07:42:41.020] selftest: press press-39 BACK
+[07:42:41.209] pipe: key BACK: key: pressed for 150 ms
+[07:42:41.676] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[07:42:41.676] selftest: press press-40 DOWN
+[07:42:41.731] pipe: key DOWN: key: pressed for 150 ms
+[07:42:42.204] selftest: press press-41 ENTER
+[07:42:42.250] pipe: key ENTER: key: pressed for 150 ms
+[07:42:42.731] selftest: picture keys-page-13 overlay
+[07:42:43.527] selftest: press press-42 BACK
+[07:42:43.693] pipe: key BACK: key: pressed for 150 ms
+[07:42:44.218] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[07:42:44.218] selftest: press press-43 DOWN
+[07:42:44.474] pipe: key DOWN: key: pressed for 150 ms
+[07:42:45.078] selftest: press press-44 ENTER
+[07:42:45.256] pipe: key ENTER: key: pressed for 150 ms
+[07:42:45.756] selftest: picture keys-page-14 overlay
+[07:42:46.618] selftest: press press-45 BACK
+[07:42:46.731] pipe: key BACK: key: pressed for 150 ms
+[07:42:47.241] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[07:42:47.241] selftest: press press-46 DOWN
+[07:42:47.250] pipe: key DOWN: key: pressed for 150 ms
+[07:42:47.754] selftest: press press-47 ENTER
+[07:42:47.772] pipe: key ENTER: key: pressed for 150 ms
+[07:42:48.264] selftest: picture keys-page-15 overlay
+[07:42:49.187] selftest: press press-48 BACK
+[07:42:49.231] pipe: key BACK: key: pressed for 150 ms
+[07:42:49.748] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.13.0 dev 34a0868 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[07:42:49.748] selftest: press press-49 F4
+[07:42:50.206] pipe: key F4: key: pressed for 150 ms
+[07:42:50.768] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[07:42:50.768] selftest: done (part): 19 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 34a0868; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[07:42:50.768] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== Run 2: d10-menyoo-victory-nvidia-keys-20261217-073654-run1
+build: commit 34a0868; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (36 region checks, tools/shotcheck.py)
+shot PASS keys-main: the menu's header (100.0% drawn)
+shot PASS keys-main: the menu's rows (100.0% drawn)
+shot PASS keys-main: a long list (the main page's rows reach this far) (100.0% drawn)
+shot PASS keys-main: nothing at the right (0.0% drawn)
+shot PASS keys-page-00: the menu's header (100.0% drawn)
+shot PASS keys-page-00: another page than the main page (53.9% differs from keys-main)
+shot PASS keys-page-01: the menu's header (100.0% drawn)
+shot PASS keys-page-01: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-02: the menu's header (100.0% drawn)
+shot PASS keys-page-02: another page than the main page (13.3% differs from keys-main)
+shot PASS keys-page-03: the menu's header (100.0% drawn)
+shot PASS keys-page-03: another page than the main page (7.5% differs from keys-main)
+shot PASS keys-page-04: the menu's header (100.0% drawn)
+shot PASS keys-page-04: another page than the main page (7.3% differs from keys-main)
+shot PASS keys-page-05: the menu's header (100.0% drawn)
+shot PASS keys-page-05: another page than the main page (14.9% differs from keys-main)
+shot PASS keys-page-06: the menu's header (100.0% drawn)
+shot PASS keys-page-06: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-07: the menu's header (100.0% drawn)
+shot PASS keys-page-07: another page than the main page (54.0% differs from keys-main)
+shot PASS keys-page-08: the menu's header (100.0% drawn)
+shot PASS keys-page-08: another page than the main page (7.6% differs from keys-main)
+shot PASS keys-page-09: the menu's header (100.0% drawn)
+shot PASS keys-page-09: another page than the main page (9.3% differs from keys-main)
+shot PASS keys-page-10: the menu's header (100.0% drawn)
+shot PASS keys-page-10: another page than the main page (8.1% differs from keys-main)
+shot PASS keys-page-11: the menu's header (100.0% drawn)
+shot PASS keys-page-11: another page than the main page (11.3% differs from keys-main)
+shot PASS keys-page-12: the menu's header (100.0% drawn)
+shot PASS keys-page-12: another page than the main page (39.4% differs from keys-main)
+shot PASS keys-page-13: the menu's header (100.0% drawn)
+shot PASS keys-page-13: another page than the main page (54.1% differs from keys-main)
+shot PASS keys-page-14: the menu's header (100.0% drawn)
+shot PASS keys-page-14: another page than the main page (10.0% differs from keys-main)
+shot PASS keys-page-15: the menu's header (100.0% drawn)
+shot PASS keys-page-15: another page than the main page (11.1% differs from keys-main)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[07:36:57.863] ViceHook 0.13.0 (dev 34a0868) in <mods>
+[07:36:57.864] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[07:36:58.803] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[07:36:58.803] natives bound: 6820
+[07:36:59.758] plugin ViceMenu.asi loaded
+[07:37:27.412] selftest: waiting for the player ped
+[07:37:27.412] selftest: player ped found, checking in 15 s
+[07:37:27.427] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[07:37:27.427] selftest: the start: 12:00, weather sunny
+[07:37:42.570] selftest: press press-1 F4
+[07:37:42.678] pipe: key F4: key: pressed for 150 ms
+[07:37:43.090] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[07:37:43.090] selftest: picture keys-main overlay
+[07:37:43.680] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[07:37:43.680] selftest: press press-2 ENTER
+[07:37:43.913] pipe: key ENTER: key: pressed for 150 ms
+[07:37:44.288] selftest: picture keys-page-00 overlay
+[07:37:45.111] selftest: press press-3 BACK
+[07:37:45.370] pipe: key BACK: key: pressed for 150 ms
+[07:37:45.771] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[07:37:45.771] selftest: press press-4 DOWN
+[07:37:45.891] pipe: key DOWN: key: pressed for 150 ms
+[07:37:46.285] selftest: press press-5 ENTER
+[07:37:46.415] pipe: key ENTER: key: pressed for 150 ms
+[07:37:46.771] selftest: picture keys-page-01 overlay
+[07:37:47.524] selftest: press press-6 BACK
+[07:37:47.786] pipe: key BACK: key: pressed for 150 ms
+[07:37:48.025] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[07:37:48.025] selftest: press press-7 DOWN
+[07:37:48.043] pipe: key DOWN: key: pressed for 150 ms
+[07:37:48.354] selftest: press press-8 ENTER
+[07:37:48.566] pipe: key ENTER: key: pressed for 150 ms
+[07:37:48.847] selftest: picture keys-page-02 overlay
+[07:37:49.522] selftest: press press-9 BACK
+[07:37:49.774] pipe: key BACK: key: pressed for 150 ms
+[07:37:50.698] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[07:37:50.698] selftest: press press-10 DOWN
+[07:37:50.821] pipe: key DOWN: key: pressed for 150 ms
+[07:37:51.277] selftest: press press-11 ENTER
+[07:37:51.355] pipe: key ENTER: key: pressed for 150 ms
+[07:37:51.818] selftest: picture keys-page-03 overlay
+[07:37:52.637] selftest: press press-12 BACK
+[07:37:52.677] pipe: key BACK: key: pressed for 150 ms
+[07:37:53.182] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[07:37:53.182] selftest: press press-13 DOWN
+[07:37:53.198] pipe: key DOWN: key: pressed for 150 ms
+[07:37:53.700] selftest: press press-14 ENTER
+[07:37:53.721] pipe: key ENTER: key: pressed for 150 ms
+[07:37:54.204] selftest: picture keys-page-04 overlay
+[07:37:54.955] selftest: press press-15 BACK
+[07:37:55.197] pipe: key BACK: key: pressed for 150 ms
+[07:37:55.732] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[07:37:55.732] selftest: press press-16 DOWN
+[07:37:55.984] pipe: key DOWN: key: pressed for 150 ms
+[07:37:56.509] selftest: press press-17 ENTER
+[07:37:56.759] pipe: key ENTER: key: pressed for 150 ms
+[07:37:57.309] selftest: picture keys-page-05 overlay
+[07:37:57.950] selftest: press press-18 BACK
+[07:37:58.171] pipe: key BACK: key: pressed for 150 ms
+[07:37:58.580] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[07:37:58.580] selftest: press press-19 DOWN
+[07:37:58.695] pipe: key DOWN: key: pressed for 150 ms
+[07:37:59.086] selftest: press press-20 ENTER
+[07:37:59.213] pipe: key ENTER: key: pressed for 150 ms
+[07:37:59.647] selftest: picture keys-page-06 overlay
+[07:38:00.367] selftest: press press-21 BACK
+[07:38:00.564] pipe: key BACK: key: pressed for 150 ms
+[07:38:01.094] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[07:38:01.094] selftest: press press-22 DOWN
+[07:38:01.343] pipe: key DOWN: key: pressed for 150 ms
+[07:38:01.909] selftest: press press-23 ENTER
+[07:38:02.127] pipe: key ENTER: key: pressed for 150 ms
+[07:38:02.641] selftest: picture keys-page-07 overlay
+[07:38:03.413] selftest: press press-24 BACK
+[07:38:03.599] pipe: key BACK: key: pressed for 150 ms
+[07:38:04.100] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / The Time mod isn't running: ViceMenu > Lua mods says why 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[07:38:04.100] selftest: press press-25 DOWN
+[07:38:04.120] pipe: key DOWN: key: pressed for 150 ms
+[07:38:04.604] selftest: press press-26 ENTER
+[07:38:04.640] pipe: key ENTER: key: pressed for 150 ms
+[07:38:05.215] selftest: picture keys-page-08 overlay
+[07:38:06.116] selftest: press press-27 BACK
+[07:38:06.303] pipe: key BACK: key: pressed for 150 ms
+[07:38:06.756] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[07:38:06.756] selftest: press press-28 DOWN
+[07:38:06.823] pipe: key DOWN: key: pressed for 150 ms
+[07:38:07.289] selftest: press press-29 ENTER
+[07:38:07.342] pipe: key ENTER: key: pressed for 150 ms
+[07:38:07.796] selftest: picture keys-page-09 overlay
+[07:38:08.586] selftest: press press-30 BACK
+[07:38:08.722] pipe: key BACK: key: pressed for 150 ms
+[07:38:09.209] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[07:38:09.209] selftest: press press-31 DOWN
+[07:38:09.241] pipe: key DOWN: key: pressed for 150 ms
+[07:38:09.771] selftest: press press-32 ENTER
+[07:38:10.023] pipe: key ENTER: key: pressed for 150 ms
+[07:38:10.609] selftest: picture keys-page-10 overlay
+[07:38:11.307] selftest: press press-33 BACK
+[07:38:11.550] pipe: key BACK: key: pressed for 150 ms
+[07:38:12.170] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[07:38:12.170] selftest: press press-34 DOWN
+[07:38:12.327] pipe: key DOWN: key: pressed for 150 ms
+[07:38:12.865] selftest: press press-35 ENTER
+[07:38:13.108] pipe: key ENTER: key: pressed for 150 ms
+[07:38:13.696] selftest: picture keys-page-11 overlay
+[07:38:14.376] selftest: press press-36 BACK
+[07:38:14.608] pipe: key BACK: key: pressed for 150 ms
+[07:38:15.238] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[07:38:15.238] selftest: press press-37 DOWN
+[07:38:15.388] pipe: key DOWN: key: pressed for 150 ms
+[07:38:15.873] selftest: press press-38 ENTER
+[07:38:15.907] pipe: key ENTER: key: pressed for 150 ms
+[07:38:16.436] selftest: picture keys-page-12 overlay
+[07:38:17.348] selftest: press press-39 BACK
+[07:38:17.597] pipe: key BACK: key: pressed for 150 ms
+[07:38:18.072] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[07:38:18.073] selftest: press press-40 DOWN
+[07:38:18.131] pipe: key DOWN: key: pressed for 150 ms
+[07:38:18.576] selftest: press press-41 ENTER
+[07:38:18.649] pipe: key ENTER: key: pressed for 150 ms
+[07:38:19.084] selftest: picture keys-page-13 overlay
+[07:38:19.867] selftest: press press-42 BACK
+[07:38:19.994] pipe: key BACK: key: pressed for 150 ms
+[07:38:20.479] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[07:38:20.479] selftest: press press-43 DOWN
+[07:38:20.517] pipe: key DOWN: key: pressed for 150 ms
+[07:38:21.037] selftest: press press-44 ENTER
+[07:38:21.041] pipe: key ENTER: key: pressed for 150 ms
+[07:38:21.535] selftest: picture keys-page-14 overlay
+[07:38:22.037] selftest: press press-45 BACK
+[07:38:22.278] pipe: key BACK: key: pressed for 150 ms
+[07:38:22.865] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[07:38:22.865] selftest: press press-46 DOWN
+[07:38:23.060] pipe: key DOWN: key: pressed for 150 ms
+[07:38:23.534] selftest: press press-47 ENTER
+[07:38:23.582] pipe: key ENTER: key: pressed for 150 ms
+[07:38:24.090] selftest: picture keys-page-15 overlay
+[07:38:24.867] selftest: press press-48 BACK
+[07:38:24.948] pipe: key BACK: key: pressed for 150 ms
+[07:38:25.467] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.13.0 dev 34a0868 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[07:38:25.467] selftest: press press-49 F4
+[07:38:25.468] pipe: key F4: key: pressed for 150 ms
+[07:38:25.955] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[07:38:25.955] selftest: done (part): 19 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 34a0868; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[07:38:25.955] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== Run 3: d10-shvi-victory-nvidia-keys-20261217-073215-run1
+build: commit 34a0868; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (36 region checks, tools/shotcheck.py)
+shot PASS keys-main: the menu's header (100.0% drawn)
+shot PASS keys-main: the menu's rows (100.0% drawn)
+shot PASS keys-main: a long list (the main page's rows reach this far) (100.0% drawn)
+shot PASS keys-main: nothing at the right (0.0% drawn)
+shot PASS keys-page-00: the menu's header (100.0% drawn)
+shot PASS keys-page-00: another page than the main page (53.9% differs from keys-main)
+shot PASS keys-page-01: the menu's header (100.0% drawn)
+shot PASS keys-page-01: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-02: the menu's header (100.0% drawn)
+shot PASS keys-page-02: another page than the main page (13.3% differs from keys-main)
+shot PASS keys-page-03: the menu's header (100.0% drawn)
+shot PASS keys-page-03: another page than the main page (7.5% differs from keys-main)
+shot PASS keys-page-04: the menu's header (100.0% drawn)
+shot PASS keys-page-04: another page than the main page (7.3% differs from keys-main)
+shot PASS keys-page-05: the menu's header (100.0% drawn)
+shot PASS keys-page-05: another page than the main page (14.9% differs from keys-main)
+shot PASS keys-page-06: the menu's header (100.0% drawn)
+shot PASS keys-page-06: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-07: the menu's header (100.0% drawn)
+shot PASS keys-page-07: another page than the main page (54.0% differs from keys-main)
+shot PASS keys-page-08: the menu's header (100.0% drawn)
+shot PASS keys-page-08: another page than the main page (7.6% differs from keys-main)
+shot PASS keys-page-09: the menu's header (100.0% drawn)
+shot PASS keys-page-09: another page than the main page (9.3% differs from keys-main)
+shot PASS keys-page-10: the menu's header (100.0% drawn)
+shot PASS keys-page-10: another page than the main page (8.1% differs from keys-main)
+shot PASS keys-page-11: the menu's header (100.0% drawn)
+shot PASS keys-page-11: another page than the main page (11.3% differs from keys-main)
+shot PASS keys-page-12: the menu's header (100.0% drawn)
+shot PASS keys-page-12: another page than the main page (39.4% differs from keys-main)
+shot PASS keys-page-13: the menu's header (100.0% drawn)
+shot PASS keys-page-13: another page than the main page (54.1% differs from keys-main)
+shot PASS keys-page-14: the menu's header (100.0% drawn)
+shot PASS keys-page-14: another page than the main page (10.0% differs from keys-main)
+shot PASS keys-page-15: the menu's header (100.0% drawn)
+shot PASS keys-page-15: another page than the main page (11.1% differs from keys-main)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[07:32:17.061] ViceHook 0.13.0 (dev 34a0868) in <mods>
+[07:32:17.062] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[07:32:17.429] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[07:32:17.429] natives bound: 6820
+[07:32:18.793] plugin ViceMenu.asi loaded
+[07:32:46.587] selftest: waiting for the player ped
+[07:32:46.587] selftest: player ped found, checking in 15 s
+[07:32:46.603] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[07:32:46.603] selftest: the start: 12:00, weather sunny
+[07:33:01.616] selftest: press press-1 F4
+[07:33:01.702] pipe: key F4: key: pressed for 150 ms
+[07:33:02.231] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[07:33:02.231] selftest: picture keys-main overlay
+[07:33:03.224] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[07:33:03.224] selftest: press press-2 ENTER
+[07:33:03.424] pipe: key ENTER: key: pressed for 150 ms
+[07:33:03.752] selftest: picture keys-page-00 overlay
+[07:33:04.623] selftest: press press-3 BACK
+[07:33:04.749] pipe: key BACK: key: pressed for 150 ms
+[07:33:05.181] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[07:33:05.181] selftest: press press-4 DOWN
+[07:33:05.268] pipe: key DOWN: key: pressed for 150 ms
+[07:33:05.684] selftest: press press-5 ENTER
+[07:33:05.795] pipe: key ENTER: key: pressed for 150 ms
+[07:33:06.269] selftest: picture keys-page-01 overlay
+[07:33:06.982] selftest: press press-6 BACK
+[07:33:07.230] pipe: key BACK: key: pressed for 150 ms
+[07:33:08.089] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[07:33:08.089] selftest: press press-7 DOWN
+[07:33:08.273] pipe: key DOWN: key: pressed for 150 ms
+[07:33:08.641] selftest: press press-8 ENTER
+[07:33:08.796] pipe: key ENTER: key: pressed for 150 ms
+[07:33:09.106] selftest: picture keys-page-02 overlay
+[07:33:09.956] selftest: press press-9 BACK
+[07:33:10.161] pipe: key BACK: key: pressed for 150 ms
+[07:33:11.399] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[07:33:11.400] selftest: press press-10 DOWN
+[07:33:11.464] pipe: key DOWN: key: pressed for 150 ms
+[07:33:12.000] selftest: press press-11 ENTER
+[07:33:12.248] pipe: key ENTER: key: pressed for 150 ms
+[07:33:12.700] selftest: picture keys-page-03 overlay
+[07:33:13.549] selftest: press press-12 BACK
+[07:33:13.629] pipe: key BACK: key: pressed for 150 ms
+[07:33:14.136] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[07:33:14.136] selftest: press press-13 DOWN
+[07:33:14.149] pipe: key DOWN: key: pressed for 150 ms
+[07:33:14.664] selftest: press press-14 ENTER
+[07:33:14.673] pipe: key ENTER: key: pressed for 150 ms
+[07:33:15.146] selftest: picture keys-page-04 overlay
+[07:33:15.693] selftest: press press-15 BACK
+[07:33:15.946] pipe: key BACK: key: pressed for 150 ms
+[07:33:16.481] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[07:33:16.481] selftest: press press-16 DOWN
+[07:33:17.666] pipe: key DOWN: key: pressed for 150 ms
+[07:33:18.294] selftest: press press-17 ENTER
+[07:33:18.448] pipe: key ENTER: key: pressed for 150 ms
+[07:33:18.948] selftest: picture keys-page-05 overlay
+[07:33:19.851] selftest: press press-18 BACK
+[07:33:19.923] pipe: key BACK: key: pressed for 150 ms
+[07:33:20.413] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[07:33:20.413] selftest: press press-19 DOWN
+[07:33:20.449] pipe: key DOWN: key: pressed for 150 ms
+[07:33:20.928] selftest: press press-20 ENTER
+[07:33:20.969] pipe: key ENTER: key: pressed for 150 ms
+[07:33:21.439] selftest: picture keys-page-06 overlay
+[07:33:22.208] selftest: press press-21 BACK
+[07:33:22.425] pipe: key BACK: key: pressed for 150 ms
+[07:33:22.955] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[07:33:22.955] selftest: press press-22 DOWN
+[07:33:23.206] pipe: key DOWN: key: pressed for 150 ms
+[07:33:23.689] selftest: press press-23 ENTER
+[07:33:23.724] pipe: key ENTER: key: pressed for 150 ms
+[07:33:24.204] selftest: picture keys-page-07 overlay
+[07:33:25.018] selftest: press press-24 BACK
+[07:33:25.171] pipe: key BACK: key: pressed for 150 ms
+[07:33:25.746] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / The Time mod isn't running: ViceMenu > Lua mods says why 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[07:33:25.746] selftest: press press-25 DOWN
+[07:33:25.949] pipe: key DOWN: key: pressed for 150 ms
+[07:33:26.576] selftest: press press-26 ENTER
+[07:33:26.728] pipe: key ENTER: key: pressed for 150 ms
+[07:33:27.243] selftest: picture keys-page-08 overlay
+[07:33:28.149] selftest: press press-27 BACK
+[07:33:28.201] pipe: key BACK: key: pressed for 150 ms
+[07:33:28.691] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[07:33:28.691] selftest: press press-28 DOWN
+[07:33:28.721] pipe: key DOWN: key: pressed for 150 ms
+[07:33:29.198] selftest: press press-29 ENTER
+[07:33:29.245] pipe: key ENTER: key: pressed for 150 ms
+[07:33:29.781] selftest: picture keys-page-09 overlay
+[07:33:30.706] selftest: press press-30 BACK
+[07:33:30.872] pipe: key BACK: key: pressed for 150 ms
+[07:33:31.382] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[07:33:31.382] selftest: press press-31 DOWN
+[07:33:31.405] pipe: key DOWN: key: pressed for 150 ms
+[07:33:31.888] selftest: press press-32 ENTER
+[07:33:31.927] pipe: key ENTER: key: pressed for 150 ms
+[07:33:32.453] selftest: picture keys-page-10 overlay
+[07:33:33.357] selftest: press press-33 BACK
+[07:33:33.583] pipe: key BACK: key: pressed for 150 ms
+[07:33:33.990] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[07:33:33.990] selftest: press press-34 DOWN
+[07:33:34.107] pipe: key DOWN: key: pressed for 150 ms
+[07:33:34.500] selftest: press press-35 ENTER
+[07:33:34.624] pipe: key ENTER: key: pressed for 150 ms
+[07:33:35.068] selftest: picture keys-page-11 overlay
+[07:33:35.785] selftest: press press-36 BACK
+[07:33:35.991] pipe: key BACK: key: pressed for 150 ms
+[07:33:36.471] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[07:33:36.471] selftest: press press-37 DOWN
+[07:33:36.511] pipe: key DOWN: key: pressed for 150 ms
+[07:33:37.053] selftest: press press-38 ENTER
+[07:33:37.297] pipe: key ENTER: key: pressed for 150 ms
+[07:33:37.864] selftest: picture keys-page-12 overlay
+[07:33:38.522] selftest: press press-39 BACK
+[07:33:38.771] pipe: key BACK: key: pressed for 150 ms
+[07:33:39.372] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[07:33:39.372] selftest: press press-40 DOWN
+[07:33:39.551] pipe: key DOWN: key: pressed for 150 ms
+[07:33:40.067] selftest: press press-41 ENTER
+[07:33:40.075] pipe: key ENTER: key: pressed for 150 ms
+[07:33:40.568] selftest: picture keys-page-13 overlay
+[07:33:41.079] selftest: press press-42 BACK
+[07:33:41.325] pipe: key BACK: key: pressed for 150 ms
+[07:33:41.922] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[07:33:41.922] selftest: press press-43 DOWN
+[07:33:42.108] pipe: key DOWN: key: pressed for 150 ms
+[07:33:42.614] selftest: press press-44 ENTER
+[07:33:42.630] pipe: key ENTER: key: pressed for 150 ms
+[07:33:43.130] selftest: picture keys-page-14 overlay
+[07:33:43.979] selftest: press press-45 BACK
+[07:33:44.090] pipe: key BACK: key: pressed for 150 ms
+[07:33:44.607] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[07:33:44.607] selftest: press press-46 DOWN
+[07:33:44.615] pipe: key DOWN: key: pressed for 150 ms
+[07:33:45.113] selftest: press press-47 ENTER
+[07:33:45.132] pipe: key ENTER: key: pressed for 150 ms
+[07:33:45.647] selftest: picture keys-page-15 overlay
+[07:33:46.540] selftest: press press-48 BACK
+[07:33:46.607] pipe: key BACK: key: pressed for 150 ms
+[07:33:47.080] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.13.0 dev 34a0868 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[07:33:47.080] selftest: press press-49 F4
+[07:33:47.259] pipe: key F4: key: pressed for 150 ms
+[07:33:47.716] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[07:33:47.716] selftest: done (part): 19 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 34a0868; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[07:33:47.716] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== Run 4: d10-vise-victory-nvidia-keys-20261217-072741-run1
+build: commit 34a0868; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (36 region checks, tools/shotcheck.py)
+shot PASS keys-main: the menu's header (100.0% drawn)
+shot PASS keys-main: the menu's rows (100.0% drawn)
+shot PASS keys-main: a long list (the main page's rows reach this far) (100.0% drawn)
+shot PASS keys-main: nothing at the right (0.0% drawn)
+shot PASS keys-page-00: the menu's header (100.0% drawn)
+shot PASS keys-page-00: another page than the main page (53.9% differs from keys-main)
+shot PASS keys-page-01: the menu's header (100.0% drawn)
+shot PASS keys-page-01: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-02: the menu's header (100.0% drawn)
+shot PASS keys-page-02: another page than the main page (13.3% differs from keys-main)
+shot PASS keys-page-03: the menu's header (100.0% drawn)
+shot PASS keys-page-03: another page than the main page (7.5% differs from keys-main)
+shot PASS keys-page-04: the menu's header (100.0% drawn)
+shot PASS keys-page-04: another page than the main page (7.3% differs from keys-main)
+shot PASS keys-page-05: the menu's header (100.0% drawn)
+shot PASS keys-page-05: another page than the main page (14.9% differs from keys-main)
+shot PASS keys-page-06: the menu's header (100.0% drawn)
+shot PASS keys-page-06: another page than the main page (8.6% differs from keys-main)
+shot PASS keys-page-07: the menu's header (100.0% drawn)
+shot PASS keys-page-07: another page than the main page (54.0% differs from keys-main)
+shot PASS keys-page-08: the menu's header (100.0% drawn)
+shot PASS keys-page-08: another page than the main page (7.6% differs from keys-main)
+shot PASS keys-page-09: the menu's header (100.0% drawn)
+shot PASS keys-page-09: another page than the main page (9.3% differs from keys-main)
+shot PASS keys-page-10: the menu's header (100.0% drawn)
+shot PASS keys-page-10: another page than the main page (8.1% differs from keys-main)
+shot PASS keys-page-11: the menu's header (100.0% drawn)
+shot PASS keys-page-11: another page than the main page (11.3% differs from keys-main)
+shot PASS keys-page-12: the menu's header (100.0% drawn)
+shot PASS keys-page-12: another page than the main page (39.4% differs from keys-main)
+shot PASS keys-page-13: the menu's header (100.0% drawn)
+shot PASS keys-page-13: another page than the main page (54.1% differs from keys-main)
+shot PASS keys-page-14: the menu's header (100.0% drawn)
+shot PASS keys-page-14: another page than the main page (10.0% differs from keys-main)
+shot PASS keys-page-15: the menu's header (100.0% drawn)
+shot PASS keys-page-15: another page than the main page (11.1% differs from keys-main)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[07:27:45.659] ViceHook 0.13.0 (dev 34a0868) in <mods>
+[07:27:45.660] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[07:27:46.544] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[07:27:46.544] natives bound: 6820
+[07:27:47.639] plugin ViceMenu.asi loaded
+[07:28:15.913] selftest: waiting for the player ped
+[07:28:15.913] selftest: player ped found, checking in 15 s
+[07:28:15.930] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[07:28:15.930] selftest: the start: 12:00, weather sunny
+[07:28:31.036] selftest: press press-1 F4
+[07:28:31.227] pipe: key F4: key: pressed for 150 ms
+[07:28:31.779] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[07:28:31.779] selftest: picture keys-main overlay
+[07:28:32.752] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[07:28:32.752] selftest: press press-2 ENTER
+[07:28:32.937] pipe: key ENTER: key: pressed for 150 ms
+[07:28:33.321] selftest: picture keys-page-00 overlay
+[07:28:34.354] selftest: press press-3 BACK
+[07:28:34.578] pipe: key BACK: key: pressed for 150 ms
+[07:28:34.898] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[07:28:34.899] selftest: press press-4 DOWN
+[07:28:35.098] pipe: key DOWN: key: pressed for 150 ms
+[07:28:35.409] selftest: press press-5 ENTER
+[07:28:35.619] pipe: key ENTER: key: pressed for 150 ms
+[07:28:39.207] selftest: picture keys-page-01 overlay
+[07:28:39.783] selftest: press press-6 BACK
+[07:28:40.030] pipe: key BACK: key: pressed for 150 ms
+[07:28:40.314] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[07:28:40.314] selftest: press press-7 DOWN
+[07:28:40.547] pipe: key DOWN: key: pressed for 150 ms
+[07:28:41.002] selftest: press press-8 ENTER
+[07:28:41.065] pipe: key ENTER: key: pressed for 150 ms
+[07:28:41.425] selftest: picture keys-page-02 overlay
+[07:28:42.372] selftest: press press-9 BACK
+[07:28:42.594] pipe: key BACK: key: pressed for 150 ms
+[07:28:43.144] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[07:28:43.144] selftest: press press-10 DOWN
+[07:28:43.375] pipe: key DOWN: key: pressed for 150 ms
+[07:28:43.968] selftest: press press-11 ENTER
+[07:28:44.445] pipe: key ENTER: key: pressed for 150 ms
+[07:28:45.085] selftest: picture keys-page-03 overlay
+[07:28:45.699] selftest: press press-12 BACK
+[07:28:45.953] pipe: key BACK: key: pressed for 150 ms
+[07:28:46.630] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[07:28:46.630] selftest: press press-13 DOWN
+[07:28:46.731] pipe: key DOWN: key: pressed for 150 ms
+[07:28:47.274] selftest: press press-14 ENTER
+[07:28:47.512] pipe: key ENTER: key: pressed for 150 ms
+[07:28:48.195] selftest: picture keys-page-04 overlay
+[07:28:48.858] selftest: press press-15 BACK
+[07:28:49.043] pipe: key BACK: key: pressed for 150 ms
+[07:28:49.503] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[07:28:49.503] selftest: press press-16 DOWN
+[07:28:49.563] pipe: key DOWN: key: pressed for 150 ms
+[07:28:50.064] selftest: press press-17 ENTER
+[07:28:50.082] pipe: key ENTER: key: pressed for 150 ms
+[07:28:50.544] selftest: picture keys-page-05 overlay
+[07:28:51.339] selftest: press press-18 BACK
+[07:28:51.396] pipe: key BACK: key: pressed for 150 ms
+[07:28:51.934] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[07:28:51.934] selftest: press press-19 DOWN
+[07:28:52.175] pipe: key DOWN: key: pressed for 150 ms
+[07:28:52.606] selftest: press press-20 ENTER
+[07:28:52.697] pipe: key ENTER: key: pressed for 150 ms
+[07:28:53.098] selftest: picture keys-page-06 overlay
+[07:28:53.921] selftest: press press-21 BACK
+[07:28:54.048] pipe: key BACK: key: pressed for 150 ms
+[07:28:54.569] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[07:28:54.569] selftest: press press-22 DOWN
+[07:28:54.827] pipe: key DOWN: key: pressed for 150 ms
+[07:28:55.278] selftest: press press-23 ENTER
+[07:28:55.346] pipe: key ENTER: key: pressed for 150 ms
+[07:28:55.805] selftest: picture keys-page-07 overlay
+[07:28:56.577] selftest: press press-24 BACK
+[07:28:56.665] pipe: key BACK: key: pressed for 150 ms
+[07:28:57.193] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / The Time mod isn't running: ViceMenu > Lua mods says why 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[07:28:57.193] selftest: press press-25 DOWN
+[07:28:57.444] pipe: key DOWN: key: pressed for 150 ms
+[07:28:57.918] selftest: press press-26 ENTER
+[07:28:57.962] pipe: key ENTER: key: pressed for 150 ms
+[07:28:58.427] selftest: picture keys-page-08 overlay
+[07:28:59.264] selftest: press press-27 BACK
+[07:28:59.340] pipe: key BACK: key: pressed for 150 ms
+[07:28:59.842] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[07:28:59.842] selftest: press press-28 DOWN
+[07:28:59.861] pipe: key DOWN: key: pressed for 150 ms
+[07:29:00.384] selftest: press press-29 ENTER
+[07:29:00.641] pipe: key ENTER: key: pressed for 150 ms
+[07:29:01.047] selftest: picture keys-page-09 overlay
+[07:29:02.025] selftest: press press-30 BACK
+[07:29:02.255] pipe: key BACK: key: pressed for 150 ms
+[07:29:02.655] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[07:29:02.655] selftest: press press-31 DOWN
+[07:29:02.780] pipe: key DOWN: key: pressed for 150 ms
+[07:29:03.173] selftest: press press-32 ENTER
+[07:29:03.301] pipe: key ENTER: key: pressed for 150 ms
+[07:29:03.700] selftest: picture keys-page-10 overlay
+[07:29:04.521] selftest: press press-33 BACK
+[07:29:04.747] pipe: key BACK: key: pressed for 150 ms
+[07:29:05.216] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[07:29:05.216] selftest: press press-34 DOWN
+[07:29:05.271] pipe: key DOWN: key: pressed for 150 ms
+[07:29:05.717] selftest: press press-35 ENTER
+[07:29:05.804] pipe: key ENTER: key: pressed for 150 ms
+[07:29:06.228] selftest: picture keys-page-11 overlay
+[07:29:07.063] selftest: press press-36 BACK
+[07:29:07.140] pipe: key BACK: key: pressed for 150 ms
+[07:29:07.666] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[07:29:07.666] selftest: press press-37 DOWN
+[07:29:07.920] pipe: key DOWN: key: pressed for 150 ms
+[07:29:08.386] selftest: press press-38 ENTER
+[07:29:08.443] pipe: key ENTER: key: pressed for 150 ms
+[07:29:08.878] selftest: picture keys-page-12 overlay
+[07:29:09.623] selftest: press press-39 BACK
+[07:29:09.817] pipe: key BACK: key: pressed for 150 ms
+[07:29:10.351] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[07:29:10.351] selftest: press press-40 DOWN
+[07:29:10.600] pipe: key DOWN: key: pressed for 150 ms
+[07:29:11.200] selftest: press press-41 ENTER
+[07:29:11.376] pipe: key ENTER: key: pressed for 150 ms
+[07:29:11.916] selftest: picture keys-page-13 overlay
+[07:29:12.865] selftest: press press-42 BACK
+[07:29:13.082] pipe: key BACK: key: pressed for 150 ms
+[07:29:13.572] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[07:29:13.572] selftest: press press-43 DOWN
+[07:29:13.603] pipe: key DOWN: key: pressed for 150 ms
+[07:29:14.091] selftest: press press-44 ENTER
+[07:29:14.537] pipe: key ENTER: key: pressed for 150 ms
+[07:29:15.026] selftest: picture keys-page-14 overlay
+[07:29:15.958] selftest: press press-45 BACK
+[07:29:15.992] pipe: key BACK: key: pressed for 150 ms
+[07:29:16.514] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[07:29:16.514] selftest: press press-46 DOWN
+[07:29:16.514] pipe: key DOWN: key: pressed for 150 ms
+[07:29:17.044] selftest: press press-47 ENTER
+[07:29:17.295] pipe: key ENTER: key: pressed for 150 ms
+[07:29:17.710] selftest: picture keys-page-15 overlay
+[07:29:18.552] selftest: press press-48 BACK
+[07:29:18.641] pipe: key BACK: key: pressed for 150 ms
+[07:29:19.141] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.13.0 dev 34a0868 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[07:29:19.141] selftest: press press-49 F4
+[07:29:19.164] pipe: key F4: key: pressed for 150 ms
+[07:29:19.666] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[07:29:19.666] selftest: done (part): 19 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev 34a0868; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[07:29:19.666] ViceMenu: ViceHook 0.13.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+## The other projects' own logs (first lines that say whether each started)
+
+### d10-gtm-victory-nvidia-keys-20261217-074117-run1
+
+### d10-menyoo-victory-nvidia-keys-20261217-073654-run1
+mods-menyoo_proxy.log:
+[Menyoo DX12] Loaded MenyooDX12.dll proxy v4.3.1 pid=67216 mode=iat-hook exe=<path> dll_dir=<path> chain=System32\dxgi.dll controller_support=true
+[Menyoo DX12] Input hooks active (controller_support=true): iat=[user32.dll!GetAsyncKeyState, user32.dll!GetRawInputData, kernel32.dll!GetProcAddress, xinput1_4.dll!XInputGetState, hid.dll!HidP_GetUsageValue, hid.dll!HidP_GetUsages, hid.dll
+[Menyoo DX12] Attached pid=67216 mode=iat-hook exe=<path> stuff=<path> chain=System32\dxgi.dll layers=D3D12Agility open_vk=118 (0x76) controller_support
+[Menyoo DX12] SwapChain registered: sc=0x22385B22EE0 canon=0x22385B22EE0 hwnd=0x4FA1ADE sl_q=false sl_dev=false ctxs=1
+[Menyoo DX12] SwapChain Present active — overlay ready! Press your open key (default F7) or RB + D-Pad Down.
+[Menyoo DX12] Matched target PE base=<addr> hook_installed=true status=Hook Active
+
+### d10-shvi-victory-nvidia-keys-20261217-073215-run1
+other-shvi.log:
+[07:32:17.600] ScriptHook VI core, ABI 1.10. Host game_scarlett_master.exe 0.0.0.0 (hosted start)
+[07:32:17.602] crash reports: not started: CreateProcess failed (2)
+[07:32:19.033] overlay: DXGI hooks in (Present dxgi.dll+0x19000, ResizeBuffers dxgi.dll+0x36C30, CreateSwapChainForHwnd dxgi.dll+0x2D8F0)
+[07:32:19.033] overlay: installed
+[07:32:19.606] overlay: attached (queue via creation hook) to swap chain 000001C2A10EB3B0
+[07:32:19.606] overlay: swap chain's own Present hooked as well (survives other overlays)
+
+### d10-vise-victory-nvidia-keys-20261217-072741-run1
+other-vise.log:
+[INFO] vise_core bootstrap started; root=<path>
+[INFO] loaded config from 'vise.ini': tick_hz=60 poll_interval_ms=25 log_level=INFO enable_luau_watch=false enable_overlay=false profiles_dir='profiles' plugins_dir='plugins' scripts_dir='scripts'
+[INFO] loaded native map build='1.0.2.1' entries=6829 from 'natives.1.0.2.1.json'
+[INFO] loaded profile build='1.0.2.1' executable='game_scarlett_master.exe' image_size=184995840 coff_timestamp=0x6AF783D4 from '1.0.2.1.json'
+[INFO] native map catalog load complete: files=1, entries=6829
+[INFO] matched target image: build='1.0.2.1' executable='game_scarlett_master.exe' base=<addr> image_size=184995840 coff_timestamp=0x6AF783D4

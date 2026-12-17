@@ -343,6 +343,14 @@ void cutoffTests() {
     g_faultNow = true;
     call(true), call(true);
     expect(nativeLastFault() == static_cast<int>(EXCEPTION_ACCESS_VIOLATION), "a fault is caught and reported");
+    {
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        bool where = false;
+        for (auto& l : said) where |= l.second.find("native 0x0000000000002222: faulted (0xC0000005) at ") != std::string::npos &&
+                                      l.second.find(", writing 0x0") != std::string::npos;
+        expect(where, "a fault's log line says where it was and the address written");
+    }
     g_faultNow = false;
     expect(call(true) == 7, "a success after two faults: still called");
     g_faultNow = true;
@@ -561,6 +569,64 @@ void buildTests() {
                "native remap: a moved id binds under its old id; a kept one keeps its own handler; a gone one stays unbound");
         g_natives = saved;
     }
+    {  // the natives' lock after a fault: a made-up lock of the game's shape (owner id in the top half, count at +0x10)
+        alignas(8) static uint8_t lock[0x20];
+        auto set = [](uint32_t owner, uint32_t count) {
+            *reinterpret_cast<uint64_t*>(lock) = static_cast<uint64_t>(owner) << 32 | 1;
+            *reinterpret_cast<uint32_t*>(lock + 0x10) = count;
+        };
+        auto unlock = [](uint8_t* l) {  // as the game's: one hold less, and free (owner -1) at none
+            if (--*reinterpret_cast<uint32_t*>(l + 0x10) == 0) *reinterpret_cast<uint64_t*>(l) = 0xFFFFFFFF00000000ull;
+        };
+        set(7, 2);
+        const int freed = nativeLockReleaseWith(lock, 0x10, 7, 0, unlock);
+        const bool free = *reinterpret_cast<uint64_t*>(lock) >> 32 == 0xFFFFFFFF;
+        set(7, 3);
+        const int kept = nativeLockReleaseWith(lock, 0x10, 7, 1, unlock);
+        const uint32_t left = *reinterpret_cast<uint32_t*>(lock + 0x10);
+        set(9, 2);
+        const int other = nativeLockReleaseWith(lock, 0x10, 7, 0, unlock);
+        expect(freed == 2 && free && kept == 2 && left == 1 && other == 0,
+               "natives' lock after a fault: this thread's new holds are given back, its earlier one kept, another's never");
+    }
+    {  // padPress: slot 0 reads as a pad with the buttons down for the time given, even with no pad there
+        auto none = [](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; };
+        DWORD(WINAPI * noneW)(DWORD, XINPUT_STATE*) = none;
+        XINPUT_STATE s{};
+        const DWORD before = inputPadHookForTest(0, &s, reinterpret_cast<void*>(noneW));
+        padPress(XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN, 300);
+        const DWORD during = inputPadHookForTest(0, &s, reinterpret_cast<void*>(noneW));
+        const WORD buttons = s.Gamepad.wButtons;
+        XINPUT_STATE s1{};
+        const DWORD other = inputPadHookForTest(1, &s1, reinterpret_cast<void*>(noneW));
+        Sleep(400);
+        XINPUT_STATE s2{};
+        const DWORD after = inputPadHookForTest(0, &s2, reinterpret_cast<void*>(noneW));
+        expect(before == ERROR_DEVICE_NOT_CONNECTED && during == ERROR_SUCCESS &&
+                   buttons == (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN) && other == ERROR_DEVICE_NOT_CONNECTED &&
+                   after == ERROR_SUCCESS && s2.Gamepad.wButtons == 0,
+               "pad press: slot 0 reads A and down for 300 ms with no pad there, then a pad with nothing pressed (so the "
+               "layer keeps polling it); other slots never");
+        padPressSay();
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        bool readOnce = false;
+        for (auto& l : said) readOnce |= l.second.find("pad press over: the layer read XInput slot 0 1 times and SDL buttons 0 times") != std::string::npos;
+        expect(readOnce, "pad press: once over, the log says how often the layer read the pad meanwhile (once here)");
+        std::string said2;
+        bool ok2 = false;
+        expect(consolePress("pad connect", &said2, &ok2) && ok2 && said2.find("connected pad") != std::string::npos,
+               "pad CONNECT: answered, slot 0 a connected pad from then on");
+        keyPress(VK_F4, 200);
+        const bool held = keyPressedNow(VK_F4) && !keyPressedNow(VK_F5) && padPressedNow() == 0;
+        Sleep(300);
+        expect(held && !keyPressedNow(VK_F4) && !keyPressedNow(0) && !keyPressedNow(300),
+               "key press: F4 reads as down for 200 ms, then not; other keys never");
+        keyPress(VK_F6, 50);
+        Sleep(120);  // the press is over before any poll looked
+        const bool late = keyPressedPoll(VK_F6), then = keyPressedPoll(VK_F6);
+        expect(late && !then, "key press: one no poll saw in time reads as down to the next poll once, then up");
+    }
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit
     snprintf(want, sizeof(want), "%d.%d.%d dev unknown", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF,
@@ -750,6 +816,12 @@ void pipeTests() {
     expect(first.rfind("{\"ok\":true,\"lines\":[", 0) == 0 && first.find("PLAYER_PED_ID") != std::string::npos,
            "pipe: a console line in, its output as one JSON line out");
     expect(third.rfind("{\"ok\":false", 0) == 0, "pipe: an unknown command answers ok false");
+    // pad and key answer with no tick at all, as when the pause menu holds the scripts
+    got = pipeAsk(name, "key F7 300\npad A 300\nkey NOSUCHKEY\n", 3);
+    const bool held = keyPressedNow(VK_F7) && (padPressedNow() & XINPUT_GAMEPAD_A);
+    printf("  %s", got.c_str());
+    expect(held && got.find("{\"ok\":true,\"lines\":[\"key: pressed for 300 ms\"]}\n{\"ok\":true,\"lines\":[\"pad: pressed for 300 ms\"]}\n{\"ok\":false") == 0,
+           "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
 }
 
 void memoryTests() {
@@ -773,7 +845,7 @@ void memoryTests() {
 
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
-const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680};
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -911,6 +983,54 @@ int report(const wchar_t* exe, const wchar_t* json, const wchar_t* ids) {
     return 0;
 }
 
+// Sound (audio.cpp): the distance rule, the refusals, and a real play at volume 0 when this machine has a sound device
+void audioTests() {
+    expect(audioGain(0, 20) == 1 && audioGain(5, 20) == 0.75f && audioGain(10, 20) == 0.5f && audioGain(20, 20) == 0 &&
+               audioGain(40, 20) == 0,
+           "audio: play_at's volume falls in a straight line to silence at its range");
+    char why[128] = "";
+    const int none = audioPlay(L"C:\\no\\such\\file.wav", 1, FALSE);
+    audioError(why, sizeof(why));
+    expect(none == 0 && !strcmp(why, "no such file"), "audio: a file that isn't there gives 0, and audioError says why");
+    expect(audioPlay(nullptr, 1, FALSE) == 0 && audioStop(12345) == FALSE && audioVolume(12345, 1) == FALSE &&
+               audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE,
+           "audio: no path, and an id that isn't a sound, are refused");
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring wav = std::wstring(tmp) + L"vh-selftest-tone.wav";
+    if (FILE* f = _wfopen(wav.c_str(), L"wb")) {  // 0.2 s of 440 Hz, 22,050 Hz mono 16-bit
+        std::vector<int16_t> pcm(4410);
+        for (size_t i = 0; i < pcm.size(); i++) pcm[i] = static_cast<int16_t>(8000 * sin(6.283185307 * 440 * i / 22050.0));
+        const uint32_t data = static_cast<uint32_t>(pcm.size() * 2), riff = 36 + data, fmtLen = 16, rate = 22050, bps = 44100;
+        const uint16_t tag = 1, ch = 1, align = 2, bits = 16;
+        fwrite("RIFF", 1, 4, f), fwrite(&riff, 4, 1, f), fwrite("WAVEfmt ", 1, 8, f), fwrite(&fmtLen, 4, 1, f);
+        fwrite(&tag, 2, 1, f), fwrite(&ch, 2, 1, f), fwrite(&rate, 4, 1, f), fwrite(&bps, 4, 1, f);
+        fwrite(&align, 2, 1, f), fwrite(&bits, 2, 1, f), fwrite("data", 1, 4, f), fwrite(&data, 4, 1, f);
+        fwrite(pcm.data(), 2, pcm.size(), f), fclose(f);
+    }
+    const Vector3 there{10, 0, 0};
+    expect(audioPlayAt(wav.c_str(), there, 0, 1, FALSE) == 0, "audio: audioPlayAt with a range of 0 is refused");
+    const int id = audioPlay(wav.c_str(), 0, FALSE);
+    if (!id) {  // a CI runner without a sound device
+        audioError(why, sizeof(why));
+        printf("skip audio: a real play (%s)\n", why);
+        DeleteFileW(wav.c_str());
+        return;
+    }
+    uint64_t played = 0;
+    float vol = -1;
+    for (int i = 0; i < 100 && played == 0; i++) Sleep(20), audioState(id, &played, &vol);
+    expect(played > 0 && vol == 0, "audio: a WAV decodes and plays (samples played)");
+    for (int i = 0; i < 100 && audioPlaying(id) == 1; i++) Sleep(20);
+    expect(audioPlaying(id) == 0, "audio: a sound played once is done after it");
+    const int at = audioPlayAt(wav.c_str(), there, 20, 1, TRUE);
+    float atVol = -1;
+    audioState(at, nullptr, &atVol);
+    expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
+    expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
+    DeleteFileW(wav.c_str());
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -924,6 +1044,7 @@ int wmain(int argc, wchar_t** argv) {
     eventTests();
     memoryTests();
     pipeTests();
+    audioTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
@@ -931,7 +1052,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 7 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 29 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
@@ -982,7 +1103,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "7 of 7 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "29 of 29 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
@@ -1011,6 +1132,13 @@ int wmain(int argc, wchar_t** argv) {
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].
         expect(heapAsWas(), "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
+        {
+            uint32_t owner = 0, count = 0;
+            const bool read = nativeLockOffsets(g_base + 0x4B40, &owner, &count);
+            char what[128];
+            snprintf(what, sizeof(what), "the natives' lock function says: owner id at game block +0x%X, count at +0x%X", owner, count);
+            expect(read && owner == 0x1454 && count == 0x10, what);
+        }
     }
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded

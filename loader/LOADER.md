@@ -14,6 +14,17 @@ imports it and Windows looks in the program's folder first. It does two things:
 
 ACDevkit wrote it for Kerosene, which ships the same file.
 
+## Other names
+
+`other-names\` in the zip has the same loader under four more names: `version.dll`, `winmm.dll`, `dinput8.dll` and
+`dxgi.dll`. They are for a program that doesn't import `xinput1_4.dll`, or one where another mod already sits under
+that name. Take the one the program imports, not all of them. Each passes every call on to the DLL it stands in for
+and loads ViceHook as above.
+
+If a file of that name is already beside the program (an ASI loader, or another mod's), rename it to
+`<name>.next.dll` (for example `version.next.dll`) and put ViceHook's beside it. Calls then go to that one, so both
+keep working. With no `.next.dll` they go to the system's DLL. The source is `loader/proxy.cpp`.
+
 ## Who needs it
 
 Only a layer that imports `xinput1_4.dll` and has no mods loader of its own. Today that is GIMZZY's larp build.

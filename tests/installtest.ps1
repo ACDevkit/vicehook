@@ -464,6 +464,34 @@ Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
 Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
     (-not (Test-Path "$r\$mods\Demo.asi"))
 
+# D7: other launchers' packages. Keystone's mod.json and VISE's mods.json put their plugin in; what ViceHook can't run
+# (a Luau mod, a Keystone script or framework, files beside the plugin) is refused with why.
+$ks = '{"spec": 1, "id": "someone.horn", "name": "Horn", "version": "1.0.0", "kind": "plugin", "framework": {"id": "vicehook"}, "entry": "plugins/Horn.asi", "builds": ["*"]}'
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\ks.zip" @{ 'mod.json' = $ks; 'plugins/Horn.asi' = 'the horn plugin'; 'README.md' = 'about' })) + $pkg)
+Assert-Run "Keystone mod.json: a ViceHook plugin's entry goes into the mods folder" 0 '^  Horn\.asi +added' `
+    ((Test-Path "$r\$mods\Horn.asi") -and (Test-Path "$r\$mods\ViceHook-mods\someone_horn.json"))
+$ksShvi = $ks.Replace('"vicehook"', '"scripthook-vi"').Replace('plugins/Horn.asi', 'Horn.asi')
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\ks-folder.zip" @{ 'someone.horn/mod.json' = $ksShvi; 'someone.horn/Horn.asi' = 'the horn plugin' })) + $pkg)
+Assert-Run 'Keystone mod.json in a folder of its own: a ScriptHook VI plugin goes in too' 0 '^  Horn\.asi +added' (Test-Path "$r\$mods\Horn.asi")
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\ks-script.zip" @{ 'mod.json' = $ks.Replace('"plugin"', '"script"').Replace('"vicehook"', '"vise"').Replace('plugins/Horn.asi', 'main.luau'); 'main.luau' = 'print(1)' })) + $pkg)
+Assert-Run 'Keystone mod.json: a VISE script is refused, with why' 1 'is a script for vise, and ViceHook runs only Lua scripts' (-not (Test-Path "$r\$mods\main.luau"))
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\ks-native.zip" @{ 'mod.json' = $ks.Replace('"vicehook"', '"native"'); 'plugins/Horn.asi' = 'x' })) + $pkg)
+Assert-Run "Keystone mod.json: a native plugin (Keystone's loader) is refused" 1 "needs Keystone's own loader" (-not (Test-Path "$r\$mods\Horn.asi"))
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\ks-extra.zip" @{ 'mod.json' = $ks; 'plugins/Horn.asi' = 'x'; 'plugins/Horn/sound.wav' = 'y' })) + $pkg)
+Assert-Run 'Keystone mod.json: files beside the plugin are not left behind: refused' 1 'is beside the plugin, and this installer places only the plugin' (-not (Test-Path "$r\$mods\Horn.asi"))
+$viseJson = '{"schema": "vise.mod_package.v1", "id": "car-shop", "name": "Car Shop", "version": "2.0.0", "type": "plugin", "files": ["plugins/CarShop.asi"]}'
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise.zip" @{ 'mods.json' = $viseJson; 'plugins/CarShop.asi' = 'the shop plugin' })) + $pkg)
+Assert-Run "VISE mods.json: a plugin goes into the mods folder" 0 '^  CarShop\.asi +added' (Test-Path "$r\$mods\CarShop.asi")
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau.zip" @{ 'mods.json' = $viseJson.Replace('"plugin"', '"luau"').Replace('plugins/CarShop.asi', 'scripts/shop.luau'); 'scripts/shop.luau' = 'x' })) + $pkg)
+Assert-Run "VISE mods.json: a Luau mod is refused (it needs VISE's Luau runtime)" 1 "is a Luau mod, which needs VISE's Luau runtime" (-not (Test-Path "$r\$mods\scripts"))
+
 # G1: what an install placed is recorded; -Doctor, -Toggle, -Uninstall read it; a failed step puts the others back;
 # -Update checks the download's SHA-256 first.
 $rec = "$mods\ViceHook-installed.json"
@@ -537,6 +565,23 @@ Assert-Run 'vicerpf: copied for the game' 0 '^vicerpf copied to .*\(for vicerpf 
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'vicerpf: -Uninstall removes the copy' 0 '^Removed .*ViceHook\\vicerpf$' (-not (Test-Path $home2))
 Remove-Item -LiteralPath "$t\vicerpf" -Recurse -Force
+
+# Other projects in the same layer (D10): VISE and Menyoo DX12 beside the program, GrandTheftMenu and a ScriptHook VI
+# fork in mods\. Installing, checking and uninstalling ViceHook leaves every one of their files as it was.
+$theirs = 'LocalAppData\victory\xinput1_4.dll', 'LocalAppData\victory\vise_core.dll', 'LocalAppData\victory\vise.ini',
+    'LocalAppData\victory\plugins\a.dll', 'LocalAppData\victory\dxgi.dll', 'LocalAppData\victory\MenyooDX12.dll',
+    'LocalAppData\victory\menyooStuff\x.xml', "$mods\GTM_Host.dll", "$mods\GTM\plugins\GTM_PC.asi",
+    "$mods\shvi\shvi_core.dll", "$mods\shvi\plugins\b.asi"
+$put = @{}
+foreach ($f in $theirs) { $put[$f] = $vise }
+$r = New-Tree $put
+$same = { -not @($theirs | Where-Object { -not (Test-Path "$r\$_") -or (Get-Hash "$r\$_") -ne (Get-Hash $vise) }).Count }
+Invoke-Install $r
+Assert-Run 'other projects beside it: ViceHook added' 0 '^  ViceHook\.dll +added$' ((& $same) -and (Test-Path "$r\$vh"))
+Invoke-Install $r @('-Doctor')
+Assert-Run 'other projects beside it: -Doctor changes none of their files' $script:code '.' (& $same)
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'other projects beside it: -Uninstall removes only ViceHook' 0 '^  ViceHook\.dll +removed$' ((& $same) -and -not (Test-Path "$r\$vh"))
 
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force

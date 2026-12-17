@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "fog changes the view",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "differs",
+   "from": "weather-sunny",
+   "min": 0.25
+  }
+ ]
+}

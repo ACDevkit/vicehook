@@ -1,0 +1,15 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "nothing in the middle before the plugin's key",
+   "box": [
+    0.3,
+    0.15,
+    0.4,
+    0.5
+   ],
+   "expect": "empty"
+  }
+ ]
+}

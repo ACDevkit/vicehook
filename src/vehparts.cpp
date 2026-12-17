@@ -248,6 +248,69 @@ bool removePart(const Entity& v, uint32_t id) {
     return true;
 }
 
+}  // namespace
+
+bool nativeLockOffsets(const uint8_t* f, uint32_t* ownerOff, uint32_t* countOff) {
+    *ownerOff = *countOff = 0;
+    for (int i = 0; i + 6 <= 0x40 && !*ownerOff; i++)
+        if (f[i] == 0x8B && f[i + 1] == 0xB8) *ownerOff = *reinterpret_cast<const uint32_t*>(f + i + 2);  // mov edi, [rax+d32]
+    for (int i = 0; i + 3 <= 0x50 && !*countOff; i++)
+        if (f[i] == 0xFF && f[i + 1] == 0x46) *countOff = f[i + 2];  // inc dword [rsi+d8]
+    return *ownerOff && *ownerOff < 0x10000 && *countOff;
+}
+
+int nativeLockReleaseWith(uint8_t* lock, uint32_t countOff, uint32_t me, uint32_t held, void (*unlock)(uint8_t*)) {
+    int n = 0;
+    while (n < 64 && static_cast<uint32_t>(*reinterpret_cast<volatile uint64_t*>(lock) >> 32) == me &&
+           *reinterpret_cast<volatile uint32_t*>(lock + countOff) > held)
+        unlock(lock), n++;
+    return n;
+}
+
+namespace {
+struct NativeLock {
+    uint8_t* lock = nullptr;
+    void (*unlock)(uint8_t*) = nullptr;
+    uint32_t ownerOff = 0, countOff = 0;
+};
+const NativeLock& nativeLock() {
+    static const NativeLock l = [] {
+        NativeLock r;
+        VehPartsCode d{};
+        const char* why = "";
+        vehPartsDecode(static_cast<uint8_t*>(nativeHandler(kAddPart)), static_cast<uint8_t*>(nativeHandler(kRemovePart)), &d, &why);
+        __try {
+            if (d.lock && d.lockFn && d.unlockFn && nativeLockOffsets(d.lockFn, &r.ownerOff, &r.countOff))
+                r.lock = d.lock, r.unlock = reinterpret_cast<void (*)(uint8_t*)>(d.unlockFn);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        vhLog(r.lock ? "natives' lock: found; a native that faults holding it gives it back"
+                     : "natives' lock: not found (a native that faults holding it can still hang the game)");
+        return r;
+    }();
+    return l;
+}
+uint32_t myGameId(const NativeLock& l) {
+    uint8_t* block = vhGameBlock();
+    return block ? *reinterpret_cast<uint32_t*>(block + l.ownerOff) : 0xFFFFFFFFu;
+}
+}  // namespace
+
+uint32_t nativeLockHeld() {
+    const NativeLock& l = nativeLock();
+    if (!l.lock) return 0;
+    const uint32_t me = myGameId(l);
+    return me != 0xFFFFFFFFu && static_cast<uint32_t>(*reinterpret_cast<volatile uint64_t*>(l.lock) >> 32) == me
+               ? *reinterpret_cast<volatile uint32_t*>(l.lock + l.countOff) : 0;
+}
+
+int nativeLockReleaseTo(uint32_t held) {
+    const NativeLock& l = nativeLock();
+    const uint32_t me = l.lock ? myGameId(l) : 0xFFFFFFFFu;
+    return me == 0xFFFFFFFFu ? 0 : nativeLockReleaseWith(l.lock, l.countOff, me, held, l.unlock);
+}
+
+namespace {
 // Runs FN under the natives' lock; a fault inside gives FAILED. Script thread only.
 template <class F>
 int locked(F fn, int failed) {

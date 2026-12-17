@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the player sitting",
+   "box": [
+    0.3,
+    0.15,
+    0.4,
+    0.75
+   ],
+   "expect": "differs",
+   "from": "anim-before",
+   "min": 0.05
+  }
+ ]
+}

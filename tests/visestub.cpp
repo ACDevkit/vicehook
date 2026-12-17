@@ -24,6 +24,36 @@ void note(const char* what, long long v) {
 }
 void noteStatus(const char* what, vise_status_t s) { R += std::string(what) + "=" + vise_status_name(s) + "\n"; }
 
+int g_menuAction, g_menuToggle = -1;
+void VISE_CALL onMenuAction(void*) { g_menuAction++; }
+void VISE_CALL onMenuToggle(void*, int32_t on) { g_menuToggle = on; }
+// vise-menu.asi's extension table, as VISE's sdk/examples/custom_menu_plugin.cpp lays it out (ABI 1.1)
+struct MenuExt {
+    uint32_t size;
+    uint16_t major, minor;
+    vise_status_t(VISE_CALL* registerSubmenu)(const char*, const char*, const char*, uint64_t*);
+    vise_status_t(VISE_CALL* unregisterSubmenu)(uint64_t);
+    vise_status_t(VISE_CALL* registerAction)(const char*, const char*, const char*, void(VISE_CALL*)(void*), void*, uint64_t*);
+    vise_status_t(VISE_CALL* registerToggle)(const char*, const char*, const char*, int32_t, void(VISE_CALL*)(void*, int32_t), void*, uint64_t*);
+    vise_status_t(VISE_CALL* unregisterItem)(uint64_t);
+    vise_status_t(VISE_CALL* setToggleState)(uint64_t, int32_t);
+    int32_t(VISE_CALL* isMenuOpen)();
+};
+void menuExt() {  // found the way a VISE plugin finds it
+    HMODULE m = GetModuleHandleA("vise-menu.asi");
+    auto get = m ? reinterpret_cast<const MenuExt*(VISE_CALL*)()>(GetProcAddress(m, "vise_menu_get_ext_v1")) : nullptr;
+    const MenuExt* x = get ? get() : nullptr;
+    note("menu_ext", x != nullptr);
+    if (!x) return;
+    note("menu_ext_version", x->major * 10 + x->minor);
+    uint64_t page = 0, action = 0, toggle = 0;
+    noteStatus("menu_submenu", x->registerSubmenu("stub", "Stub page", nullptr, &page));
+    noteStatus("menu_action", x->registerAction("stub", "Do it", nullptr, onMenuAction, nullptr, &action));
+    noteStatus("menu_toggle", x->registerToggle("stub", "Switch", nullptr, 1, onMenuToggle, nullptr, &toggle));
+    noteStatus("menu_set_toggle", x->setToggleState(toggle, 0));
+    noteStatus("menu_action_no_label", x->registerAction("stub", "", nullptr, onMenuAction, nullptr, &action));
+    noteStatus("menu_unregister", x->unregisterItem(action));
+}
 int detour(int x) { return g_original(x) * 2; }
 
 void VISE_CALL onLogLine(void*, uint64_t, vise_log_level_t, vise_str_view_t m) {
@@ -148,6 +178,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     int32_t open = -1;
     noteStatus("is_menu_open", host->is_menu_open(host->ctx, &open));
     note("is_menu_open_value", open);
+    menuExt();
     noteStatus("emit_event", host->emit_event(host->ctx, sv("stub.ping"), sv("{\"n\":1}"), 0));
     noteStatus("emit_event_exclude_self", host->emit_event(host->ctx, sv("stub.ping"), sv("{\"n\":2}"), VISE_EVENT_EMIT_EXCLUDE_SELF));
     noteStatus("emit_event_star", host->emit_event(host->ctx, sv("*"), sv(""), 0));
@@ -161,4 +192,11 @@ extern "C" __declspec(dllexport) const char* vise_stub_report(int* ticks, int* h
     *ticks = g_ticks, *huds = g_huds, *pings = g_pings, *script = g_script;
     return R.c_str();
 }
+extern "C" __declspec(dllexport) int vise_stub_menu(int* toggle) { return *toggle = g_menuToggle, g_menuAction; }
 extern "C" __declspec(dllexport) void vise_stub_target(uint64_t rva) { g_target = rva; }
+
+// ScriptHook VI's entry too, as Modmee has both: the host must start the plugin once, on VISE's table only.
+int g_shviCalls;
+extern "C" __declspec(dllexport) int shvi_plugin_load(const void*) { return ++g_shviCalls, 0; }
+extern "C" __declspec(dllexport) void shvi_plugin_unload() { SetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", "1"); }
+extern "C" __declspec(dllexport) int vise_stub_shvi_calls() { return g_shviCalls; }

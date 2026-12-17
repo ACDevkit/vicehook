@@ -1,0 +1,7 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {"name": "the menu is drawn", "box": [0.025, 0.1, 0.21, 0.3], "expect": "drawn", "min": 0.5},
+  {"name": "nothing beside the menu for a prop with no picture", "box": [0.25, 0.14, 0.2, 0.18], "expect": "empty"}
+ ]
+}

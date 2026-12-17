@@ -1,0 +1,31 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the present callback's cyan corner, in the game's frame",
+   "box": [
+    0.005,
+    0.005,
+    0.04,
+    0.04
+   ],
+   "expect": "colour",
+   "colour": "#00FFFF",
+   "tol": 40,
+   "min": 0.8
+  },
+  {
+   "name": "the overlay's magenta box, in the game's frame",
+   "box": [
+    0.46,
+    0.46,
+    0.08,
+    0.08
+   ],
+   "expect": "colour",
+   "colour": "#FF00FF",
+   "tol": 40,
+   "min": 0.8
+  }
+ ]
+}

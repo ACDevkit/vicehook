@@ -248,7 +248,6 @@ Save this position (type a name)	Bu konumu kaydet (ad yaz)
 Save this position now	Bu konumu şimdi kaydet
 Save this vehicle (with the looks set here)	Bu aracı kaydet (burada ayarlanan görünümle)
 Saved %d props as %s	%d nesne %s olarak kaydedildi
-Saved %s with %d looks set here	%s kaydedildi, burada ayarlanan %d görünümle
 Saved position: %s	Kayıtlı konum: %s
 Saved positions	Kayıtlı konumlar
 Search	Ara
@@ -592,3 +591,137 @@ Wear the nearest NPC's look	En yakın NPC'nin görünümünü al
 You are now the nearest NPC	Artık en yakın NPC'sin
 Your model could not be read	Modelin okunamadı
 Too far to bite: get within 3 m	Isırmak için çok uzak: 3 m yaklaş
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Bulunduğum yere dön
+Cities and towns	Şehirler ve kasabalar
+Counties	İlçeler
+Districts	Bölgeler
+Go to coordinates (type x y z)	Koordinatlara git (x y z yaz)
+Nearest places	En yakın yerler
+Neighbourhoods	Mahalleler
+No teleport to undo	Geri alınacak ışınlanma yok
+Places (the map's regions)	Yerler (haritanın bölgeleri)
+Smaller areas	Daha küçük alanlar
+State	Eyalet
+Type two or three numbers: x y [z]	İki ya da üç sayı yaz: x y [z]
+Type x y and z (z is optional)	x, y ve z yaz (z isteğe bağlı)
+Water	Su
+Clear the time-cycle preset	Zaman döngüsü ön ayarını kaldır
+Every weather type	Tüm hava türleri
+Lightning flash	Şimşek
+Thermal vision	Termal görüş
+Time-cycle presets	Zaman döngüsü ön ayarları
+Waves	Dalgalar
+%d interiors	%d iç mekân
+Interiors	İç mekânlar
+Interiors (the game's own)	İç mekânlar (oyunun kendi)
+Fill focus	Odaklanmayı doldur
+Focus %.0f	Odak %.0f
+Go back to your own character first	Önce kendi karakterine dön
+Health regeneration	Sağlık yenilenmesi
+Heat %d	Sıcaklık %d
+Off	Kapalı
+Refill stamina	Dayanıklılığı doldur
+Show heat	Sıcaklığı göster
+Show wallet and stash	Cüzdanı ve zulayı göster
+Switch to the other character	Diğer karaktere geç
+The game would not switch you	Oyun geçmene izin vermedi
+Unlimited focus	Sınırsız odak
+Wallet $%lld, stash $%lld	Cüzdan $%lld, zula $%lld
+You are the other character now	Artık diğer karaktersin
+x10	x10
+x2	x2
+x5	x5
+At %s (no ground found: on the water)	%s (zemin bulunamadı: suyun üstünde)
+No ground found: on the water	Zemin bulunamadı: suyun üstünde
+Night vision	Gece görüşü
+Animations	Animasyonlar
+Big ones	Büyük olanlar
+Birds	Kuşlar
+Carry	Taşı
+Cower	Sinmek
+Kneel	Diz çök
+Lean	Yaslan
+Lie down	Uzan
+Mammals	Memeliler
+Other animals	Diğer hayvanlar
+Reptiles	Sürüngenler
+Shared	Ortak
+Short ones	Kısa olanlar
+Sit	Otur
+Squat	Çömel
+Stand	Ayakta
+Stop the animation	Animasyonu durdur
+Swim	Yüz
+The animal ones play when you are that animal (Change model)	Hayvan olanlar, o hayvan olduğunda çalışır (Model değiştir)
+Use an item	Eşya kullan
+With a prop	Bir eşyayla
+With a vehicle	Bir araçla
+Assault	Saldırı
+Forget a loadout	Bir donanımı unut
+Heavy	Ağır
+Loadouts	Donanımlar
+Loadouts are full (%d): forget one first	Donanımlar dolu (%d): önce birini unut
+No saved loadouts	Kayıtlı donanım yok
+Preset	Hazır
+Save my weapons as a loadout	Silahlarımı donanım olarak kaydet
+Saved %s (%d weapons)	%s kaydedildi (%d silah)
+Sniper	Keskin nişancı
+Street	Sokak
+You have no weapons to save	Kaydedecek silahın yok
+%d in the squad	Ekipte %d kişi
+Aim at someone first	Önce birine nişan al
+Attack what I aim at	Nişan aldığıma saldır
+Attacking	Saldırıyorlar
+Bodyguards	Korumalar
+Dismiss the squad	Ekibi dağıt
+Follow me	Beni takip edin
+Following you	Seni takip ediyorlar
+No bodyguard model in this build's list	Bu sürümün listesinde koruma modeli yok
+No one to take on	Alınacak kimse yok
+Recruit the nearest NPC	En yakın NPC'yi işe al
+Spawn a bodyguard	Koruma çağır
+Squad dismissed	Ekip dağıtıldı
+Stay here	Burada kalın
+Staying here	Burada kalıyorlar
+The game refused the bodyguard	Oyun korumayı reddetti
+The squad is full (%d)	Ekip dolu (%d)
+Saved %s with %d parts	%s, %d parçayla kaydedildi
+Auto drive	Otomatik sürüş
+Drive me to the waypoint	Beni işarete götür
+Driving to the waypoint	İşarete gidiliyor
+Fly (W goes where the camera points)	Uç (W, kameranın baktığı yöne gider)
+Delete	Sil
+Freeze	Dondur
+Gun mode (what a shot does to the target)	Silah modu (atışın hedefe yaptığı)
+Push	İt
+Set on fire	Ateşe ver
+Teleport to	Hedefe ışınlan
+Spawn by name or key (type it)	Ad veya anahtarla çağır (yaz)
+Spawned %s as a ped	%s yaya olarak çağrıldı
+Spawned %s as a vehicle	%s araç olarak çağrıldı
+Spawned %s as an object	%s nesne olarak çağrıldı
+The game has no model %s (ViceHook.log says why)	Oyunda %s modeli yok (ViceHook.log nedenini yazar)
+Type a model name or its 16-digit key	Bir model adı ya da 16 haneli anahtarını yaz
+Type a model name or its key	Bir model adı ya da anahtarı yaz
+Stunt jumps	Akrobatik atlayışlar
+Base jumps	Base atlayışları
+Bridges to fly under	Altından uçulacak köprüler
+Knife flights	Bıçak uçuşları
+Drone races	Drone yarışları
+Photo spots	Fotoğraf noktaları
+Discoverables	Keşifler
+Puzzles	Bulmacalar
+Secrets	Sırlar
+Activities and strangers	Etkinlikler ve yabancılar
+Points of interest	İlgi çekici yerler
+Shops	Mağazalar
+Gas stations	Benzin istasyonları
+Properties	Mülkler
+Show bank (checking and savings)	Bankayı göster (vadesiz ve birikim)
+Checking $%lld, savings $%lld	Vadesiz $%lld, birikim $%lld
+Show relationship (Jason and Lucia)	İlişkiyi göster (Jason ve Lucia)
+Relationship: %d of 4	İlişki: 4 üzerinden %d
+Siren	Siren
+Lights only	Yalnızca ışıklar
+Lights and sound	Işıklar ve ses

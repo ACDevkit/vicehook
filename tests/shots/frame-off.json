@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the overlay's magenta box is not in the game's frame (it is in the overlay's window)",
+   "box": [
+    0.46,
+    0.46,
+    0.08,
+    0.08
+   ],
+   "expect": "colour",
+   "colour": "#FF00FF",
+   "max": 0.05,
+   "tol": 40
+  }
+ ]
+}

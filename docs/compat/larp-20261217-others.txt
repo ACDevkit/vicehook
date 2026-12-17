@@ -1,0 +1,365 @@
+D1, D4 and D9: other projects' plugins, each alone beside ViceHook dev build d8b093a, self-test part others under larp, 2026-12-17. Two fresh boots each for Modmee, OpenVault, prone-firing (VISE), Chiev VI's trainer and vi-menu (ScriptHook VI); one boot each for VI-Stance, the Bank Heist Mod's plugin (VISE), gta6-spotify-radio (ScriptHook VI) and vice-hud-meters (a ViceHook plugin). Their own releases, put in by hand. Runs in this order: modmee, openvault, prone-firing, chiev, vi-menu, vi-stance, bank-heist-mod, gta6-spotify-radio, vice-hud-meters
+
+Changes to checks after they failed: tests/test-changes.md in the repo.
+
+== Summary over the runs (tools/runsummary.py)
+runs: 1
+  others-vice-hud-meters-larp-others F12-20261217-091144-run1: selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+strict: 4 passed in every run
+accepted: 0 passed in every run under a looser rule
+failed: 1 in every run
+  others: the plugin loaded on ViceHook's VISE or ScriptHook VI host
+flaky: 0 (not the same in every run)
+
+== Run 1: others-modmee-larp-others F5-20261217-083856-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:38:57.417] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:38:57.420] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:38:59.104] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:38:59.104] natives bound: 6820
+[08:39:00.016] plugin modmee.asi loaded
+[08:39:00.201] plugin ViceMenu.asi loaded
+[08:39:53.088] selftest: waiting for the player ped
+[08:39:53.088] selftest: player ped found, checking in 15 s
+[08:39:53.103] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:39:53.103] selftest: the start: 12:00, weather sunny
+[08:40:08.138] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin modmee.asi: Modmee Character Editor 0.4.3 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:40:28.324] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:40:28.324] selftest: picture others-before overlay
+[08:40:29.066] selftest: press press-1 F5
+[08:40:29.303] pipe: key F5: key: pressed for 150 ms
+[08:40:31.597] selftest: picture others-open overlay
+[08:40:32.098] selftest: press press-2 F5
+[08:40:32.351] pipe: key F5: key: pressed for 150 ms
+[08:40:32.631] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F5 1, the key went through 1)
+[08:40:32.631] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:40:32.631] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 2: others-modmee-larp-others F5-20261217-084040-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:40:41.128] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:40:41.131] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:40:42.142] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:40:42.143] natives bound: 6820
+[08:40:45.095] plugin modmee.asi loaded
+[08:40:46.824] plugin ViceMenu.asi loaded
+[08:41:30.319] selftest: waiting for the player ped
+[08:41:30.319] selftest: player ped found, checking in 15 s
+[08:41:30.332] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:41:30.332] selftest: the start: 12:00, weather sunny
+[08:41:45.346] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin modmee.asi: Modmee Character Editor 0.4.3 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:42:05.369] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:42:05.369] selftest: picture others-before overlay
+[08:42:06.114] selftest: press press-1 F5
+[08:42:06.372] pipe: key F5: key: pressed for 150 ms
+[08:42:08.812] selftest: picture others-open overlay
+[08:42:09.419] selftest: press press-2 F5
+[08:42:09.663] pipe: key F5: key: pressed for 150 ms
+[08:42:09.919] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F5 1, the key went through 1)
+[08:42:09.919] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:42:09.919] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 3: others-openvault-larp-others-20261217-084509-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:45:10.652] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:45:10.657] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:45:12.869] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:45:12.869] natives bound: 6820
+[08:45:14.996] plugin vault-open.asi loaded
+[08:45:16.759] plugin ViceMenu.asi loaded
+[08:46:07.400] selftest: waiting for the player ped
+[08:46:07.400] selftest: player ped found, checking in 15 s
+[08:46:07.414] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:46:07.414] selftest: the start: 12:00, weather sunny
+[08:46:22.427] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vault-open.asi: vault-open 0.2.0 by local, ABI 1.2, on ViceHook's VISE host (ABI 1.8)
+[08:46:42.470] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:46:42.470] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:46:42.470] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:46:42.470] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 4: others-openvault-larp-others-20261217-084652-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:46:53.259] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:46:53.261] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:46:54.276] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:46:54.276] natives bound: 6820
+[08:46:55.229] plugin vault-open.asi loaded
+[08:46:55.423] plugin ViceMenu.asi loaded
+[08:47:42.507] selftest: waiting for the player ped
+[08:47:42.507] selftest: player ped found, checking in 15 s
+[08:47:42.518] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:47:42.519] selftest: the start: 12:00, weather sunny
+
+== Run 5: others-prone-firing-larp-others-20261217-085100-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:51:01.260] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:51:01.262] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:51:03.375] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:51:03.375] natives bound: 6820
+[08:51:04.339] plugin prone-firing.asi loaded
+[08:51:04.556] plugin ViceMenu.asi loaded
+[08:51:53.818] selftest: waiting for the player ped
+[08:51:53.818] selftest: player ped found, checking in 15 s
+[08:51:53.839] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:51:53.839] selftest: the start: 12:00, weather sunny
+[08:52:08.852] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin prone-firing.asi: prone-firing 0.1.0 by Zyder, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:52:28.874] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:52:28.874] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:52:28.874] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:52:28.875] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 6: others-prone-firing-larp-others-20261217-085244-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:52:48.037] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:52:48.054] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:52:52.094] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:52:52.094] natives bound: 6820
+[08:52:53.430] plugin prone-firing.asi loaded
+[08:52:53.690] plugin ViceMenu.asi loaded
+[08:54:02.747] selftest: waiting for the player ped
+[08:54:02.747] selftest: player ped found, checking in 15 s
+[08:54:02.759] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:54:02.759] selftest: the start: 12:00, weather sunny
+[08:54:17.764] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin prone-firing.asi: prone-firing 0.1.0 by Zyder, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[08:54:37.788] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:54:37.788] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[08:54:37.789] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:54:37.789] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 7: others-chiev-larp-others F4-20261217-085740-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:57:40.955] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:57:40.958] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:57:42.948] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:57:42.948] natives bound: 6820
+[08:57:46.934] plugin trainer.asi loaded
+[08:57:46.934] ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:57:47.311] plugin ViceMenu.asi loaded
+[08:58:34.007] selftest: waiting for the player ped
+[08:58:34.007] selftest: player ped found, checking in 15 s
+[08:58:34.017] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:58:34.017] selftest: the start: 12:00, weather sunny
+[08:58:49.044] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:59:09.078] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[08:59:09.078] selftest: picture others-before overlay
+[08:59:09.744] selftest: press press-1 F4
+[08:59:09.943] pipe: key F4: key: pressed for 150 ms
+[08:59:12.327] selftest: picture others-open overlay
+[08:59:12.972] selftest: press press-2 F4
+[08:59:13.220] pipe: key F4: key: pressed for 150 ms
+[08:59:13.502] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[08:59:13.502] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:59:13.502] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 8: others-chiev-larp-others F4-20261217-085921-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[08:59:22.137] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[08:59:22.138] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[08:59:23.166] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:59:23.167] natives bound: 6820
+[08:59:24.266] plugin trainer.asi loaded
+[08:59:24.266] ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[08:59:24.469] plugin ViceMenu.asi loaded
+[09:00:11.121] selftest: waiting for the player ped
+[09:00:11.121] selftest: player ped found, checking in 15 s
+[09:00:11.134] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:00:11.135] selftest: the start: 12:00, weather sunny
+[09:00:26.287] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin trainer.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:00:46.318] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:00:46.318] selftest: picture others-before overlay
+[09:00:46.879] selftest: press press-1 F4
+[09:00:47.119] pipe: key F4: key: pressed for 150 ms
+[09:00:49.381] selftest: picture others-open overlay
+[09:00:49.936] selftest: press press-2 F4
+[09:00:50.180] pipe: key F4: key: pressed for 150 ms
+[09:00:50.435] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:00:50.435] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:00:50.435] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 9: others-vi-menu-larp-others F4-20261217-090347-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:03:47.919] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:03:47.920] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:03:49.814] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:03:49.814] natives bound: 6820
+[09:03:50.794] plugin ViceMenu.asi loaded
+[09:03:50.870] plugin vi_menu.asi loaded
+[09:03:50.870] ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:04:39.808] selftest: waiting for the player ped
+[09:04:39.808] selftest: player ped found, checking in 15 s
+[09:04:39.820] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:04:39.820] selftest: the start: 12:00, weather sunny
+[09:04:54.870] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:05:14.888] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:05:14.888] selftest: picture others-before overlay
+[09:05:15.550] selftest: press press-1 F4
+[09:05:15.807] pipe: key F4: key: pressed for 150 ms
+[09:05:18.083] selftest: picture others-open overlay
+[09:05:18.617] selftest: press press-2 F4
+[09:05:19.411] pipe: key F4: key: pressed for 150 ms
+[09:05:19.862] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:05:19.863] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:05:19.863] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 10: others-vi-menu-larp-others F4-20261217-090527-run2
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:05:27.931] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:05:27.934] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:05:28.838] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:05:28.839] natives bound: 6820
+[09:05:29.810] plugin ViceMenu.asi loaded
+[09:05:29.882] plugin vi_menu.asi loaded
+[09:05:29.882] ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:06:14.725] selftest: waiting for the player ped
+[09:06:14.725] selftest: player ped found, checking in 15 s
+[09:06:14.744] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:06:14.745] selftest: the start: 12:00, weather sunny
+[09:06:29.769] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin vi_menu.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:06:49.802] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:06:49.802] selftest: picture others-before overlay
+[09:06:50.591] selftest: press press-1 F4
+[09:06:50.827] pipe: key F4: key: pressed for 150 ms
+[09:06:53.217] selftest: picture others-open overlay
+[09:06:53.930] selftest: press press-2 F4
+[09:06:54.158] pipe: key F4: key: pressed for 150 ms
+[09:06:54.604] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:06:54.604] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:06:54.604] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 11: others-vi-stance-larp-others F6-20261217-090830-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:08:31.465] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:08:31.469] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:08:33.569] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:08:33.569] natives bound: 6820
+[09:08:34.426] plugin vi-stance.asi loaded
+[09:08:34.649] plugin ViceMenu.asi loaded
+[09:09:24.658] selftest: waiting for the player ped
+[09:09:24.658] selftest: player ped found, checking in 15 s
+[09:09:24.673] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:09:24.673] selftest: the start: 12:00, weather sunny
+[09:09:39.729] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vi-stance.asi: vi-stance 0.8.5-alpha.1 by TeamX, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[09:09:59.759] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:09:59.759] selftest: picture others-before overlay
+[09:10:00.259] selftest: press press-1 F6
+[09:10:00.500] pipe: key F6: key: pressed for 150 ms
+[09:10:02.792] selftest: picture others-open overlay
+[09:10:03.482] selftest: press press-2 F6
+[09:10:03.736] pipe: key F6: key: pressed for 150 ms
+[09:10:04.194] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F6 1, the key went through 1)
+[09:10:04.194] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:10:04.194] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 12: others-bank-heist-mod-larp-others F9-20261217-091452-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:14:53.467] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:14:53.469] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:14:55.469] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:14:55.469] natives bound: 6820
+[09:14:56.305] plugin bhm-alarm-guard.asi loaded
+[09:14:56.582] plugin ViceMenu.asi loaded
+[09:15:46.598] selftest: waiting for the player ped
+[09:15:46.598] selftest: player ped found, checking in 15 s
+[09:15:46.609] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:15:46.609] selftest: the start: 12:00, weather sunny
+[09:16:01.632] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin bhm-alarm-guard.asi: bhm-alarm-guard 0.1.0 by bank-heist-mod, ABI 1.6, on ViceHook's VISE host (ABI 1.8)
+[09:16:21.649] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:16:21.650] selftest: picture others-before overlay
+[09:16:22.529] selftest: press press-1 F9
+[09:16:22.649] pipe: key F9: key: pressed for 150 ms
+[09:16:25.079] selftest: picture others-open overlay
+[09:16:25.648] selftest: press press-2 F9
+[09:16:25.891] pipe: key F9: key: pressed for 150 ms
+[09:16:26.152] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F9 1, the key went through 1)
+[09:16:26.152] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:16:26.152] ViceMenu: ViceHook 0.13.0 loaded: F10 (or RB + d-pad right) opens ViceMenu
+
+== Run 13: others-gta6-spotify-radio-larp-others-20261217-091755-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (0 region checks, tools/shotcheck.py)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:17:55.940] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:17:55.941] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:17:57.828] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:17:57.828] natives bound: 6820
+[09:17:58.709] plugin spotify_radio.asi loaded
+[09:17:58.782] ScriptHook VI plugin spotify_radio.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:17:58.988] plugin ViceMenu.asi loaded
+[09:18:49.100] [ScriptHook VI] spotify-radio: station: game image larp-image-b99f876b74d4a77f.dll at 7ffe558e0000 size b06d000: code of build 1.0.2.1 (16/16 sites)
+[09:18:49.121] selftest: waiting for the player ped
+[09:18:49.121] selftest: player ped found, checking in 15 s
+[09:18:49.130] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:18:49.130] selftest: the start: 12:00, weather sunny
+[09:19:04.143] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin spotify_radio.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:19:24.177] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:19:24.177] selftest: others: no open key given (ViceMenu.selftest: others KEY)
+[09:19:24.177] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:19:24.177] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu
+
+== Run 14: others-vice-hud-meters-larp-others F12-20261217-091144-run1
+build: commit d8b093a; ViceHook.dll <addr>; ViceMenu.asi <addr>
+-- pictures (2 region checks, tools/shotcheck.py)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot PASS others-open: the plugin's menu shows after its key (26.3% differs from others-before)
+-- ViceHook.log (game, natives, plugins, every self-test line)
+[09:11:47.101] ViceHook 0.13.0 (dev d8b093a) in <mods>
+[09:11:47.106] pipe: listening on \\.\pipe\ViceHook ([pipe] on = 1 in ViceHook.ini)
+[09:11:48.993] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:11:48.993] natives bound: 6820
+[09:11:49.973] plugin HudMeters.asi loaded
+[09:11:50.164] plugin ViceMenu.asi loaded
+[09:12:38.498] selftest: waiting for the player ped
+[09:12:38.498] selftest: player ped found, checking in 15 s
+[09:12:38.508] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[09:12:38.509] selftest: the start: 12:00, weather sunny
+[09:12:53.509] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[09:13:13.544] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:13:13.544] selftest: picture others-before overlay
+[09:13:14.445] selftest: press press-1 F12
+[09:13:14.701] pipe: key F12: key: pressed for 150 ms
+[09:13:17.002] selftest: picture others-open overlay
+[09:13:17.887] selftest: press press-2 F12
+[09:13:18.090] pipe: key F12: key: pressed for 150 ms
+[09:13:18.511] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F12 1, the key went through 1)
+[09:13:18.511] selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.13.0 dev d8b093a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:13:18.511] ViceMenu: ViceHook 0.13.0 loaded: F9 (or RB + d-pad right) opens ViceMenu

@@ -11,6 +11,16 @@ void expect(bool ok, const char* what) {
     printf("%s %s\n", ok ? "pass" : "FAIL", what);
     if (!ok) g_failed++;
 }
+// The ViceHook pages titled TITLE: how many, and the last one's id
+int pagesTitled(const char* title, int* last) {
+    int ids[64];
+    const int n = std::min(menuPageList(ids, 64), 64);
+    int count = 0;
+    char t[160];
+    for (int i = 0; i < n; i++)
+        if (menuPageInfo(ids[i], t, sizeof(t)) >= 0 && !strcmp(t, title)) count++, *last = ids[i];
+    return count;
+}
 void fakeAdd(NativeContext* c) { c->ret[0] = c->args[0] + c->args[1]; }
 __declspec(noinline) int addTen(int x) {
     volatile int ten = 10;
@@ -37,6 +47,8 @@ int wmain(int argc, wchar_t** argv) {
     expect(loadPlugins() == 1 && viseHostOf(g_plugins[0].module), "the stub loads, with a VISE host table of its own");
     const HMODULE m = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!m) return 1;
+    auto shviCalls = reinterpret_cast<int (*)()>(GetProcAddress(m, "vise_stub_shvi_calls"));
+    expect(shviCalls && shviCalls() == 0, "a plugin with both entries (VISE and ScriptHook VI) is started once, on the VISE host");
     auto report = reinterpret_cast<const char* (*)(int*, int*, int*, int*)>(GetProcAddress(m, "vise_stub_report"));
     auto target = reinterpret_cast<void (*)(uint64_t)>(GetProcAddress(m, "vise_stub_target"));
     int (*volatile call)(int) = addTen;
@@ -94,11 +106,35 @@ int wmain(int argc, wchar_t** argv) {
            "register_hook: a detour on a function of the image (11 then 22); wrong expected bytes are not_found; removed");
     expect(has(r, "read_log=ok") && has(r, "read_log_last_moved=1") && has(r, "log_seen=1"),
            "read_log: the host's log lines, with the plugin's own");
+    expect(has(r, "menu_ext=1") && has(r, "menu_ext_version=11") && has(r, "menu_submenu=ok") && has(r, "menu_action=ok") &&
+               has(r, "menu_toggle=ok") && has(r, "menu_set_toggle=ok") && has(r, "menu_action_no_label=invalid_arg") &&
+               has(r, "menu_unregister=not_supported"),
+           "vise_menu_ext_v1: found through GetModuleHandle(\"vise-menu.asi\"); submenu, action and toggle register, "
+           "an empty label is invalid_arg, unregister is not_supported");
+    {
+        auto stubMenu = reinterpret_cast<int (*)(int*)>(GetProcAddress(m, "vise_stub_menu"));
+        int page = 0, toggle = -1;
+        VhMenuItem info{sizeof(VhMenuItem)};
+        const bool one = pagesTitled("Stub page", &page) == 1 && menuPageInfo(page, nullptr, 0) == 2;
+        const bool off = menuItemInfo(page, 1, &info, nullptr, 0, nullptr, 0) == VH_ITEM_TOGGLE && info.value == 0;
+        const bool used = menuItemUse(page, 0, 0) && menuItemUse(page, 1, 1) && stubMenu && stubMenu(&toggle) == 1 && toggle == 1;
+        expect(one && off && used,
+               "the plugin's submenu is one ViceHook menu page with its two items; set_toggle_state shows; using the "
+               "items calls the plugin's action and toggle");
+    }
     reloadPlugins();
+    char shviDown[4] = "";
+    GetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", shviDown, sizeof(shviDown));
+    expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");
     char down[4] = "";
     GetEnvironmentVariableA("VISE_STUB_SHUTDOWN", down, sizeof(down));
     expect(!strcmp(down, "1") && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
            "a reload calls vise_plugin_shutdown, and the plugin loads again with a new host table");
+    {
+        int page = 0;
+        expect(pagesTitled("Stub page", &page) == 1 && menuPageInfo(page, nullptr, 0) == 2,
+               "after a reload the plugin's submenu is there once more, with its two items");
+    }
     for (auto& p : g_plugins) FreeLibrary(p.module);
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

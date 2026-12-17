@@ -1,0 +1,7 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {"name": "the picture beside the menu (the default Left layout)", "box": [0.25, 0.14, 0.2, 0.18], "expect": "drawn", "min": 0.9},
+  {"name": "and not there for the prop with no picture", "box": [0.25, 0.14, 0.2, 0.18], "expect": "differs", "from": "preview-none", "min": 0.5}
+ ]
+}

@@ -59,15 +59,17 @@ need a numpad. It's in English and Simplified Chinese.
 
 What's in it:
 
-- Player: god mode, heal, wanted level, no ragdoll, invisible, fast run, super jump, walk on water, add cash, and
-  changing your player model
-- Weapons: 117 weapons by category, infinite ammo, explosive bullets
-- Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts
-- Spawn: 325 vehicles, about 13,500 props and 2,715 peds (260 animals), with search, favourites and a prop editor
-- A garage, saved positions, and 149 landmarks to teleport to
+- Player: god mode, heal, wanted level, heat, no ragdoll, invisible, fast run, super jump, walk on water, add cash,
+  health regeneration, focus, stamina, wallet, stash and bank, switching character, changing your player model, and
+  1,212 animations (the game's scenarios)
+- Weapons: 117 weapons by category, saved loadouts and presets, infinite ammo, explosive bullets
+- Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts, flying, auto drive, siren stages
+- Spawn: 325 vehicles, 26,566 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
+- A garage, saved positions, 149 landmarks, the map's 1,088 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
-- Time, weather and world settings
+- Time, weather (all 167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
+- Pictures of every prop and vehicle, drawn from your own game files by `tools/previews.py` (with Blender)
 
 [docs/VICEMENU.md](docs/VICEMENU.md) has all of it: every page, the hotkeys, the settings file and the optional
 preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game for each version.
@@ -89,6 +91,7 @@ A mod can:
 - spawn things
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
+- play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)
 
 It's sandboxed. It can't reach files outside its folder. It has no `os.execute`, and `require` only loads modules
 from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,

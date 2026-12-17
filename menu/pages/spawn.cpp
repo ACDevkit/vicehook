@@ -12,6 +12,8 @@ void buildSpawnPage() {
         toggle("Put me in spawned vehicles", &S.enterSpawned),
         link("Vehicles", shelfPage(kVehicles, SPAWN_VEHICLE)),
         link("Peds", shelfPage(kPeds, SPAWN_PED)),
+        link("Bodyguards", guardsPage()),
+        action("Spawn by name or key (type it)", [] { startNaming(NAME_SPAWN, ""); }),
     }};
     {
         Page props{tr("Props"), {}};
