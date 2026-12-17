@@ -1258,7 +1258,7 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
 }
 
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) {
-    if (!id || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;
+    if (!id || !storyLayoutKnown() || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;  // the phone list's layout
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int a = 0; a < g_phoneAppN; a++)
         if (g_phoneApps[a].id == id) return g_phoneApps[a].icon = icon, TRUE;

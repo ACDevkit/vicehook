@@ -103,12 +103,15 @@ param(
     [switch]$GetVicerpf,
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
-    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.3.4/vicerpf-v0.3.4-windows-x64.zip',
+    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.4.0/vicerpf-v0.4.0-windows-x64.zip',
+    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.1.0/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
-# The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256
-$vicerpfPin = @{ Version = '0.3.4'; Sha256 = '062f63f63829b9f7f221ee662c840eb61a0ff0cdfc6954448dd04345b42fbca5' }
+# The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
+# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader, the release vicerpf 0.4.0 names.
+$vicerpfPin = @{ Version = '0.4.0'; Sha256 = '6a3161dfe80466b796e583e94589dca2a98610c4bb42ef494fcf3df600ca86fa' }
+$loaderPin = @{ Version = '0.1.0'; Sha256 = '0d09b392b65ce32cadcd727a5a9a7bc158ed28572deb2f0e100a0cea0310ea69' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
 # bin\ViceHook.dll and bin\ViceMenu.asi of every official release zip, by SHA-256
@@ -388,10 +391,25 @@ function Get-Vicerpf {
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, "$to.new")  # not Expand-Archive (see -Update)
     Remove-Item -LiteralPath $zip -Force
     $exe = Get-ChildItem -LiteralPath "$to.new" -Recurse -Filter vicerpf.exe | Select-Object -First 1
+    # The loader goes in beside vicerpf.exe before the folder takes its place, so a failed download changes nothing
+    $dll = Join-Path $exe.DirectoryName 'vicerpf_mods.dll'
+    if (-not [IO.File]::Exists($dll)) {
+        $bad = $null
+        try { (New-Object Net.WebClient).DownloadFile($VicerpfLoaderUrl, $dll) } catch { $bad = "vicerpf_mods.dll could not be downloaded from ${VicerpfLoaderUrl}: $_" }
+        if (-not $bad) {
+            $h = Get-Sha256 ([IO.File]::ReadAllBytes($dll))
+            if ($h -ne $loaderPin.Sha256) { $bad = "The vicerpf_mods.dll download's SHA-256 is $h, not the $($loaderPin.Sha256) of vicerpf-modloader $($loaderPin.Version): not used" }
+        }
+        if ($bad) {
+            Remove-Item -LiteralPath "$to.new" -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "$bad. Nothing was changed."
+            exit 1
+        }
+    }
     if (Test-Dir $to) { Remove-Item -LiteralPath $to -Recurse -Force }
     Move-Item -LiteralPath $exe.DirectoryName -Destination $to
     Remove-Item -LiteralPath "$to.new" -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host "vicerpf $($vicerpfPin.Version) downloaded to $to (SHA-256 checked)"
+    Write-Host "vicerpf $($vicerpfPin.Version) and its loader downloaded to $to (SHA-256 checked)"
     return ($script:vicerpfExe = Join-Path $to 'vicerpf.exe')
 }
 function Get-GameDir {
@@ -986,6 +1004,31 @@ if ($files) {
             }
         }
     }
+}
+
+# vicerpf.exe and its loader, which the release zip carries in vicerpf\: a copy goes to %LOCALAPPDATA%\ViceHook\vicerpf,
+# where ViceHook finds them for the plugins that install vicerpf mods from in game (rpfModInstall). With -Update the
+# zip's vicerpf\ is the downloaded one's. -Uninstall takes the copy out once no mods folder has ViceHook.dll.
+$vicerpfHome = Join-Path $LocalAppData 'ViceHook\vicerpf'
+$bundled = @((Join-Path (Split-Path $From) 'vicerpf'), (Join-Path $PSScriptRoot 'vicerpf')) |
+    Where-Object { [IO.File]::Exists((Join-Path $_ 'vicerpf.exe')) } | Select-Object -First 1
+if ($bundled -and $files -and -not $failed -and -not ($mods -or $RemoveMod -or $Uninstall -or $Toggle -or $Doctor)) {
+    if ($DryRun) { Write-Host "vicerpf would be copied to $vicerpfHome" }
+    else {
+        try {
+            New-Item -ItemType Directory -Force -Path (Split-Path $vicerpfHome) | Out-Null
+            if (Test-Dir "$vicerpfHome.new") { Remove-Item -LiteralPath "$vicerpfHome.new" -Recurse -Force }
+            Copy-Item -LiteralPath $bundled -Destination "$vicerpfHome.new" -Recurse
+            if (Test-Dir $vicerpfHome) { Remove-Item -LiteralPath $vicerpfHome -Recurse -Force }
+            Move-Item -LiteralPath "$vicerpfHome.new" -Destination $vicerpfHome
+            Write-Host "vicerpf copied to $vicerpfHome (for vicerpf mods installed from in game)"
+        } catch { Write-Host "vicerpf could not be copied to ${vicerpfHome}: $_ (plugins can't install vicerpf mods until it is; close the game and run this again)" }
+    }
+}
+$stillUsed = @($targets.Keys | Where-Object { [IO.File]::Exists((Join-Path $_ 'ViceHook.dll')) })
+if ($Uninstall -and -not $DryRun -and -not $failed -and -not $stillUsed -and [IO.File]::Exists((Join-Path $vicerpfHome 'vicerpf.exe'))) {
+    try { Remove-Item -LiteralPath $vicerpfHome -Recurse -Force; Write-Host "Removed $vicerpfHome" }
+    catch { Write-Host "${vicerpfHome} could not be removed: $_" }
 }
 
 Write-Host ""

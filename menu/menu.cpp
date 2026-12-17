@@ -253,13 +253,14 @@ int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kep
 std::vector<uint64_t> g_favs, g_recent;
 std::vector<std::string> g_favItems;  // favourite options, by their English names (the ids hotkeys use)
 bool g_dirtyPages;  // search, favourites, recent, garage: built again at the next input pass
-constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10, kMaxFavItems = 50;
+constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10, kMaxFavItems = 50, kMaxLooks = 200;
 constexpr int kLookSlots = static_cast<int>(std::size(kLooks));
 struct GarageCar {
     uint64_t key;
     int look[kLookSlots];  // option per slot, -1 = not set here
 };
 std::vector<GarageCar> g_garage;
+std::vector<uint64_t> g_savedLooks;  // Change model's saved looks: ped model keys, newest first
 Vehicle g_lookVeh;            // the vehicle the looks below were set on
 int g_lookSet[kLookSlots];    // option set through Looks on g_lookVeh, -1 = none
 int g_perfSet[std::size(kPerf)];  // the same for performance parts (Lua mods read both: vh.vehicle_parts)
@@ -654,6 +655,83 @@ bool backToOwn() {
     g_ownPed = g_modelPed = Ped{};
     rememberPeds();
     notify("You are your own character again");
+    return true;
+}
+
+// The ped the player aims at, else the nearest other ped within 30 m: GET_CLOSEST_PED writes it through its pointer.
+Ped nearestPed() {
+    Ped p = me(), t{};
+    if (PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&t)) && t.valid() &&
+        ENTITY::IS_ENTITY_A_PED(t) && t != p)
+        return t;
+    // The own character, parked where the player became another model, would be the nearest: out of the way meanwhile
+    const bool parked = g_ownPed.valid() && g_ownPed != p && ENTITY::DOES_ENTITY_EXIST(g_ownPed);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), ownAt = parked ? ENTITY::GET_ENTITY_COORDS(g_ownPed, FALSE) : at;
+    if (parked) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g_ownPed, vec(ownAt.x, ownAt.y, ownAt.z - 200.f), FALSE, FALSE, FALSE, 0.f);
+    uint64_t out[2] = {};
+    BOOL found = PED::GET_CLOSEST_PED(at, 30.f, TRUE, TRUE, reinterpret_cast<Any>(out), FALSE, FALSE, FALSE, FALSE);
+    if (parked) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g_ownPed, ownAt, FALSE, FALSE, FALSE, 0.f);
+    if (!found) return Ped{};
+    Ped c{out[0], out[1]};
+    return c.valid() && c != p && c != g_ownPed && ENTITY::DOES_ENTITY_EXIST(c) ? c : Ped{};
+}
+
+// Play as the nearest NPC: the player moves into that ped itself, with its own look. Back to my own character deletes
+// it as it deletes a model's ped, as Change model does.
+bool playAs(Ped t) {
+    if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
+    holdGameSaves(kSaveHoldMs);
+    g_holdingSaves = true;
+    if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
+    forgetIfReplaced();
+    Ped cur = me();
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(t, FALSE, TRUE);
+    if (!switchTo(t)) return notify("The game would not let you be that ped"), false;
+    park(cur, true);
+    if (!g_ownPed.valid()) g_ownPed = cur;
+    else deletePed(cur);
+    g_modelPed = t;
+    rememberPeds();
+    notify("You are now the nearest NPC");
+    return true;
+}
+
+// Wear the nearest NPC's look: a new ped of that NPC's model, as Change model makes one.
+bool wearLook(Ped t) {
+    if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
+    int kind = -1;
+    const uint64_t key = modelKey(t);
+    const SpawnModel* m = findByKey(key, &kind);
+    static std::string name;
+    name = m ? m->name : vm::hex64(key);
+    return changeModel(SpawnModel{name.c_str(), key});
+}
+
+// Animal abilities, for the animal the player is. TASK_JUMP does nothing on an animal the player controls and neither
+// does SET_ENTITY_VELOCITY (tried in game 2026-12-16), so the jump is a hop the menu makes: unfrozen, then lifted.
+void animalJump() {
+    Ped a = me();
+    ENTITY::FREEZE_ENTITY_POSITION(a, FALSE);
+    teleport(a, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(a, vec(0, 1.f, 1.6f)));
+}
+// A bite (40 health) on a ped within 3 m; one further off gets the game's own animal charge first.
+bool animalAttack(Ped t) {
+    if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
+    Ped a = me();
+    Vector3 p = ENTITY::GET_ENTITY_COORDS(a, FALSE), q = ENTITY::GET_ENTITY_COORDS(t, FALSE);
+    if ((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) + (p.z - q.z) * (p.z - q.z) > 9.f) {
+        TASK::TASK_COMBAT_ANIMAL_CHARGE_PED(a, t, 0, TRUE);
+        return notify("Too far to bite: get within 3 m"), false;
+    }
+    const int hp = ENTITY::GET_ENTITY_HEALTH(t);
+    ENTITY::SET_ENTITY_HEALTH(t, hp > 40 ? hp - 40 : 0, a, FALSE, FALSE);
+    return true;
+}
+bool animalFly() {
+    Ped p = me();
+    if (!ENTITY::_GET_IS_BIRD(p)) return notify("Only birds fly"), false;
+    TASK::TASK_FLY_TO_COORD(p, 1.f, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 60, 25)), TRUE, FALSE);
     return true;
 }
 
@@ -1286,7 +1364,8 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P, kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1304,27 +1383,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
     return addPage(std::move(shelf));
 }
 
-// Change model: the Peds shelf again, each model one to become. No hotkey ids and no favourites: the Spawn items have those.
-int modelPage() {
-    Page shelf{tr("Change model"), {
-        info("Save first: missions expect your own character"),
-        info("A save made as a model may load another lead"),
-        action("Back to my own character", [] { backToOwn(); }),
-    }};
-    for (int g = 0; g < kPeds.count; g++) {
-        Page group{kPeds.groups[g].title, {}};
-        for (int i = 0; i < kPeds.groups[g].count; i++) {
-            const SpawnModel* m = &kPeds.groups[g].models[i];
-            Item it;
-            it.label = m->name;
-            it.id = "";
-            it.action = [m] { changeModel(*m); };
-            group.items.push_back(std::move(it));
-        }
-        shelf.items.push_back(link(kPeds.groups[g].title, addPage(std::move(group))));
-    }
-    return addPage(std::move(shelf));
-}
+#include "pages/model.cpp"
 
 #include "pages/places.cpp"
 
@@ -1361,6 +1420,7 @@ void buildDynamic() {
     fav.items.insert(fav.items.begin(), opts.begin(), opts.end());
     buildKeyPage(RECENT_P, "Recently spawned", g_recent, "Nothing spawned yet");
     buildGarage();
+    buildSavedLooks();
 }
 
 #include "pages/mods.cpp"
@@ -1521,6 +1581,7 @@ std::string settingsText() {
     ini.set("spawn", "favourites", joinKeys(g_favs));
     if (!g_favItems.empty()) ini.set("favourites", "items", vm::joinNames(g_favItems));
     ini.set("spawn", "recent", joinKeys(g_recent));
+    if (!g_savedLooks.empty()) ini.set("looks", "saved", joinKeys(g_savedLooks));
     vm::writeProfiles(ini, g_profiles);
     if (!g_luaOff.empty()) ini.set("mods", "off", vm::joinNames(g_luaOff));
     for (size_t i = 0; i < g_garage.size(); i++) {
@@ -1582,6 +1643,7 @@ void applySettings(const std::string& text) {
     for (auto& h : g_bind.hot) h.id = vm::upgradeHotkeyId(h.id);  // 0.7's "Go to position 1" is now Position 1's
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
     g_favItems = vm::splitNames(ini.get("favourites", "items"), kMaxFavItems);
+    g_savedLooks = vm::keyList(ini.get("looks", "saved"), kMaxLooks);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     g_profiles = vm::readProfiles(ini, &bad);
     g_luaOff = vm::splitNames(ini.get("mods", "off"), 64);
@@ -2381,7 +2443,9 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile; "marker" the map
 // markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s;
 // "lua2" the 0.12.0 Lua API and plugin features with a test mod and the test plugins (tests/gameplug.cpp), and with
-// "crash" after it, vh-crash.asi crashing the game for its crash report.
+// "crash" after it, vh-crash.asi crashing the game for its crash report; "r5" the ViceMenu 2 rows of R5 (peds, places,
+// weather, animations, player, weapons, vehicles, spawner, pictures); "hold" no checks, only in the world, for the
+// console and the control pipe.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3513,6 +3577,126 @@ void selftestLua2() {
     buildMods();
 }
 
+// ---- R5 (ViceMenu 2, part one): the word "r5" runs these parts, one per row.
+Ped stSpawnPed(uint64_t key, float ahead) {
+    Ped p = me(), e{};
+    Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, ahead, 0));
+    spawnPed(key, at, ENTITY::GET_ENTITY_HEADING(p) + 180.f, &e);
+    return e;
+}
+
+bool stBack(const char* what) {
+    const bool back = backToOwn() && !g_ownPed.valid();
+    check((std::string(what) + ": back to the own character").c_str(), back, back ? "back" : "not back");
+    return back;
+}
+
+// M11: one model of every ped category spawns; play as and wear the look of the nearest NPC; a saved look; animals.
+void selftestPeds() {
+    char d[400];
+    int models = 0;
+    for (int g = 0; g < kPeds.count; g++) models += kPeds.groups[g].count;
+    snprintf(d, sizeof(d), "%d models in %d categories", models, kPeds.count);
+    check("peds: the list holds every ped model of the game's files", models >= 2540, d);
+    for (int g = 0; g < kPeds.count; g++) {
+        const SpawnGroup& sg = kPeds.groups[g];
+        std::string tried;
+        Ped e{};
+        for (int i = 0; i < sg.count && i < 3 && !e.valid(); i++) {  // the first that spawns of the first three
+            e = stSpawnPed(sg.models[i].key, 4.f);
+            BOOL seen = e.valid() && ENTITY::DOES_ENTITY_EXIST(e) && ENTITY::IS_ENTITY_VISIBLE(e);
+            tried += std::string(tried.empty() ? "" : ", ") + sg.models[i].name + (seen ? " spawned" : e.valid() ? " hidden" : " refused");
+            if (!seen) deletePed(e), e = Ped{};
+        }
+        snprintf(d, sizeof(d), "%s", tried.c_str());
+        check((std::string("peds: ") + sg.title + " spawns").c_str(), e.valid(), d);
+        deletePed(e);
+        WAIT(0);
+    }
+    // Play as the nearest NPC: a ped made 3 m ahead is the nearest one
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped own = me(), npc = amb ? stSpawnPed(amb->key, 3.f) : Ped{};
+    WAIT(500);
+    Ped near_ = nearestPed();
+    snprintf(d, sizeof(d), "made %016llx:%016llx, nearest %016llx:%016llx", (unsigned long long)npc.a, (unsigned long long)npc.b,
+             (unsigned long long)near_.a, (unsigned long long)near_.b);
+    check("peds: the nearest NPC is found", near_.valid() && near_ != own, d);  // ours or one walking by
+    const bool played = playAs(npc) && me() == npc && me() == g_modelPed;
+    snprintf(d, sizeof(d), "player ped %016llx:%016llx, own %016llx:%016llx", (unsigned long long)me().a, (unsigned long long)me().b,
+             (unsigned long long)own.a, (unsigned long long)own.b);
+    check("peds: play as the nearest NPC", played, d);
+    if (played) stBack("play as");
+    deletePed(npc);
+    // Wear the nearest NPC's look: the player becomes a new ped of that NPC's model
+    npc = amb ? stSpawnPed(amb->key, 3.f) : Ped{};
+    WAIT(500);
+    const uint64_t want = npc.valid() ? modelKey(npc) : 0;
+    const bool wore = wearLook(npc) && me() != npc && modelKey(me()) == want && want;
+    snprintf(d, sizeof(d), "model %016llx, wanted %016llx", (unsigned long long)modelKey(me()), (unsigned long long)want);
+    check("peds: wear the nearest NPC's look", wore, d);
+    // Saved looks: kept in ViceMenu.ini, and one becomes the player again
+    const auto lookWas = g_savedLooks;
+    const bool saved = wore && saveLook() && g_savedLooks.front() == want &&
+                       settingsText().find(vm::hex64(want)) != std::string::npos;
+    check("peds: a look is saved in ViceMenu.ini", saved, saved ? "saved" : "not saved");
+    deletePed(npc);
+    if (wore) stBack("wear the look");
+    bool again = false;
+    if (saved) {
+        buildSavedLooks();
+        for (auto& it : g_pages[LOOKS_SAVED_P].items)
+            if (!again && it.label == lookName(want) && it.action) it.action(), again = true;
+        again = again && modelKey(me()) == want;
+        check("peds: a saved look is put on again", again, again ? "the saved model" : "not");
+        if (me() != own) stBack("saved look");
+    }
+    g_savedLooks = lookWas;
+    // Animals: become one, and each ability does what it says
+    const SpawnModel* dog = nullptr;
+    const SpawnModel* bird = nullptr;
+    for (int g = 0; g < kPeds.count; g++)
+        for (int i = 0; i < kPeds.groups[g].count; i++) {
+            const SpawnModel& m = kPeds.groups[g].models[i];
+            if (!dog && !strncmp(m.name, "crm_dog_", 8)) dog = &m;
+            if (!bird && !strncmp(m.name, "crb_crow_", 9)) bird = &m;
+        }
+    if (dog && changeModel(*dog)) {
+        Ped a = me();
+        check("animals: the player is an animal", ENTITY::GET_IS_ANIMAL(a) != FALSE, dog->name);
+        float z0 = ENTITY::GET_ENTITY_COORDS(a, FALSE).z, top = z0;
+        animalJump();
+        for (int i = 0; i < 40; i++, WAIT(25)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(a, FALSE).z);
+        snprintf(d, sizeof(d), "z %.2f, highest %.2f", z0, top);
+        check("animals: jump", top - z0 > 1.f, d);
+        Ped victim = amb ? stSpawnPed(amb->key, 1.8f) : Ped{};
+        const int hp0 = ENTITY::GET_ENTITY_HEALTH(victim);
+        const bool bit = animalAttack(victim);
+        WAIT(200);
+        snprintf(d, sizeof(d), "%.1f m away, its health %d -> %d", gt::dist(ENTITY::GET_ENTITY_COORDS(a, FALSE), ENTITY::GET_ENTITY_COORDS(victim, FALSE)),
+                 hp0, ENTITY::GET_ENTITY_HEALTH(victim));
+        check("animals: bite a ped", bit && ENTITY::GET_ENTITY_HEALTH(victim) < hp0, d);
+        deletePed(victim);
+        stBack("dog");
+    } else {
+        check("animals: the player is an animal", false, dog ? dog->name : "no dog in the list");
+    }
+    if (bird && changeModel(*bird)) {
+        Ped a = me();
+        float z0 = ENTITY::GET_ENTITY_COORDS(a, FALSE).z, top = z0;
+        bool flew = animalFly();
+        for (int i = 0; i < 50; i++, WAIT(100)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(a, FALSE).z);
+        snprintf(d, sizeof(d), "%s: z %.1f, highest %.1f", bird->name, z0, top);
+        check("animals: a bird flies", flew && top - z0 > 5.f, d);
+        stBack("bird");
+    } else {
+        check("animals: a bird flies", false, bird ? bird->name : "no crow in the list");
+    }
+}
+
+void selftestR5() {
+    selftestPeds();
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3578,6 +3762,7 @@ void selftest() {
         WAIT(500);
     }
     logLine("selftest: player ped found, checking in 15 s");
+    if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     gt::start();
     if (selftestOnly("lua2")) selftestLua2Prepare();  // after gt::start's reload of the Lua mods
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
@@ -3613,6 +3798,11 @@ void selftest() {
     }
     if (selftestOnly("draw")) {
         selftestDraw();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("r5")) {
+        selftestR5();
         selftestDone("(part)");
         return;
     }

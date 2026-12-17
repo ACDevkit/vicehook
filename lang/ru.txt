@@ -574,3 +574,21 @@ not loaded	не загружен
 off	выкл
 on	вкл
 switched off by ViceHook	выключен ViceHook
+Animal abilities	Способности животного
+Attack the nearest ped	Напасть на ближайшего пешехода
+Become an animal first (Change model, Animals)	Сначала станьте животным (Сменить модель, Животные)
+Fly ahead (birds)	Лететь вперёд (птицы)
+Forget a saved look	Забыть сохранённый облик
+No one near you: aim at someone or go closer	Рядом никого: прицельтесь в кого-нибудь или подойдите ближе
+No saved looks	Нет сохранённых обликов
+Only birds fly	Летают только птицы
+Play as the nearest NPC	Играть за ближайшего NPC
+Save this look	Сохранить этот облик
+Saved looks	Сохранённые облики
+Saved looks are full (%d): forget one first	Сохранённых обликов уже максимум (%d): сначала забудьте один
+Saved the look %s	Облик %s сохранён
+The game would not let you be that ped	Игра не даёт стать этим пешеходом
+Wear the nearest NPC's look	Принять облик ближайшего NPC
+You are now the nearest NPC	Теперь вы ближайший NPC
+Your model could not be read	Не удалось прочитать вашу модель
+Too far to bite: get within 3 m	Слишком далеко для укуса: подойдите на 3 м

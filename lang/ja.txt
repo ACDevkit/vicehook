@@ -574,3 +574,21 @@ not loaded	未読み込み
 off	オフ
 on	オン
 switched off by ViceHook	ViceHook がオフにしました
+Animal abilities	動物の能力
+Attack the nearest ped	一番近い歩行者を襲う
+Become an animal first (Change model, Animals)	先に動物になる（モデル変更、動物）
+Fly ahead (birds)	前へ飛ぶ（鳥）
+Forget a saved look	保存した見た目を消す
+No one near you: aim at someone or go closer	近くに誰もいません：誰かに狙いを付けるか近づいてください
+No saved looks	保存した見た目はありません
+Only birds fly	飛べるのは鳥だけです
+Play as the nearest NPC	一番近いNPCでプレイ
+Save this look	この見た目を保存
+Saved looks	保存した見た目
+Saved looks are full (%d): forget one first	保存した見た目がいっぱいです（%d）：先に1つ消してください
+Saved the look %s	見た目 %s を保存しました
+The game would not let you be that ped	ゲームがその歩行者になることを許可しませんでした
+Wear the nearest NPC's look	一番近いNPCの見た目になる
+You are now the nearest NPC	一番近いNPCになりました
+Your model could not be read	モデルを読み取れませんでした
+Too far to bite: get within 3 m	遠すぎて噛めません：3 m 以内に近づいてください

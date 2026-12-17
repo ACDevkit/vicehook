@@ -574,3 +574,21 @@ not loaded	no cargado
 off	off
 on	on
 switched off by ViceHook	desactivado por ViceHook
+Animal abilities	Habilidades de animal
+Attack the nearest ped	Atacar al peatón más cercano
+Become an animal first (Change model, Animals)	Primero conviértete en un animal (Cambiar modelo, Animales)
+Fly ahead (birds)	Volar hacia delante (aves)
+Forget a saved look	Olvidar un aspecto guardado
+No one near you: aim at someone or go closer	No hay nadie cerca: apunta a alguien o acércate
+No saved looks	No hay aspectos guardados
+Only birds fly	Solo las aves vuelan
+Play as the nearest NPC	Jugar como el NPC más cercano
+Save this look	Guardar este aspecto
+Saved looks	Aspectos guardados
+Saved looks are full (%d): forget one first	Los aspectos guardados están llenos (%d): olvida uno primero
+Saved the look %s	Aspecto %s guardado
+The game would not let you be that ped	El juego no te deja ser ese peatón
+Wear the nearest NPC's look	Llevar el aspecto del NPC más cercano
+You are now the nearest NPC	Ahora eres el NPC más cercano
+Your model could not be read	No se pudo leer tu modelo
+Too far to bite: get within 3 m	Demasiado lejos para morder: acércate a 3 m

@@ -574,3 +574,21 @@ not loaded	nie załadowano
 off	wył.
 on	wł.
 switched off by ViceHook	wyłączony przez ViceHook
+Animal abilities	Zdolności zwierzęcia
+Attack the nearest ped	Zaatakuj najbliższego przechodnia
+Become an animal first (Change model, Animals)	Najpierw zostań zwierzęciem (Zmień model, Zwierzęta)
+Fly ahead (birds)	Leć naprzód (ptaki)
+Forget a saved look	Zapomnij zapisany wygląd
+No one near you: aim at someone or go closer	Nikogo w pobliżu: wyceluj w kogoś albo podejdź bliżej
+No saved looks	Brak zapisanych wyglądów
+Only birds fly	Latają tylko ptaki
+Play as the nearest NPC	Graj jako najbliższy NPC
+Save this look	Zapisz ten wygląd
+Saved looks	Zapisane wyglądy
+Saved looks are full (%d): forget one first	Zapisane wyglądy są pełne (%d): najpierw zapomnij jeden
+Saved the look %s	Zapisano wygląd %s
+The game would not let you be that ped	Gra nie pozwala ci być tym przechodniem
+Wear the nearest NPC's look	Przyjmij wygląd najbliższego NPC
+You are now the nearest NPC	Jesteś teraz najbliższym NPC
+Your model could not be read	Nie udało się odczytać twojego modelu
+Too far to bite: get within 3 m	Za daleko, by ugryźć: podejdź na 3 m

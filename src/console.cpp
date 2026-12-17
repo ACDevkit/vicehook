@@ -504,6 +504,50 @@ void spawn(const std::vector<std::string>& t) {
     print("$" + std::to_string(g_results.size()) + " = " + formatCells("e", cells, 2), kOk);
 }
 
+// rpfmod info | list | install PATH | uninstall NAME | job N: the vicerpf mod exports (src/rpfmods.cpp).
+void printLines(const std::string& s, uint32_t rgba, size_t last) {
+    std::vector<std::string> lines;
+    for (size_t a = 0, b; a < s.size(); a = b + 1) {
+        b = s.find('\n', a);
+        if (b == std::string::npos) b = s.size();
+        if (b > a) lines.push_back(s.substr(a, b - a));
+    }
+    for (size_t i = lines.size() > last ? lines.size() - last : 0; i < lines.size(); ++i) print(lines[i], rgba);
+}
+
+void rpfmodCommand(const std::vector<std::string>& t) {
+    const std::string sub = t.size() > 1 ? upper(t[1]) : "INFO";
+    auto started = [](int job) {
+        print("vicerpf job " + std::to_string(job) + " started: rpfmod job " + std::to_string(job) + " shows how it goes", kOk);
+    };
+    if (sub == "INFO") {
+        char buf[4096];
+        rpfModInfo(buf, sizeof(buf));
+        return printLines(buf, kOk, 10);
+    }
+    if (sub == "LIST") return started(rpfModList());
+    if (sub == "INSTALL" || sub == "UNINSTALL") {
+        if (t.size() < 3) return print(sub == "INSTALL" ? "install what? (a mod folder or zip)" : "uninstall which mod? (its name)", kErr);
+        std::string arg = t[2];
+        for (size_t i = 3; i < t.size(); ++i) arg += " " + t[i];  // a path with spaces, unquoted
+        return started(sub == "INSTALL" ? rpfModInstall(arg.c_str()) : rpfModUninstall(arg.c_str()));
+    }
+    if (sub == "JOB" && t.size() > 2) {
+        const int job = atoi(t[2].c_str());
+        const int state = rpfModJobState(job);
+        const char* names[] = {"unknown", "failed", "queued", "running", "done: the game uses it from the next start"};
+        if (state < VH_RPFMOD_UNKNOWN || state > VH_RPFMOD_DONE) return print("job " + t[2] + ": state " + std::to_string(state), kErr);
+        print("job " + t[2] + ": " + names[state + 2], state == VH_RPFMOD_FAILED || state == VH_RPFMOD_UNKNOWN ? kErr : kOk);
+        const int n = rpfModJobOutput(job, nullptr, 0);
+        if (n <= 0) return;
+        std::string out(static_cast<size_t>(n) + 1, '\0');
+        rpfModJobOutput(job, out.data(), n + 1);
+        out.resize(strlen(out.c_str()));
+        return printLines(out, kText, 20);
+    }
+    print("rpfmod info | list | install PATH | uninstall NAME | job N", kErr);
+}
+
 void help() {
     const std::string reload = "reload                reload the plugins (reload key: " + hookKeyText(VH_KEY_RELOAD) + ")";
     for (const char* s : {
@@ -517,6 +561,8 @@ void help() {
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
              "find TEXT             natives whose name contains TEXT",
+             "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
+             "   its state and vicerpf's last lines); what a job builds is used from the next start",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
@@ -590,6 +636,7 @@ void run(const std::string& line) {
         return;
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
+    if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
     if (cmd == "TRACE") {

@@ -43,6 +43,9 @@ bool blocked(uint32_t what) {
     // A block lapses when ticks stop (pause menu, loading): never strand the player.
     return (g_block.load(std::memory_order_relaxed) & what) && GetTickCount64() - g_blockAt.load() < 500;
 }
+}  // namespace
+bool inputBlocked(uint32_t what) { return blocked(what); }
+namespace {
 
 bool keyBlocked(int vk) {
     return vk > 0 && vk < 256 && (g_keyBlock[vk >> 6].load(std::memory_order_relaxed) >> (vk & 63) & 1) &&

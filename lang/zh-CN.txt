@@ -574,3 +574,21 @@ not loaded	未加载
 off	关
 on	开
 switched off by ViceHook	已被 ViceHook 关闭
+Animal abilities	动物能力
+Attack the nearest ped	攻击最近的行人
+Become an animal first (Change model, Animals)	先变成动物（更换模型，动物）
+Fly ahead (birds)	向前飞（鸟类）
+Forget a saved look	删除已保存的外观
+No one near you: aim at someone or go closer	附近没有人：瞄准某人或走近一点
+No saved looks	没有已保存的外观
+Only birds fly	只有鸟能飞
+Play as the nearest NPC	扮演最近的NPC
+Save this look	保存此外观
+Saved looks	已保存的外观
+Saved looks are full (%d): forget one first	已保存的外观已满（%d）：请先删除一个
+Saved the look %s	已保存外观 %s
+The game would not let you be that ped	游戏不允许你成为该行人
+Wear the nearest NPC's look	换上最近NPC的外观
+You are now the nearest NPC	你现在是最近的NPC
+Your model could not be read	无法读取你的模型
+Too far to bite: get within 3 m	太远咬不到：靠近到 3 米以内

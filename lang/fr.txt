@@ -574,3 +574,21 @@ not loaded	non chargé
 off	off
 on	on
 switched off by ViceHook	désactivé par ViceHook
+Animal abilities	Capacités animales
+Attack the nearest ped	Attaquer le piéton le plus proche
+Become an animal first (Change model, Animals)	Devenez d'abord un animal (Changer de modèle, Animaux)
+Fly ahead (birds)	Voler devant (oiseaux)
+Forget a saved look	Oublier une apparence enregistrée
+No one near you: aim at someone or go closer	Personne près de vous : visez quelqu'un ou approchez-vous
+No saved looks	Aucune apparence enregistrée
+Only birds fly	Seuls les oiseaux volent
+Play as the nearest NPC	Jouer le PNJ le plus proche
+Save this look	Enregistrer cette apparence
+Saved looks	Apparences enregistrées
+Saved looks are full (%d): forget one first	Les apparences enregistrées sont pleines (%d) : oubliez-en une d'abord
+Saved the look %s	Apparence %s enregistrée
+The game would not let you be that ped	Le jeu ne vous laisse pas devenir ce piéton
+Wear the nearest NPC's look	Prendre l'apparence du PNJ le plus proche
+You are now the nearest NPC	Vous êtes maintenant le PNJ le plus proche
+Your model could not be read	Votre modèle n'a pas pu être lu
+Too far to bite: get within 3 m	Trop loin pour mordre : approchez-vous à 3 m

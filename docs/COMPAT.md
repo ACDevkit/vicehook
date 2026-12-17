@@ -11,10 +11,21 @@ GIMZZY's build has no mods loader of its own, so ViceHook only starts there with
 (`xinput1_4.dll`) beside `larp.exe`; [INSTALL.md](INSTALL.md) says where it goes. Nerr loads mods only while its
 **Load local DLL and ASI mods** option is on, and the loader is not needed there.
 
+## Supported builds
+
+Each game build ViceHook knows, from `selftest.exe --report` (`tools/newbuild.ps1`). A build not in this table may
+still work: natives bind by id and engine functions are found by pattern. The features tied to one build's layout
+stay off there and say so in `ViceHook.log`.
+
+| Build | PE timestamp | Natives bound | Engine patterns | Story tools, spawning, phone tiles | Status |
+|---|---|---|---|---|---|
+| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | 7 of 7, one match each | on | supported since 0.1.0 |
+
 ## Runs
 
 | Date | Layer | ViceHook | Result | Evidence |
 |---|---|---|---|---|
+| 2026-12-16 | VIctory-NVIDIA c71899d and larp 3384f9f | 0.12.0 release (the published files, 3a92580) | lua2 part 16 PASS, 0 FAIL and guard part 3 PASS, 0 FAIL under both | [VIctory](compat/release-0.12.0-victory-nvidia.txt), [larp](compat/release-0.12.0-larp.txt) |
 | 2026-12-16 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build a7fed4f, the phone-app example as one mod package | install.ps1 -Mod put in all three parts; PhoneApp.asi loaded, the Lua part ran, the game read the rebuilt data.rpf under both. The phone part's tile check passed under larp; under VIctory this save opens the phone into a story chat, so the tile list never showed. The focus check fails under larp with or without the package | [VIctory](compat/package-phone-app-victory-nvidia-20261216.txt), [larp](compat/package-phone-app-larp-20261216.txt) |
 | 2026-12-16 | VIctory-NVIDIA c71899d, built from source | dev build c012ea1 (the 1.0 audit: thread rules, C header, getHookFeature) | self-test 59 PASS, 0 FAIL; conformance plugin 73 of 73 exports, RESULT PASS | [compat/victory-nvidia-20261216-audit.txt](compat/victory-nvidia-20261216-audit.txt) |
 | 2026-12-16 | larp (LarpCity) 3384f9f, built from its source | dev build c012ea1 | self-test 59 PASS, 0 FAIL; conformance plugin 73 of 73 exports, RESULT PASS | [compat/larp-20261216-audit.txt](compat/larp-20261216-audit.txt) |

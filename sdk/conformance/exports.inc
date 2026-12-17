@@ -98,4 +98,10 @@ inline const ExportLine kExports[] = {
     {"requestPluginReload", "0.9.1"},
     {"setPerfLog", "0.9.1"},
     {"gameInView", "0.9.1"},
+    {"rpfModInstall", "0.13.0"},
+    {"rpfModUninstall", "0.13.0"},
+    {"rpfModList", "0.13.0"},
+    {"rpfModJobState", "0.13.0"},
+    {"rpfModJobOutput", "0.13.0"},
+    {"rpfModInfo", "0.13.0"},
 };

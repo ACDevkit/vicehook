@@ -574,3 +574,21 @@ not loaded	غير محمّلة
 off	إيقاف
 on	تشغيل
 switched off by ViceHook	أوقفها ViceHook
+Animal abilities	قدرات الحيوان
+Attack the nearest ped	هاجم أقرب شخص
+Become an animal first (Change model, Animals)	تحوّل إلى حيوان أولًا (تغيير النموذج، الحيوانات)
+Fly ahead (birds)	طِر إلى الأمام (الطيور)
+Forget a saved look	انسَ مظهرًا محفوظًا
+No one near you: aim at someone or go closer	لا أحد قربك: صوّب نحو أحد أو اقترب أكثر
+No saved looks	لا توجد مظاهر محفوظة
+Only birds fly	الطيور فقط تطير
+Play as the nearest NPC	العب بأقرب شخصية
+Save this look	احفظ هذا المظهر
+Saved looks	المظاهر المحفوظة
+Saved looks are full (%d): forget one first	المظاهر المحفوظة ممتلئة (%d): احذف واحدًا أولًا
+Saved the look %s	تم حفظ المظهر %s
+The game would not let you be that ped	لم تسمح اللعبة بأن تصبح ذلك الشخص
+Wear the nearest NPC's look	البس مظهر أقرب شخصية
+You are now the nearest NPC	أنت الآن أقرب شخصية
+Your model could not be read	تعذّرت قراءة نموذجك
+Too far to bite: get within 3 m	بعيد جدًا عن العض: اقترب إلى 3 م

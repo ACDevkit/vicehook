@@ -9,6 +9,20 @@
 #include <vector>
 
 void vhLog(const char* fmt, ...);
+// The last 512 log lines (each cut to 2048 bytes), numbered from 1: those after AFTER go into OUT. Returns the last number.
+uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out);
+// visehost.cpp: VISE plugins (an .asi exporting vise_plugin_init). viseLoad is false for any other module.
+bool viseLoad(HMODULE module, const char* name);
+void viseUnload(HMODULE module);    // before the module goes: its vise_plugin_shutdown, then its callbacks
+const void* viseHostOf(HMODULE module);  // tests: the vise_host_api_v1 that module got
+// shvihost.cpp: ScriptHook VI plugins (an .asi exporting shvi_plugin_load). shviLoad is false for any other module.
+bool shviLoad(HMODULE module, const char* name);
+void shviUnload(HMODULE module);    // before the module goes: its shvi_plugin_unload, then its callbacks
+bool scriptKill(void (*main)());    // the script running MAIN ends at its next wait
+bool eventEmitFrom(const char* name, const char* json, HMODULE skip);  // eventEmit, not delivered to SKIP's subscriptions
+bool inputBlocked(uint32_t what);   // a VH_BLOCK_* is held now (ViceMenu open holds the keyboard)
+bool overlayClientSize(float* w, float* h);  // the game window's client area in pixels; false before it is found
+void overlaySizeForTest(float w, float h);  // tests: overlayClientSize answers this (0: the real window)
 
 // core.cpp
 struct NativeInfo {
@@ -53,7 +67,17 @@ std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key by name: "`", "I
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
 // The game builds ViceHook knows (core.cpp kBuilds).
-struct BuildInfo { uint32_t timestamp; const char* name; bool story; };
+// A native whose id changed in a build: FROM is its id in 1.0.2.1 (natives.h, plugins), TO its id in that build.
+struct NativeRemap { uint64_t from, to; };
+struct BuildInfo {
+    uint32_t timestamp;
+    const char* name;
+    bool story;
+    const NativeRemap* remap = nullptr;  // filled when a second build exists: the matcher waits for one
+    size_t remaps = 0;
+};
+// Binds each FROM to TO's handler, for a FROM this build has no handler of its own. Returns how many it bound.
+size_t applyNativeRemap(const NativeRemap* remap, size_t count);
 const BuildInfo* knownBuild();     // this game's row, or nullptr for a build ViceHook does not know
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 

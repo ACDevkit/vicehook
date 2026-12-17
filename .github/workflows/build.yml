@@ -29,6 +29,10 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not ($r -match 'not a build ViceHook knows') -or -not ($r -match 'not found: 6829')) { $r; exit 1 }
       - name: reloadtest
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
+      - name: visetest
+        run: build\Release\visetest.exe build\Release\visestub.asi
+      - name: shvitest
+        run: build\Release\shvitest.exe build\Release\shvistub.asi
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.
@@ -40,6 +44,9 @@ jobs:
         run: build\Release\settingstest.exe
       - name: picturetest
         run: build\Release\picturetest.exe
+      # The vicerpf mod exports against a stand-in vicerpf.exe: arguments, the loader, exit codes, order, refusals
+      - name: rpfmodtest
+        run: build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
       - name: installtest
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release

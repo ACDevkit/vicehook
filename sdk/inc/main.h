@@ -136,7 +136,7 @@ VH_API float getTextWidth(const char* utf8, float size);
 // Returns a nonnegative texture id for drawImage (0 is valid), or -1 on failure.
 // Keep only ids >= 0. A registered path keeps its id. At most 64 images stay decoded.
 //
-// New in ViceHook 0.12.0 (proposed, unreleased): game-preview:v/<key> requests a
+// New in ViceHook 0.12.0: game-preview:v/<key> requests a
 // vehicle picture and game-preview:i/<key> an icon on a dark background.
 // <key> is the nonzero UI texture name64 as 16 lowercase hex digits without 0x.
 // For these requests only, -2 means the store is opening. Retry on a later frame,
@@ -498,6 +498,37 @@ VH_API void setPerfLog(BOOL on);
 // front. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones); the game in plain view counts since
 // 0.10.0.
 VH_API BOOL gameInView();
+
+// vicerpf mods, since ViceHook 0.13.0 (GetProcAddress for older ones). A vicerpf mod (a folder with vicerpf-mod.json,
+// or a zip of one: github.com/0x000NULL/vicerpf) changes the game's own files: textures in its texture stores and
+// dictionaries, text labels, map entities and more. ViceHook runs vicerpf.exe for it, which rebuilds the files the mod
+// goes into under rpf\ of the mods folder, and puts vicerpf's loader (vicerpf_mods.dll) beside ViceHook.dll the first
+// time. The game opens its archives and texture stores at boot, so what a job builds is used from the NEXT START: tell
+// the player to restart when a job is VH_RPFMOD_DONE. A rebuild can take from seconds to many minutes and write GBs.
+//
+// Each call starts a job and returns its id (> 0) at once: one job runs at a time, in the order asked, on a thread of
+// ViceHook's own. A job that can't start (no vicerpf.exe, no game folder, no such path) still gets an id, and is
+// VH_RPFMOD_FAILED with the reason in its output. Paths are UTF-8, a relative one from ViceHook's folder. While the game
+// holds a file a job must replace, vicerpf fails and leaves the mods folder as it was: run the same install from
+// install.bat -Mod with the game closed. All six: any thread, not from DllMain.
+//
+// rpfModInstall: install or upgrade the mod at PATH (vicerpf mod install). rpfModUninstall: remove the installed mod
+// NAME (its manifest's name). rpfModList: vicerpf mod list --json, one JSON object per line in the job's output.
+#define VH_RPFMOD_UNKNOWN -2  // no such job (or one of the oldest, past the last 256)
+#define VH_RPFMOD_FAILED -1
+#define VH_RPFMOD_QUEUED 0
+#define VH_RPFMOD_RUNNING 1
+#define VH_RPFMOD_DONE 2      // built: the game uses it from the next start
+VH_API int rpfModInstall(const char* utf8Path);
+VH_API int rpfModUninstall(const char* utf8Name);
+VH_API int rpfModList();
+VH_API int rpfModJobState(int job);
+// What vicerpf printed (its last 256 KiB), and ViceHook's own lines, UTF-8 into OUT, cut to CAP bytes; returns the
+// whole length, or -1 for an unknown job. Read it again after the job ends for all of it.
+VH_API int rpfModJobOutput(int job, char* out, int cap);
+// Where ViceHook found vicerpf.exe and the game folder, the mods folder, and whether the loader is in it: four lines,
+// UTF-8 into OUT, cut to CAP bytes; returns the whole length. ViceHook.ini [vicerpf] exe= and game= set the first two.
+VH_API int rpfModInfo(char* out, int cap);
 
 // ---- Exported by a plugin -------------------------------------------------
 // extern "C" __declspec(dllexport) void ViceHookOnLoad();

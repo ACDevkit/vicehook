@@ -1976,6 +1976,17 @@ DWORD WINAPI overlayThread(void*) {
 
 }  // namespace
 
+float g_testW, g_testH;  // overlaySizeForTest
+void overlaySizeForTest(float w, float h) { g_testW = w, g_testH = h; }
+bool overlayClientSize(float* w, float* h) {
+    if (g_testW > 0) return *w = g_testW, *h = g_testH, true;
+    RECT r{};
+    const HWND game = g_owner.load();
+    if (!game || !GetClientRect(game, &r) || r.right <= 0 || r.bottom <= 0) return false;
+    *w = static_cast<float>(r.right), *h = static_cast<float>(r.bottom);
+    return true;
+}
+
 void overlaySnapshot() { g_snapAsked = true; }
 
 void overlayPreloadStop() {

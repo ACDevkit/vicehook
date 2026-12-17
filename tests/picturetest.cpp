@@ -128,7 +128,9 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!g_textures[id].cpu && !g_textures[id].drop);
     }
     for (auto& row : rows) {
-        if (row.model) CHECK(ttpf::name64(row.model) == row.key);
+        // a ped kit with no known name is listed by its key, as 16 hex digits (tools/spawnlist.py)
+        const bool byKey = row.model && strlen(row.model) == 16 && strspn(row.model, "0123456789abcdef") == 16;
+        if (row.model) CHECK(byKey ? std::strtoull(row.model, nullptr, 16) == row.key : ttpf::name64(row.model) == row.key);
         const uint64_t key = vm::native::picture(row);
         if (!key) {
             CHECK(request(row) == -1);

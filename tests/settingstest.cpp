@@ -7,6 +7,9 @@
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
 #include "../menu/weaponlist.h"
+#include "../menu/spawnlist.h"
+
+#include <set>
 
 static int g_fail;
 static void check(bool ok, const char* what) {
@@ -467,6 +470,24 @@ int main() {
         check(cache.texture(item, load) == -1 && cache.texture(item, load) == -1 && paths.size() == 5 &&
                   paths[3] == "VicePreviews\\weapons\\0000abcd.webp" && paths[4] == "VicePreviews\\weapons\\0000abcd.png",
               "inventory filenames use eight lowercase hex digits, missing files stay quiet");
+    }
+
+    {   // M11: the Peds list is every character kit in the game's files (tools/spawnlist.py), each key once; saved looks
+        // are model keys in [looks] saved, at most 200
+        int models = 0, animals = 0;
+        std::set<uint64_t> seen;
+        bool unique = true;
+        for (int g = 0; g < kPeds.count; g++) {
+            models += kPeds.groups[g].count;
+            if (!strncmp(kPeds.groups[g].title, "Animals", 7)) animals += kPeds.groups[g].count;
+            for (int i = 0; i < kPeds.groups[g].count; i++) unique &= seen.insert(kPeds.groups[g].models[i].key).second;
+        }
+        check(models >= 2540 && kPeds.count == 24 && animals == 260 && unique, "peds: 2,540 or more, 24 categories, the 260 animal kits, each once");
+        std::string saved;
+        for (int i = 0; i < 205; i++) saved += (i ? ", " : "") + hex64(0x1000 + i);
+        Ini looks = Ini::parse("[looks]\nsaved=" + saved + "\n");
+        auto back = keyList(looks.get("looks", "saved"), 200);
+        check(back.size() == 200 && back[0] == 0x1000 && back[199] == 0x1000 + 199, "saved looks: read back, at most 200");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

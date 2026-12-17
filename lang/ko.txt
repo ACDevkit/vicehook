@@ -574,3 +574,21 @@ not loaded	로드 안 됨
 off	꺼짐
 on	켜짐
 switched off by ViceHook	ViceHook이 껐음
+Animal abilities	동물 능력
+Attack the nearest ped	가장 가까운 보행자 공격
+Become an animal first (Change model, Animals)	먼저 동물이 되세요 (모델 변경, 동물)
+Fly ahead (birds)	앞으로 날기 (새)
+Forget a saved look	저장된 외형 삭제
+No one near you: aim at someone or go closer	근처에 아무도 없습니다: 누군가를 조준하거나 더 가까이 가세요
+No saved looks	저장된 외형 없음
+Only birds fly	새만 날 수 있습니다
+Play as the nearest NPC	가장 가까운 NPC로 플레이
+Save this look	이 외형 저장
+Saved looks	저장된 외형
+Saved looks are full (%d): forget one first	저장된 외형이 가득 찼습니다 (%d): 먼저 하나를 삭제하세요
+Saved the look %s	외형 %s 저장됨
+The game would not let you be that ped	게임이 그 보행자가 되는 것을 허용하지 않았습니다
+Wear the nearest NPC's look	가장 가까운 NPC의 외형 입기
+You are now the nearest NPC	이제 가장 가까운 NPC입니다
+Your model could not be read	모델을 읽을 수 없습니다
+Too far to bite: get within 3 m	물기에는 너무 멉니다: 3 m 이내로 다가가세요

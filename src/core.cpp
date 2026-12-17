@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -41,7 +42,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000C00;  // 0.12.0
+constexpr uint32_t kHookVersion = 0x000D00;  // 0.13.0
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -108,6 +109,14 @@ const NativeInfo* nativeTable(size_t* count) {
     *count = sizeof(kTable) / sizeof(kTable[0]);
     return kTable;
 }
+size_t applyNativeRemap(const NativeRemap* remap, size_t count) {
+    size_t bound = 0;
+    for (size_t i = 0; i < count; i++) {
+        auto to = g_natives.find(remap[i].to);
+        if (to != g_natives.end() && !g_natives.count(remap[i].from)) g_natives[remap[i].from] = to->second, bound++;
+    }
+    return bound;
+}
 void* nativeHandler(uint64_t id) {
     auto it = g_natives.find(id);
     return it == g_natives.end() ? nullptr : it->second;
@@ -120,18 +129,36 @@ int cellsOf(const char* type) {
     return *type == 'e' || *type == 'v' ? 2 : 1;
 }
 
+std::deque<std::pair<uint64_t, std::string>> g_logHistory;  // under g_logLock
+uint64_t g_logSeq;
+
 void vhLog(const char* fmt, ...) {
     std::lock_guard<std::mutex> lock(g_logLock);
-    if (!g_log) return;
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(g_log, fmt, ap);
+    char line[2048];
+    va_list copy;
+    va_copy(copy, ap);
+    vsnprintf(line, sizeof(line), fmt, copy);
+    va_end(copy);
+    g_logHistory.emplace_back(++g_logSeq, line);
+    if (g_logHistory.size() > 512) g_logHistory.pop_front();
+    if (g_log) {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+        vfprintf(g_log, fmt, ap);
+        fputc('\n', g_log);
+        fflush(g_log);
+    }
     va_end(ap);
-    fputc('\n', g_log);
-    fflush(g_log);
+}
+
+uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out) {
+    std::lock_guard<std::mutex> lock(g_logLock);
+    for (auto& l : g_logHistory)
+        if (l.first > after) out->push_back(l);
+    return g_logSeq;
 }
 
 // A path for the log, in UTF-8: %ls converts by the C locale, which stops the line at the first non-ASCII character.
@@ -479,6 +506,20 @@ void pollKeyboard() {
 
 // Only while no script fiber runs: a dead script's fiber is deleted where it
 // waits (its stack objects are not destroyed, as in Script Hook V).
+}  // namespace
+bool scriptKill(void (*main)()) {
+    std::lock_guard<std::mutex> lock(g_scriptsLock);
+    bool found = false;
+    for (auto s : g_scripts)
+        if (s->main == main) s->dead = true, found = true;
+    g_pending.erase(std::remove_if(g_pending.begin(), g_pending.end(), [&](Script* s) {
+        if (s->main != main) return false;
+        delete s;
+        return found = true;
+    }), g_pending.end());
+    return found;
+}
+namespace {
 void purgeDead() {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     for (auto it = g_scripts.begin(); it != g_scripts.end();) {
@@ -968,6 +1009,8 @@ size_t loadPlugins() {
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
+        viseLoad(m, name);  // a VISE plugin: its vise_plugin_init, with ViceHook's VISE host table
+        shviLoad(m, name);  // a ScriptHook VI plugin: its shvi_plugin_load, with ViceHook's table for it
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();
@@ -1036,6 +1079,7 @@ void runUnloadHandlers(HMODULE module) {
 void reloadPlugins() {
     size_t before = g_plugins.size();
     for (auto& p : g_plugins) runUnloadHandlers(p.module);
+    for (auto& p : g_plugins) viseUnload(p.module), shviUnload(p.module);
     for (auto& p : g_plugins) {
         {
             std::lock_guard<std::mutex> lock(g_scriptsLock);
@@ -1163,6 +1207,7 @@ DWORD WINAPI start(void*) {
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
     vhLog("natives bound: %zu", natives);
+    if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", applyNativeRemap(known->remap, known->remaps), known->remaps);
     patternsResolve(g_base);
     indexTable();
 
@@ -1620,10 +1665,11 @@ VH_API int getHookFeature(const char* name) {
     if (g_off || g_stoodDown) return 0;
     auto found = [](std::initializer_list<EnginePattern> ps) { return patternNeed(ps).empty(); };
     // The exports that need more than the export: an engine function found by pattern, or the story programs' layout.
-    static const char* const kSpawn[] = {"spawnObject", "spawnVehicle", "spawnPed"};
+    static const char* const kSpawn[] = {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon"};
     static const char* const kStory[] = {"addStoryCash", "flowRun", "getFlowState", "setFlowRunning", "getFlowActiveNodes"};
-    for (const char* s : kSpawn)
-        if (!strcmp(name, s)) return found({P_PIN, P_UNPIN});
+    for (const char* s : kSpawn)  // and the task layout of a known build
+        if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
     return 1;

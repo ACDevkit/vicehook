@@ -12,11 +12,12 @@ its new name. Then run python tools/abi.py write, which lists the new names.
     python tools/gen_natives.py selftest    a renamed native keeps its old name
 """
 import json
+import os
 import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = ROOT / "data" / "natives-1794606036.json"
+SRC = pathlib.Path(os.environ.get("VICEHOOK_NATIVES") or ROOT / "data" / "natives-1794606036.json")  # newbuild.ps1 sets it
 OUT = ROOT / "sdk" / "inc" / "natives.h"
 TABLE = ROOT / "src" / "native_table.inc"
 LISTED = ROOT / "sdk" / "abi" / "natives.txt"

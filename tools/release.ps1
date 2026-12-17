@@ -91,6 +91,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\reloadtest.exe build\Release\testplugin.asi
         Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
         Run build\Release\dirtytest.exe
+        Run build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe
         Run build\Release\crashtest.exe build\Release\testplugin.asi
         Run build\Release\oldhost.exe
         Run build\Release\oldpluginhost.exe
@@ -141,6 +142,36 @@ if (-not ($Publish -or $Finish)) {
         Run cmake --install build --config Release --prefix stage
         # The loader ships in a zip of its own, for the layers that need it: never in the main one.
         if (Get-ChildItem stage -Recurse -Filter xinput1_4.dll) { throw "stage\ holds an xinput1_4.dll: it must not be in $zip" }
+        # vicerpf.exe and its loader go in vicerpf\, beside install.ps1, which copies them to %LOCALAPPDATA%\ViceHook\vicerpf
+        # for rpfModInstall and uses them for a package's data\. They are the releases installer/install.ps1 pins (one
+        # place for the versions and SHA-256), downloaded and checked here: a mismatch stops the release.
+        $installer = Get-Content installer/install.ps1 -Raw
+        function Get-Pin([string]$name) {
+            if ($installer -notmatch "\`$$name = @\{ Version = '([\d.]+)'; Sha256 = '([0-9a-f]{64})' \}") { throw "installer/install.ps1 has no `$$name line" }
+            @{ Version = $Matches[1]; Sha256 = $Matches[2] }
+        }
+        function Get-Url([string]$name) {
+            if ($installer -notmatch "\[string\]\`$$name = '(https://github\.com/0x000NULL/[^']+)'") { throw "installer/install.ps1 has no -$name default" }
+            $Matches[1]
+        }
+        $rpf = Get-Pin 'vicerpfPin'; $ldr = Get-Pin 'loaderPin'
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) "vicehook-release-vicerpf-$PID"
+        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        try {
+            Invoke-WebRequest -Uri (Get-Url 'VicerpfUrl') -OutFile "$tmp\vicerpf.zip" -UseBasicParsing
+            Invoke-WebRequest -Uri (Get-Url 'VicerpfLoaderUrl') -OutFile "$tmp\vicerpf_mods.dll" -UseBasicParsing
+            foreach ($p in @(@{ File = "$tmp\vicerpf.zip"; Pin = $rpf }, @{ File = "$tmp\vicerpf_mods.dll"; Pin = $ldr })) {
+                $h = (Get-FileHash $p.File -Algorithm SHA256).Hash.ToLower()
+                if ($h -ne $p.Pin.Sha256) { throw "$(Split-Path $p.File -Leaf) is $h, not the pinned $($p.Pin.Sha256)" }
+            }
+            Expand-Archive "$tmp\vicerpf.zip" "$tmp\x"
+            $exe = Get-ChildItem "$tmp\x" -Recurse -Filter vicerpf.exe | Select-Object -First 1
+            New-Item -ItemType Directory -Path stage\vicerpf | Out-Null
+            foreach ($f in 'vicerpf.exe', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md') { Copy-Item (Join-Path $exe.DirectoryName $f) stage\vicerpf }
+            Copy-Item "$tmp\vicerpf_mods.dll" stage\vicerpf
+            Write-Host "stage\vicerpf: vicerpf $($rpf.Version) and vicerpf_mods.dll $($ldr.Version) (SHA-256 checked)"
+        } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
         # bin's two files, on the release page before the shared footer, so a ViceHook.dll shipped with another mod
         # can be checked, not only the zip. Builds differ byte for byte: only the release workflow's are shipped.
         $binHash = [ordered]@{}
@@ -249,6 +280,11 @@ if ($Publish) {
 
 if ($Finish) {
     if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw "check out main: -Finish commits bin's two SHA-256 there" }
+    # -Finish commits here and in the template repos as this clone's user: the one who made the tagged commit, not a
+    # global address a fresh clone falls back to
+    if ((git config user.email) -ne (git log -1 --format=%ae "v$Version")) {
+        throw "git config user.email here is not the tagged commit's author ($(git log -1 --format=%ae "v$Version")): set it in this clone first"
+    }
     if (-not (Test-Path "$draft\$zip")) { throw "no $draft\${zip}: run tools/release.ps1 $Version -Publish first" }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.
     $id = Run gh release view "v$Version" --json databaseId -q .databaseId

@@ -161,6 +161,18 @@ It was run in game on 2026-12-12 under VIctory and larp, with either lead, there
 you get "Wasted" and respawn as the same model. Back still works after that. A mission that switches leads takes you
 out of the model like it normally would.
 
+Since 0.13.0 the Peds list is every character kit in the game's files: 2,715 models in 24 categories, 260 of them
+animals (`tools/spawnlist.py` reads them from vicerpf's index). Kits with no known name are listed by their key. The
+47 animal skeletons that have no kit (`a_c_alligator_01` and others) are not models: the game refuses them.
+Change model also has:
+
+- **Play as the nearest NPC**: you become the ped you aim at, or else the nearest one within 30 m, with its own
+  look. Back to my own character puts you back and deletes that ped.
+- **Wear the nearest NPC's look**: a new ped of that NPC's model. A model can pick other clothes each time it's made.
+- **Saved looks**: up to 200 models, kept in ViceMenu.ini (`[looks] saved`). Pick one to become it again.
+- **Animal abilities**, for when you are an animal: Jump (a hop), Attack the nearest ped (the game's own animal
+  charge) and Fly ahead for birds. The game's jump task does nothing on an animal you control, so the hop moves you.
+
 A save made as a model might load as the other lead. So since 0.9.1 the game's autosave waits while you're a model.
 ViceMenu takes you back to your own character first, and then the game saves. If you're in a vehicle, that happens
 once you get out. Then you're the model again a couple of seconds after the save is written (#72). A save from
@@ -199,8 +211,8 @@ numbered, because no part has a known name. What each one does hasn't been tried
 
 ### Spawn
 
-It has every base vehicle (325, by class), props (about 13,500, by category and pack) and peds (about 1,000:
-ambient, service, gangs, story characters and the two leads). They spawn 5 m in front of you. A spawned vehicle seats
+It has every base vehicle (325, by class), props (about 13,500, by category and pack) and peds (2,715 in 24
+categories: ambient, service, gangs, story and mission characters, the two leads and 260 animals). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
 
 Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,

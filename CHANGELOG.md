@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.13.0 (2026-12-16)
+
+- **vicerpf mods from plugins:** `rpfModInstall`, `rpfModUninstall`, `rpfModList`, `rpfModJobState`,
+  `rpfModJobOutput` and `rpfModInfo` run vicerpf.exe to install texture, label and map mods, one job at a time on a
+  thread of ViceHook's own. What a job builds is used from the next start. The console has `rpfmod`.
+  [docs/PLUGINS.md](docs/PLUGINS.md) "vicerpf mods" has an example.
+- **vicerpf in the zip:** `vicerpf\` holds vicerpf 0.4.0 and its loader (vicerpf_mods.dll 0.1.0). install.bat copies
+  them to `%LOCALAPPDATA%\ViceHook\vicerpf` for the exports above, and uses them for a package's `data\` without a
+  download. When it does download vicerpf, it now gets 0.4.0 and the loader, both checked against their SHA-256.
+- **ViceMenu: every ped.** The Peds list and Change model have every character kit in the game's files: 2,715
+  models in 24 categories, 260 of them animals (was about 1,000). New in Change model: play as the nearest NPC, wear
+  its look, saved looks (200), and abilities for when you are an animal (jump, attack, fly for birds).
+- **VISE plugins:** an `.asi` that exports `vise_plugin_init` now loads with a VISE host table (ABI 1.8): ticks, HUD
+  drawing, natives, events, scripts, keys, hooks and the log. ViceHook's own pages and pause menu rows for them are not
+  there yet. [docs/PLUGINS.md](docs/PLUGINS.md) says what each function does here.
+- **ScriptHook VI plugins:** an `.asi` that exports `shvi_plugin_load` now loads with a table at ABI 1.14: scripts,
+  ticks, keys, natives by id or name, notifications, pictures, input blocks, spawning a ped, and finding, calling and
+  hooking game functions. The functions ViceHook has no part for yet say so.
+- **New game builds:** `selftest.exe --report <exe>` and `tools/newbuild.ps1` say what a new build changed.
+  Spawning, giving a weapon and phone tiles stay off on a build ViceHook doesn't know.
+
 ## 0.12.0 (2026-12-16)
 
 From this release on, the plugin SDK's changes come under three headings. **SDK: added** is new exports, macros and

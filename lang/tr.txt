@@ -574,3 +574,21 @@ not loaded	yüklenmedi
 off	kapalı
 on	açık
 switched off by ViceHook	ViceHook tarafından kapatıldı
+Animal abilities	Hayvan yetenekleri
+Attack the nearest ped	En yakın yayaya saldır
+Become an animal first (Change model, Animals)	Önce bir hayvana dönüş (Modeli değiştir, Hayvanlar)
+Fly ahead (birds)	İleri uç (kuşlar)
+Forget a saved look	Kayıtlı bir görünümü unut
+No one near you: aim at someone or go closer	Yakında kimse yok: birine nişan al ya da yaklaş
+No saved looks	Kayıtlı görünüm yok
+Only birds fly	Sadece kuşlar uçar
+Play as the nearest NPC	En yakın NPC olarak oyna
+Save this look	Bu görünümü kaydet
+Saved looks	Kayıtlı görünümler
+Saved looks are full (%d): forget one first	Kayıtlı görünümler dolu (%d): önce birini unut
+Saved the look %s	%s görünümü kaydedildi
+The game would not let you be that ped	Oyun o yaya olmana izin vermedi
+Wear the nearest NPC's look	En yakın NPC'nin görünümünü al
+You are now the nearest NPC	Artık en yakın NPC'sin
+Your model could not be read	Modelin okunamadı
+Too far to bite: get within 3 m	Isırmak için çok uzak: 3 m yaklaş

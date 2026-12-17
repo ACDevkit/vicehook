@@ -30,6 +30,7 @@ struct Sub {
 };
 struct Event {
     std::string name, json;
+    HMODULE skip;  // eventEmitFrom: this module's subscriptions don't get it
 };
 
 std::mutex g_lock;
@@ -156,7 +157,7 @@ void eventsTick(bool game) {
     }
     for (const Event& ev : events) {
         for (const Sub& s : subs) {
-            if (s.name != "*" && s.name != ev.name) continue;
+            if ((s.name != "*" && s.name != ev.name) || (ev.skip && s.module == ev.skip)) continue;
             {
                 std::lock_guard<std::mutex> lock(g_lock);  // unsubscribed by an earlier handler
                 bool still = false;
@@ -201,7 +202,9 @@ VH_API BOOL eventUnsubscribe(int id) {
     return FALSE;
 }
 
-VH_API BOOL eventEmit(const char* name, const char* json) {
+VH_API BOOL eventEmit(const char* name, const char* json) { return eventEmitFrom(name, json, nullptr); }
+
+bool eventEmitFrom(const char* name, const char* json, HMODULE skip) {
     if (!validName(name)) return FALSE;
     if (!json) json = "null";
     const size_t n = strlen(json);
@@ -213,6 +216,6 @@ VH_API BOOL eventEmit(const char* name, const char* json) {
         g_fullSaid = true;
         return FALSE;
     }
-    g_queue.push_back({name, json});
+    g_queue.push_back({name, json, skip});
     return TRUE;
 }

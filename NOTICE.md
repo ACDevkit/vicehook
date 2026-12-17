@@ -27,6 +27,13 @@ GTA VI or other Rockstar Games / Take-Two material or trademarks.
 No code from ScriptHook VI is used. `docs/SPAWNING.md` cites findings from its documentation, marked
 *(SHVI)* there.
 
+## VISE's plugin headers (MIT)
+
+`sdk/compat/vise/vise.h` is VISE's public plugin header, and `sdk/compat/shvi/shvi.h` and `version.h` the header VISE
+wrote for the ScriptHook VI interface, from https://github.com/letilav0/VISE (Copyright (c) 2026 letilav0, MIT:
+`sdk/compat/vise/LICENSE`, `sdk/compat/shvi/LICENSE`). ViceHook's hosts for those plugins (`src/visehost.cpp`,
+`src/shvihost.cpp`) are built from them.
+
 ## MinHook (BSD 2-Clause)
 
 ViceHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at
@@ -151,6 +158,14 @@ ViceHook contains no game code, data or assets. It needs your own dump of the ga
 VIctory to run it. GTA VI is a trademark of
 Take-Two Interactive. This project is not affiliated with Rockstar Games, Take-Two, the VIctory
 authors, or the authors of Script Hook V.
+
+## vicerpf (MIT)
+
+The release zip's `vicerpf\` folder holds vicerpf.exe from the [vicerpf 0.4.0
+release](https://github.com/0x000NULL/vicerpf/releases/tag/v0.4.0) and vicerpf_mods.dll from the [vicerpf-modloader
+0.1.0 release](https://github.com/0x000NULL/vicerpf-modloader/releases/tag/v0.1.0), both by Ethan Aldrich under the
+MIT licence, unchanged and checked against their SHA-256 when the release is built. vicerpf's own `LICENSE` and
+`THIRD_PARTY_NOTICES.md` are beside it in that folder.
 
 ## In-game picture reader
 

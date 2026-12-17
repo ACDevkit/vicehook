@@ -574,3 +574,21 @@ not loaded	nicht geladen
 off	aus
 on	an
 switched off by ViceHook	von ViceHook abgeschaltet
+Animal abilities	Tierfähigkeiten
+Attack the nearest ped	Den nächsten Fußgänger angreifen
+Become an animal first (Change model, Animals)	Werde zuerst ein Tier (Modell ändern, Tiere)
+Fly ahead (birds)	Vorausfliegen (Vögel)
+Forget a saved look	Gespeicherten Look vergessen
+No one near you: aim at someone or go closer	Niemand in der Nähe: ziele auf jemanden oder geh näher heran
+No saved looks	Keine gespeicherten Looks
+Only birds fly	Nur Vögel fliegen
+Play as the nearest NPC	Als nächster NPC spielen
+Save this look	Diesen Look speichern
+Saved looks	Gespeicherte Looks
+Saved looks are full (%d): forget one first	Gespeicherte Looks sind voll (%d): vergiss zuerst einen
+Saved the look %s	Look %s gespeichert
+The game would not let you be that ped	Das Spiel lässt dich nicht dieser Fußgänger sein
+Wear the nearest NPC's look	Den Look des nächsten NPCs tragen
+You are now the nearest NPC	Du bist jetzt der nächste NPC
+Your model could not be read	Dein Modell konnte nicht gelesen werden
+Too far to bite: get within 3 m	Zu weit zum Beißen: komm auf 3 m heran

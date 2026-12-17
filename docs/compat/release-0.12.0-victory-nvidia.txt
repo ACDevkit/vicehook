@@ -1,0 +1,72 @@
+ViceHook 0.12.0 as published (bin of ViceHook-0.12.0-windows-x64.zip, release 3a92580) under victory-nvidia, 2026-12-16: self-test part lua2, with vh-slow.asi and vh-fault.asi beside it and the pipe on.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[17:59:57.942] ViceHook 0.12.0 (release 3a92580) in <mods>
+[17:59:58.286] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[17:59:58.286] natives bound: 6820
+[17:59:58.304] pattern pin: game+0x381A110
+[17:59:58.321] pattern unpin: game+0x205D410
+[17:59:58.337] pattern script_call: game+0x3DE1F10
+[17:59:58.352] pattern newobj: game+0x7CD470
+[17:59:58.365] pattern young_space: game+0xABCE178
+[17:59:58.365] pattern old_space: game+0xABCE1E8
+[17:59:58.395] pattern autosave_job: game+0x78B2680
+[17:59:58.526] tick on PLAYER_PED_ID at game+0x4504480
+[17:59:59.155] plugin vh-fault.asi loaded
+[17:59:59.203] plugin vh-slow.asi loaded
+[17:59:59.364] plugin ViceMenu.asi loaded
+[18:00:27.247] selftest: waiting for the player ped
+[18:00:27.247] selftest: player ped found, checking in 15 s
+[18:00:27.264] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[18:00:42.351] selftest PASS: lua2: the test mod loads ()
+[18:00:43.950] selftest PASS: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"ms":500,"frames":8,"game":395})
+[18:00:44.804] selftest PASS: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 5 frames; a pad is not there here (vh.pad() nil))
+[18:00:44.804] selftest PASS: A1: a Lua mod draws a HUD with a picture from its folder (drew 148 frames, the picture loaded)
+[18:00:44.804] selftest: picture lua2-hud
+[18:00:46.432] selftest PASS: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"version":1,"got":7})
+[18:00:46.529] selftest PASS: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -2644 -5915: ViceMenu 0.30, Lua {"h":0.30000001192092896,"ok":true})
+[18:00:47.010] selftest PASS: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"marker":true,"moved":true,"hold":true,"mem":true,"weapon":true,"autosave":true,"removed":true,"flow":true})
+[18:00:49.613] selftest PASS: A15: a mod over 5 ms a frame is named (7.9 ms a frame on average, named 1)
+[18:00:53.164] selftest: lua2: wanted level after raising it to 2: 2
+[18:01:01.300] selftest: lua2: 0 ms after queueing: autosaveRunning 0; save_started yes, save_done yes
+[18:01:19.618] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed wanted_changed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: mission_started mission_ended 
+[18:01:19.618] selftest PASS: A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test) (seen by ViceMenu and the mod: menu_opened menu_closed wanted_changed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: mission_started mission_ended )
+[18:01:19.618] selftest PASS: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[18:01:21.576] selftest PASS: A12: a Lua mod's settings page is listed under it, and a change in the menu is kept (vh-lua2: settings listed: yes, Loud off, after the switch on, after a reload on)
+[18:01:21.589] selftest PASS: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[18:01:25.638] selftest PASS: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"got":2,"version":2}; after a syntax error {"got":3,"version":2})
+[18:01:25.913] selftest PASS: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[18:01:25.913] selftest PASS: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.5 ms a frame on average, 10.0 at most)
+[18:01:26.625] selftest PASS: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[18:01:28.608] selftest: done (part): 16 PASS, 0 FAIL; ViceHook 0.12.0 release 3a92580; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[18:01:28.608] ViceMenu: ViceHook 0.12.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[18:01:42.250] selftest PASS: unload handler: natives work before the reload unloads ViceMenu (player ped valid 1 at -2558.8 -5932.2 3.4)
+[18:01:42.320] plugin vh-fault.asi loaded
+[18:01:42.390] plugin vh-slow.asi loaded
+[18:01:42.563] plugin ViceMenu.asi loaded
+[18:01:42.772] selftest: waiting for the player ped
+[18:01:42.772] selftest: player ped found, checking in 15 s
+[18:01:42.773] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+
+== Second run, part guard
+[17:57:26.118] selftest PASS: guard: changed to an ambient ped ()
+[17:59:00.883] selftest PASS: guard: the game's autosave waited for Back to my own character, then went through (saves waited 0x4, back 1, own again 1, character 072b3ff4, still held 0, status 0/0, autosave 0)
+[17:59:17.220] selftest PASS: guard: the model again once the save is written (#72) (after 16 s: model 05fe32fb3876d61d (want 05fe32fb3876d61d), own parked 1, autosave 0)
+[17:59:17.220] selftest: done (part): 3 PASS, 0 FAIL; ViceHook 0.12.0 release 3a92580; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[17:59:25.629] selftest PASS: unload handler: natives work before the reload unloads ViceMenu (player ped valid 1 at -2393.6 -5665.3 3.8)

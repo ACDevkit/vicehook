@@ -523,6 +523,21 @@ Assert-Run '-Update: checked, then installed' 0 '^Downloaded .*\(SHA-256 checked
 Invoke-Install $r @('-Update', '-Uninstall')
 Assert-Run '-Update with -Uninstall: one at a time' 1 '^Give one of '
 
+# vicerpf\ beside bin\ (as in the release zip): copied to %LOCALAPPDATA%\ViceHook\vicerpf for rpfModInstall, and
+# taken out by -Uninstall once no mods folder has ViceHook.dll
+Put $dummy "$t\vicerpf\vicerpf.exe"
+Put $dummy "$t\vicerpf\vicerpf_mods.dll"
+$r = New-Tree
+$home2 = "$r\LocalAppData\ViceHook\vicerpf"
+Invoke-Install $r @('-DryRun')
+Assert-Run 'vicerpf, dry run: would be copied' 0 '^vicerpf would be copied to ' (-not (Test-Path $home2))
+Invoke-Install $r
+Assert-Run 'vicerpf: copied for the game' 0 '^vicerpf copied to .*\(for vicerpf mods installed from in game\)$' `
+    ((Test-Path "$home2\vicerpf.exe") -and (Test-Path "$home2\vicerpf_mods.dll") -and -not (Test-Path "$r\$mods\vicerpf_mods.dll"))
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'vicerpf: -Uninstall removes the copy' 0 '^Removed .*ViceHook\\vicerpf$' (-not (Test-Path $home2))
+Remove-Item -LiteralPath "$t\vicerpf" -Recurse -Force
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'

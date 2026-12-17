@@ -36,7 +36,7 @@ To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
-To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first.
+To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
 what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
@@ -63,7 +63,7 @@ What's in it:
   changing your player model
 - Weapons: 117 weapons by category, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts
-- Spawn: 325 vehicles, about 13,500 props and about 1,000 peds, with search, favourites and a prop editor
+- Spawn: 325 vehicles, about 13,500 props and 2,715 peds (260 animals), with search, favourites and a prop editor
 - A garage, saved positions, and 149 landmarks to teleport to
 - Story: pass a mission that's on offer
 - Time, weather and world settings
@@ -276,6 +276,8 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
 
 ## Credits
 
+- letilav0: VISE's plugin header and its header for ScriptHook VI plugins, which ViceHook's hosts for those plugins
+  are built from (MIT).
 - ACDevkit: darner support (#3); reading larp's SDL 3 pads and `getPadState` (#6, brought in for 0.6.0);
   `getHookKey`, `setHookKey`, `requestPluginReload`, `setPerfLog` and the `ViceHook.ini` format, ported from
   Kerosene's ViceHook build for 0.9.1; the overlay work from the same build (no owner window, the game in plain view,

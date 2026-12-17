@@ -1,0 +1,102 @@
+ViceHook and ViceMenu from vicehook 815b1c8 (local branch vm-r5; ViceMenu R5 part one) under VIctory-NVIDIA, 2026-12-16. The plugins were reloaded in the running game with the self-test word r5. Row M11 (peds): 39 PASS, 0 FAIL (the peds, play as, wear the look, saved look and animals lines). The places and weather lines are rows M12 and M13, still in work on that day: their FAIL lines were fixed in later commits. The last part (probe) is research only and checks nothing.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[18:23:30.944] ViceHook 0.12.0 (dev 124d2fe-dirty) in <mods>
+[18:23:32.116] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[18:23:32.116] natives bound: 6820
+[18:23:32.141] pattern pin: game+0x381A110
+[18:23:32.160] pattern unpin: game+0x205D410
+[18:23:32.177] pattern script_call: game+0x3DE1F10
+[18:23:32.190] pattern newobj: game+0x7CD470
+[18:23:32.206] pattern young_space: game+0xABCE178
+[18:23:32.206] pattern old_space: game+0xABCE1E8
+[18:23:32.242] pattern autosave_job: game+0x78B2680
+[18:23:32.347] tick on PLAYER_PED_ID at game+0x4504480
+[18:23:33.242] plugin ViceHookConformance.asi loaded
+[18:23:33.485] plugin ViceMenu.asi loaded
+[18:24:10.610] selftest: waiting for the player ped
+[18:24:10.610] selftest: player ped found, checking in 15 s
+[18:24:10.611] selftest: hold: in the world, no checks (for the console and the pipe)
+[18:24:10.611] ViceMenu: ViceHook 0.12.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[18:26:28.339] selftest PASS: unload handler: natives work before the reload unloads ViceMenu (player ped valid 1 at -2394.8 -5665.1 3.8)
+[18:26:28.389] plugin ViceHookConformance.asi loaded
+[18:26:28.481] plugin ViceMenu.asi loaded
+[18:26:28.546] selftest: waiting for the player ped
+[18:26:28.546] selftest: player ped found, checking in 15 s
+[18:26:28.550] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[18:26:43.705] selftest PASS: peds: the list holds every ped model of the game's files (2715 models in 24 categories)
+[18:26:44.757] selftest PASS: peds: Ambient women spawns (a_f_m_aa_corporate_formal_mixed_high_00 spawned)
+[18:26:46.064] selftest PASS: peds: Ambient men spawns (a_m_m_aa_bigshot_beachpop_mixed_high_00 spawned)
+[18:26:48.486] selftest PASS: peds: Service women spawns (s_f_m_dirtycops_00 spawned)
+[18:26:50.147] selftest PASS: peds: Service men spawns (s_m_m_aa_bouncerhigh_00 spawned)
+[18:26:51.359] selftest PASS: peds: Gangs spawns (g_f_m_cashcity_00 spawned)
+[18:26:52.299] selftest PASS: peds: Leads spawns (player_story000_00 spawned)
+[18:26:53.900] selftest PASS: peds: Story characters spawns (cs_abe_gonzales spawned)
+[18:26:55.642] selftest PASS: peds: Story scene characters (csc) spawns (csc_dig_data_f_00 spawned)
+[18:26:56.964] selftest PASS: peds: Mission characters (m) spawns (m_air_beach_f_00 spawned)
+[18:26:58.778] selftest PASS: peds: Encounter characters (ie) spawns (ie_abufo_f_00 spawned)
+[18:27:00.343] selftest PASS: peds: Characters (cmp) spawns (cmp_abcc_f_00 spawned)
+[18:27:01.990] selftest PASS: peds: Extras (ex) spawns (ex_discoasp_bmx_rider_m_00 spawned)
+[18:27:03.284] selftest PASS: peds: Characters (cti) spawns (cti_deal_blst_m_00 spawned)
+[18:27:04.852] selftest PASS: peds: Characters (sws) spawns (sws_annped_1_f_00 spawned)
+[18:27:06.128] selftest PASS: peds: Characters (com) spawns (com_cbo_cbint_f_00 spawned)
+[18:27:07.760] selftest PASS: peds: Mannequins spawns (shops_f_mannequin spawned)
+[18:27:08.968] selftest PASS: peds: Animals: mammals spawns (crm_armadillo_ninebanded_m_00 spawned)
+[18:27:10.754] selftest PASS: peds: Animals: birds spawns (crb_anhinga_anhinga_m_00 spawned)
+[18:27:12.571] selftest PASS: peds: Animals: fish spawns (crf_barracuda_great_m_00 spawned)
+[18:27:15.132] selftest PASS: peds: Animals: reptiles spawns (crr_alligator_american_m_00 spawned)
+[18:27:16.589] selftest PASS: peds: Animals: frogs and toads spawns (cra_frog_bullamerican_m_00 spawned)
+[18:27:18.604] selftest PASS: peds: Animals: crabs spawns (crc_crab_landcuban_m_00 spawned)
+[18:27:19.974] selftest PASS: peds: More characters spawns (aft_keysstash_f_00 spawned)
+[18:27:21.528] selftest PASS: peds: Unnamed (by key) spawns (00877b07824e6d74 spawned)
+[18:27:23.746] selftest PASS: peds: the nearest NPC is found (made 915eefed136e708d:0002030b6b23488a, nearest 915eefed136e708d:0002030b6b23488a)
+[18:27:23.951] selftest PASS: peds: play as the nearest NPC (player ped 915eefed136e708d:0002030b6b23488a, own 915eefed136e708d:000200036b2347c7)
+[18:27:23.952] selftest PASS: play as: back to the own character (back)
+[18:27:26.607] selftest PASS: peds: wear the nearest NPC's look (model 05fe32fb3876d61d, wanted 05fe32fb3876d61d)
+[18:27:26.607] selftest PASS: peds: a look is saved in ViceMenu.ini (saved)
+[18:27:26.608] selftest PASS: wear the look: back to the own character (back)
+[18:27:27.649] selftest PASS: peds: a saved look is put on again (the saved model)
+[18:27:27.650] selftest PASS: saved look: back to the own character (back)
+[18:27:28.575] selftest PASS: animals: the player is an animal (crm_dog_boxer_f_00)
+[18:27:34.272] selftest PASS: animals: jump (z 8.29, highest 10.30)
+[18:27:36.451] selftest PASS: animals: bite a ped (2.0 m away, its health 150 -> 110)
+[18:27:36.453] selftest PASS: dog: back to the own character (back)
+[18:27:53.377] selftest PASS: animals: a bird flies (crb_crow_american_m_00: z 4.4, highest 21.7)
+[18:27:53.377] selftest PASS: bird: back to the own character (back)
+[18:27:53.377] selftest PASS: places: the list holds the map's regions (1144 places, 96 named in the game's text, 1078 on land)
+[18:29:02.221] selftest FAIL: places: a sample of 50 lands on solid ground (47 of 50 found the ground; missed: Bayside, area 10, Leonida, area 28, Mile Zero Air Station, area 7)
+[18:29:02.758] selftest FAIL: places: back to where I was (10555.2 m from the start)
+[18:29:03.822] selftest PASS: places: go to typed coordinates (at -2332.0 -5612.0 4.8, landed 1)
+[18:29:03.822] selftest PASS: places: the nearest places (20 rows, the first North Key Lento (107 m))
+[18:48:21.954] selftest FAIL: weather: every weather type is set and read back (13 of 168 read back; not: HIGHPRESSURE, SUNNY, MISTY, FOG, CLOUDS, OVERCAST, OVERCASTDARK, DRIZZLE, RAIN, THUNDER, THUNDERSTORM, HURRICANE, SHOWER, HAIL, SandStorm, CALIBRATION, AM_OVERCAST_LIGHT, AM_HighPressure, AM_HighPressure_cool, AM_Clear, AM_Clear_cool, AM_Sunny, AM_Misty, AM_PatchyMist, AM_Fog, AM_VeryFoggy, AM_Scattered_Clouds, AM_Clouds, AM_Mixed, AM_Mixed_Heavy, AM_Overcast_Bright, AM_Overcast, AM_Haze, AM_Haze_)
+[18:48:30.554] selftest PASS: weather: time-cycle presets (48 of 48 groups' first preset took (an index), 4591 presets in all)
+[18:48:32.779] selftest PASS: weather: thermal vision (on 1, off again 1)
+[18:48:38.419] selftest FAIL: weather: night vision (on 0, off again 1)
+[18:48:40.010] selftest PASS: weather: snow (snow level 0.00, with snow on 1.00; found 1)
+[18:48:40.010] selftest: picture snow
+[18:48:42.052] selftest: done (part): 45 PASS, 4 FAIL; ViceHook 0.12.0 dev 124d2fe-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[18:48:42.052] ViceMenu: ViceHook 0.12.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[18:50:36.079] selftest PASS: unload handler: natives work before the reload unloads ViceMenu (player ped valid 1 at -2283.9 -5936.5 2.9)
+[18:50:36.386] plugin ViceHookConformance.asi loaded
+[18:50:36.563] plugin ViceMenu.asi loaded
+[18:50:36.603] selftest: waiting for the player ped
+[18:50:36.603] selftest: player ped found, checking in 15 s
+[18:50:36.606] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[18:51:17.519] selftest: done (probe): 0 PASS, 0 FAIL; ViceHook 0.12.0 dev 124d2fe-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[18:51:17.519] ViceMenu: ViceHook 0.12.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

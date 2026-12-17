@@ -194,6 +194,8 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
 bool ready(const char* what) {
     // An unload handler's stand-in script has no fiber: scriptWait returns at once, so the task would be left behind
     if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), false;
+    // The task and handle layouts below were read from build 1.0.2.1: another build gets a kBuilds row once checked
+    if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows (docs/NEW-BUILD.md)", what, getGameVersion()), false;
     std::string off = patternNeed({P_PIN, P_UNPIN});
     if (!off.empty()) vhLog("%s: spawning is %s", what, off.c_str());
     return off.empty();

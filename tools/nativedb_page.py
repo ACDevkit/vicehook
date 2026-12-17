@@ -8,6 +8,7 @@ whole list; the script only filters the rows.
 """
 import html
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from collections import Counter
 from datetime import date
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = ROOT / "data" / "natives-1794606036.json"
+SRC = pathlib.Path(os.environ.get("VICEHOOK_NATIVES") or ROOT / "data" / "natives-1794606036.json")  # newbuild.ps1 sets it
 SITE = "https://projects.ethanaldrich.net"
 URL = SITE + "/vicehook/natives.html"
 IMAGE = SITE + "/vicehook/social-preview.png"
