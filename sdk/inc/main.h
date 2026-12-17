@@ -148,7 +148,7 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 // A picture from memory, no file: premultiplied BGRA pixels (0xAARRGGBB as a uint32), width * height of them, row
 // after row. Copied; drawn with drawImage like a file's. setTexturePixels gives such a texture new pixels (any size),
 // drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). Any thread. Newer than
-// ViceHook 0.12.0 (not in upstream yet): look them up with GetProcAddress.
+// ViceHook 0.13.0 (not in upstream yet): look them up with GetProcAddress.
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height);
 VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height);
 // A message in the corner of the screen for a few seconds; up to five stack.
