@@ -1,0 +1,576 @@
+# language: 日本語
+# code: ja
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	%d 行を読み込めず、%d 個のプロップがプロップ一覧にありません
+%d more: type more of the name	あと %d 件：名前をもっと入力してください
+%s (%d looks)	%s（外見 %d 種）
+%s could not be read	%s を読み込めませんでした
+%s could not be written	%s を書き込めませんでした
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s は ViceHook のキーになりました：RB + 十字キー右で ViceMenu を開く
+%s, second key: %s	%s、2つ目のキー：%s
+%s: %s	%s：%s
+%s: %s; press another key (Esc cancels)	%s：%s；別のキーを押してください（Esc でキャンセル）
+%s: hotkey removed	%s：ホットキーを削除しました
+%s: off (%s)	%s：オフ（%s）
+%s: running, no page	%s：実行中、ページなし
+%s: set a hotkey	%s：ホットキーを設定
+%s: settings	%s：設定
+(empty)	（空）
+A save made as a model may load another lead	モデルとして作ったセーブは、別の主人公で読み込まれることがあります
+About	情報
+Accent	アクセント
+Add cash (story cheat, +$250,000)	お金を追加（ストーリーチート、+$250,000）
+Added %s to favourites	%s をお気に入りに追加しました
+Apply	適用
+Arm a mission that starts by itself	自動で始まるミッションを予約
+Assault rifles	アサルトライフル
+At %s	%s にいます
+At %s (its ground did not load: placed at its height)	%s にいます（地面が読み込まれず、その高さに配置）
+Auto repair	自動修理
+Automatic	自動
+Back	戻る
+Back to my own character	自分のキャラクターに戻る
+Back to normal weather	通常の天気に戻す
+Backspace deletes a letter	Backspace で1文字削除
+Brakes	ブレーキ
+Bring the other character here	もう一人のキャラクターをここへ呼ぶ
+Brought the other character	もう一人のキャラクターを呼びました
+Cash: $%lld	所持金：$%lld
+Cash: $%lld -> $%lld	所持金：$%lld -> $%lld
+Centre	中央
+Change model	モデル変更
+Chapter %d: %s	第 %d 章：%s
+Check for a new version at start	起動時に新バージョンを確認
+Check for new versions at start?	起動時に新バージョンを確認しますか？
+Clear	クリア
+Clear armed missions	予約したミッションをクリア
+Clear screen effects	画面効果をクリア
+Clear the area (50 m)	周囲をクリア（50 m）
+Clear wanted level	手配度をクリア
+Close all doors	すべてのドアを閉める
+Compact	コンパクト
+Copied the Discord invite: paste it in your browser	Discord の招待リンクをコピーしました：ブラウザに貼り付けてください
+Copied: paste it into the bug report, with ViceHook.log	コピーしました：ViceHook.log と一緒にバグ報告に貼り付けてください
+Copy for bug report	バグ報告用にコピー
+Copy the Discord invite	Discord の招待リンクをコピー
+Delete all these props	これらのプロップをすべて削除
+Delete removes it, Esc cancels	Delete で削除、Esc でキャンセル
+Delete this prop	このプロップを削除
+Deleted %d props	プロップを %d 個削除しました
+Doors locked	ドアをロックしました
+Doors unlocked	ドアのロックを解除しました
+Down	下
+Down 5 m	下へ 5 m
+Edit a prop	プロップを編集
+Edit: %s	編集：%s
+Engine	エンジン
+Engine on	エンジン始動
+Engine power	エンジン出力
+Esc cancels	Esc でキャンセル
+Evening (19:00)	夕方（19:00）
+Everyone ignores you	全員があなたを無視
+Explode	爆発させる
+Explosion ahead	前方で爆発
+Explosive bullets (aimed target)	爆発弾（狙った対象）
+Fast run	高速走行
+Favourite	お気に入り
+Favourites	お気に入り
+Fix tyres	タイヤを修理
+Flip upright	起こす
+Flow status	ストーリーフローの状態
+Fog	霧
+Follow PC clock	PC の時計に合わせる
+Forget a saved position	保存した位置を削除
+Forget a saved vehicle	保存した車両を削除
+Forgot %s	%s を削除しました
+Forgotten	削除しました
+Forward 5 m	前へ 5 m
+Freeze clock	時計を止める
+Freeze in place	その場で固定
+Game speed	ゲーム速度
+Garage (saved vehicles)	ガレージ（保存した車両）
+Gave %d of %d weapons	武器を %d / %d 個渡しました
+Gave %s	%s を渡しました
+Get ViceHook from github.com/0x000NULL/vicehook/releases	ViceHook は github.com/0x000NULL/vicehook/releases から入手
+Get in a vehicle first	先に車に乗ってください
+Get out of the vehicle first	先に車から降りてください
+Give all of these	これらをすべて渡す
+Give every weapon	全武器を渡す
+Give weapons	武器を渡す
+God mode	ゴッドモード
+Gravity	重力
+Green	緑
+Ground did not load: left above the waypoint	地面が読み込まれず：ウェイポイントの上に残しました
+Ground did not load: placed at the waypoint height	地面が読み込まれず：ウェイポイントの高さに配置しました
+Heal and restore vitals	回復して状態を戻す
+Healed	回復しました
+Heavy fog	濃霧
+Heavy rain	大雨
+Help and chat: discord.gg/JMUHz5CDF3	ヘルプとチャット：discord.gg/JMUHz5CDF3
+High pressure	高気圧
+Hotkey %s removed	ホットキー %s を削除しました
+Hotkey %s: %s	ホットキー %s：%s
+Hotkey %s: no menu item "%s"	ホットキー %s：メニュー項目「%s」がありません
+Hotkeys	ホットキー
+Hour +1	時間 +1
+Hour -1	時間 -1
+Hurricane	ハリケーン
+Indestructible	壊れない
+Infinite ammo (no reload)	弾薬無限（リロード不要）
+Into the nearest vehicle	最寄りの車両に乗る
+Invisible	透明
+Invisible vehicle	透明な車両
+Jump	ジャンプ
+Keep this weather	この天気を維持
+Keys	キー
+Landmarks (mission starts)	ランドマーク（ミッション開始地点）
+Language	言語
+Launch up	上へ打ち上げ
+Launchers	ランチャー
+Layout	レイアウト
+Left	左
+Left (change)	左（変更）
+Letters, digits and - (for _); Backspace deletes	英数字と -（_ の代わり）；Backspace で削除
+Letters, digits, space, - and _ (Shift: capitals)	英数字、スペース、- と _（Shift：大文字）
+Level it (no tilt or roll)	水平にする（傾きなし）
+Lightning	稲妻
+Lights normal	ライト通常
+Lights on	ライト点灯
+Like ViceMenu? Star ViceHook on GitHub	ViceMenu が気に入ったら GitHub で ViceHook にスターを
+Load a prop set	プロップセットを読み込む
+Load a set	セットを読み込む
+Loaded %s: %d of %d props	%s を読み込みました：プロップ %d / %d 個
+Lock doors	ドアをロック
+Log position	位置を記録
+Looks	外見
+Low	低
+Lua mods	Lua モッド
+Lua mods: %d of %d running	Lua モッド：%d / %d 個が実行中
+Machine guns	マシンガン
+Melee	近接
+Menu keys back to the defaults	メニューキーを初期設定に戻しました
+Midnight (00:00)	真夜中（00:00）
+Misc	その他
+Missions on offer	受注可能なミッション
+Missions on offer: pass one	受注可能なミッション：1つ飛ばす
+Mixed	混合
+Morning (07:00)	朝（07:00）
+Move east / west	東 / 西へ移動
+Move north / south	北 / 南へ移動
+Move step	移動ステップ
+Move up / down	上 / 下へ移動
+Name the prop set	プロップセットに名前を付ける
+Name the set with letters or digits	英数字でセット名を付けてください
+Name this position	この位置に名前を付ける
+Name: %s_	名前：%s_
+Neon	ネオン
+Never wanted	手配されない
+Next radio track	次のラジオ曲
+No	いいえ
+No Lua mod is running	実行中の Lua モッドはありません
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Lua モッドなし：各モッドは ViceMenu.asi の隣の scripts\<名前>\main.lua に置きます
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	お気に入りはまだありません：項目やスポーン一覧の項目で Num * または Y を押すと追加されます
+No named mission is on offer	受注可能な名前付きミッションはありません
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	ページを追加したプラグインはありません（docs/PLUGINS.md の menuPageAdd）
+No props to save: spawn some first	保存するプロップがありません：先にスポーンしてください
+No props yet: spawn one first	プロップはまだありません：先に1つスポーンしてください
+No ragdoll	ラグドールなし
+No random boats	ランダムな船なし
+No random police	ランダムな警察なし
+No random trains	ランダムな列車なし
+No saved positions	保存した位置はありません
+No sets yet: save one from the prop editor	セットはまだありません：プロップエディターで保存してください
+No update check (Misc turns it on)	更新確認なし（「その他」でオンにできます）
+No vehicle within 50 m	50 m 以内に車両がありません
+No waypoint set	ウェイポイントが未設定です
+No-clip (W/S, Space/Ctrl, Shift)	ノークリップ（W/S、Space/Ctrl、Shift）
+None	なし
+Noon (12:00)	正午（12:00）
+Normal	通常
+Not changed	変更なし
+Not in a vehicle	車両に乗っていません
+Not tried in game yet: what each part	ゲーム内で未検証：各パーツの働き
+Nothing found	何も見つかりません
+Nothing spawned yet	まだ何もスポーンしていません
+NumLock is off: the Num keys act as arrows	NumLock がオフです：Num キーが矢印キーになります
+OFF	オフ
+ON	オン
+One-shot kills (aimed target)	一撃必殺（狙った対象）
+Open / close	開く / 閉じる
+Open all doors	すべてのドアを開ける
+Open it from the Story page	ストーリーページから開いてください
+Orange	オレンジ
+Other	その他
+Paint 1	ペイント 1
+Paint 2	ペイント 2
+Paint 3	ペイント 3
+Paint 4	ペイント 4
+Paint 5	ペイント 5
+Pass only missions on offer, never one in progress	受注可能なミッションだけを飛ばし、進行中は飛ばさない
+Pass: %s (chapter %d)	スキップ：%s（第 %d 章）
+Pedestrians	通行人
+Pedestrians flee	通行人が逃げる
+Peds	通行人
+Performance parts	パフォーマンスパーツ
+Pick another key for Open / close on the Keys page	「キー」ページで「開く / 閉じる」に別のキーを選んでください
+Pink	ピンク
+Pistols	ハンドガン
+Player	プレイヤー
+Plugins	プラグイン
+Police ignore you	警察があなたを無視
+Position %.2f %.2f %.2f	位置 %.2f %.2f %.2f
+Press a key for: %s	%s のキーを押してください
+Prop deleted	プロップを削除しました
+Prop editor	プロップエディター
+Props	プロップ
+Purple	紫
+Put me in spawned vehicles	スポーンした車両に乗る
+Put the menu keys back to the defaults	メニューキーを初期設定に戻す
+Rain	雨
+Recently spawned	最近スポーンした
+Red	赤
+Reload Lua mods	Lua モッドを再読み込み
+Removed %s from favourites	%s をお気に入りから外しました
+Repair and clean	修理して清掃
+Revolvers	リボルバー
+Right	右
+Right (change)	右（変更）
+Rims	リム
+Roll left / right	左 / 右にロール
+Run speed	走る速さ
+SMGs	サブマシンガン
+Save	保存
+Save first: a pass can't be undone	先にセーブしてください：スキップは元に戻せません
+Save first: missions expect your own character	先にセーブしてください：ミッションは自分のキャラクターが前提です
+Save these props as a set	これらのプロップをセットとして保存
+Save this position (type a name)	この位置を保存（名前を入力）
+Save this position now	今すぐこの位置を保存
+Save this vehicle (with the looks set here)	この車両を保存（ここで設定した外見を含む）
+Saved %d props as %s	プロップ %d 個を %s として保存しました
+Saved %s with %d looks set here	%s を保存しました（ここで設定した外見 %d 種）
+Saved position: %s	保存した位置：%s
+Saved positions	保存した位置
+Search	検索
+Seatbelt (never fall off)	シートベルト（落ちない）
+Select	決定
+Select one to remove it	選ぶと削除します
+Select one, then press the new key	1つ選び、新しいキーを押してください
+Set a hotkey	ホットキーを設定
+Set wanted level	手配度を設定
+Shotguns	ショットガン
+Show armed missions	予約したミッションを表示
+Show cash	所持金を表示
+Show position	位置を表示
+Sidebar	サイドバー
+Sniper rifles	スナイパーライフル
+Spawn	スポーン
+Spawn a prop	プロップをスポーン
+Spawned %s	%s をスポーンしました
+Special	スペシャル
+Speed boost	スピードブースト
+Speedometer	スピードメーター
+Sports	スポーツ用品
+Stop	停止
+Stop camera shake	カメラの揺れを止める
+Story	ストーリー
+Sunny	晴れ
+Super jump	スーパージャンプ
+Suspension	サスペンション
+Tactical rifles	タクティカルライフル
+Teal	ティール
+Teleport	テレポート
+Teleported to the waypoint	ウェイポイントへテレポートしました
+That prop is gone	そのプロップはもうありません
+The cash cheat did not run (ViceHook.log says why)	お金のチートが実行されませんでした（理由は ViceHook.log）
+The clipboard could not be opened	クリップボードを開けませんでした
+The flow did not answer (ViceHook.log says why)	フローが応答しませんでした（理由は ViceHook.log）
+The game is saving: try again in a moment	ゲームはセーブ中です：少し待ってからもう一度
+The game is saving: you are your own character until it's done	ゲームはセーブ中です：終わるまで自分のキャラクターです
+The game refused %s (ViceHook.log says why)	ゲームが %s を拒否しました（理由は ViceHook.log）
+The game would not let you be %s	ゲームが %s になることを許可しませんでした
+The game would not switch you back	ゲームが元に戻してくれませんでした
+The garage is empty	ガレージは空です
+The garage is full (%d): forget one first	ガレージがいっぱいです（%d）：先に1台削除してください
+The other character is not available	もう一人のキャラクターは使えません
+The other character is parked off the map	もう一人のキャラクターはマップ外に停めてあります
+The pad's buttons are fixed	パッドのボタンは固定です
+The story tools know game build 1.0.2.1 only	ストーリーツールはゲームビルド 1.0.2.1 のみ対応
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	この ViceHook にはプラグイン用のメニューページがありません（0.12.0 以降）
+This page is gone (the mod was reloaded or turned off)	このページはなくなりました（モッドが再読み込みまたはオフになりました）
+This page is gone (the plugin was reloaded)	このページはなくなりました（プラグインが再読み込みされました）
+This vehicle is not in the spawn list, so it can't be saved	この車両はスポーン一覧にないため保存できません
+Thrown	投擲物
+Thunderstorm	雷雨
+Tilt forward / back	前 / 後ろに傾ける
+Time	時間
+Time per frame	フレームあたりの時間
+To map waypoint	マップのウェイポイントへ
+To the other character	もう一人のキャラクターのもとへ
+Tools	ツール
+Traffic	交通
+Transmission	トランスミッション
+Tropical storm	熱帯低気圧
+Turn (heading)	旋回（向き）
+Turn it on, or use arrows, Enter, Backspace	オンにするか、矢印キー、Enter、Backspace を使ってください
+Turn step	旋回ステップ
+Type a name: %s_	名前を入力：%s_
+Unlimited stamina	スタミナ無限
+Unlock doors	ドアのロックを解除
+Up	上
+Up 5 m	上へ 5 m
+Update check on: once per start (Misc turns it off)	更新確認オン：起動ごとに1回（「その他」でオフにできます）
+Vehicle	車両
+Vehicle repaired	車両を修理しました
+Vehicles	車両
+Very low	極低
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d ではこの ViceMenu を実行できません：ViceHook.log を確認してください
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d が公開されました（現在は %d.%d.%d）：github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d を読み込みました：%s（または RB + 十字キー右）で ViceMenu を開く
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：%d 個の値を認識できず、初期値のままです
+Walk on water (on foot)	水上歩行（徒歩）
+Wanted level %d	手配度 %d
+Wanted level cleared	手配度をクリアしました
+Wanted level to set	設定する手配度
+Weapons	武器
+Weather	天気
+Weather: %s	天気：%s
+Wheels	ホイール
+Wind speed	風速
+Window tint	ウィンドウティント
+World	ワールド
+Yes	はい
+Yes: at each start, ViceMenu asks GitHub	はい：起動ごとに ViceMenu が GitHub に問い合わせます
+You are already your own character	あなたはすでに自分のキャラクターです
+You are now %s	あなたは今 %s です
+You are your own character again	自分のキャラクターに戻りました
+Your own character is gone: load a save	自分のキャラクターがいません：セーブを読み込んでください
+does is not known (README)	不明です（README を参照）
+for the latest release; nothing else is sent	最新リリースの確認のため。ほかには何も送信されません
+none	なし
+(machine-made)	（機械翻訳）
+%s or %s: back	%s または %s：戻る
+%s or %s: change	%s または %s：変更
+%s or %s: favourite	%s または %s：お気に入り
+%s or %s: move	%s または %s：移動
+%s or %s: select	%s または %s：決定
+Ammo and bullet options, and weapons to give yourself.	弾薬や弾の設定と、自分に渡す武器。
+At each start, ViceMenu asks GitHub for the latest release and says if one is out.	起動のたびに ViceMenu が GitHub に最新リリースを問い合わせ、出ていれば知らせます。
+At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	起動のたびに ViceMenu が GitHub に最新リリースを問い合わせます。ほかには何も送信されません。
+Become another ped model. Save first: missions expect your own character.	別の通行人モデルになります。先にセーブしてください：ミッションは自分のキャラクターが前提です。
+Blows up the vehicle you're in.	乗っている車両を爆破します。
+Brings the other lead character to stand just in front of you.	もう一人の主人公を自分の目の前に呼びます。
+Change the keys that run the menu, and see or remove your hotkeys.	メニューを操作するキーを変更し、ホットキーの確認と削除ができます。
+Changes the menu's highlight colour. A ViceMenu.theme file wins over it.	メニューのハイライト色を変更します。ViceMenu.theme ファイルが優先されます。
+Changes the menu's language. Automatic follows the Windows display language.	メニューの言語を変更します。「自動」は Windows の表示言語に合わせます。
+Clears the area within 50 m of you.	自分から 50 m 以内のエリアをクリアします。
+Clears your wanted level now. The police can still come after you again.	手配度を今すぐクリアします。警察はまた追ってくることがあります。
+Copies the Discord invite link, to paste in your browser.	Discord の招待リンクをコピーします。ブラウザに貼り付けてください。
+Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ViceHook のビルド、ゲームのビルド、レイヤー、ログのパスをコピーします。ViceHook.log も添付してください。
+Deletes every prop in the prop editor from the world.	プロップエディターにあるプロップをすべてワールドから削除します。
+Deletes this prop from the world.	このプロップをワールドから削除します。
+Drops every armed mission, so none get passed by themselves.	予約したミッションをすべて解除し、勝手にスキップされないようにします。
+EXPERIMENTAL	実験的
+Engine, transmission, brakes and suspension parts. What each one does isn't known yet.	エンジン、トランスミッション、ブレーキ、サスペンションのパーツ。それぞれの働きはまだ不明です。
+Enter opens this page.	Enter でこのページを開きます。
+Enter runs it.	Enter で実行します。
+Enter spawns it. Num * or %s adds it to Favourites.	Enter でスポーンします。Num * または %s でお気に入りに追加します。
+Enter turns it on or off.	Enter でオン / オフを切り替えます。
+Fills your health and your vitals to full.	体力と状態を満タンにします。
+Finds options on every page and models to spawn by the name you type.	入力した名前で、全ページの項目とスポーンするモデルを探します。
+Fixes every burst tyre on the vehicle you're in.	乗っている車両のパンクしたタイヤをすべて直します。
+Fixes the body, engine and fuel tank of the vehicle you're in, and washes it.	乗っている車両のボディ、エンジン、燃料タンクを直し、洗車します。
+Fly through anything: W/S along the camera, Space/Ctrl up and down, Shift faster.	何でもすり抜けて飛べます：W/S でカメラの向きに、Space/Ctrl で上下、Shift で加速。
+Gives you every weapon except tools, sports items and the Other group.	ツール、スポーツ用品、「その他」グループを除くすべての武器を渡します。
+Gives you every weapon on this page.	このページのすべての武器を渡します。
+Gives you the wanted level picked in Wanted level to set.	「設定する手配度」で選んだ手配度にします。
+Go to the waypoint, a saved position, a landmark or the other character, or no-clip.	ウェイポイント、保存した位置、ランドマーク、もう一人のキャラクターへ移動、またはノークリップ。
+Health, wanted level, movement, model and cash for your character.	キャラクターの体力、手配度、移動、モデル、所持金。
+Hits, falls and crashes don't knock you over. Saved in ViceMenu.ini.	攻撃、落下、衝突で倒れません。ViceMenu.ini に保存されます。
+Holds you where you are until you turn it off. Always off when the game starts.	オフにするまでその場に固定します。ゲーム起動時は常にオフです。
+How far the prop moves per step: 0.05, 0.25, 1 or 5 m.	プロップが 1 ステップで動く距離：0.05、0.25、1、5 m。
+How far the prop turns per step: 1, 5, 15 or 45 degrees.	プロップが 1 ステップで回る角度：1、5、15、45 度。
+How fast Fast run makes you, from 1.25 to 3 times normal.	「高速走行」の速さ。通常の 1.25 倍から 3 倍。
+Keeps putting back the weather picked above. Saved in ViceMenu.ini.	上で選んだ天気に戻し続けます。ViceMenu.ini に保存されます。
+Keeps your stamina full. Saved in ViceMenu.ini.	スタミナを満タンに保ちます。ViceMenu.ini に保存されます。
+Keeps your wanted level at zero. Turning it off puts the max level back.	手配度を 0 に保ちます。オフにすると最大手配度が戻ります。
+Leaves the update check off. You can turn it on in Misc.	更新確認をオフのままにします。「その他」でオンにできます。
+Left and Right change it.	左と右で変更します。
+Lets you walk on calm water. Invisible blocks under your feet hold you up.	穏やかな水面の上を歩けます。足元の見えないブロックが体を支えます。
+Lists missions that start by themselves. Arm one to pass it the moment it comes on.	自動で始まるミッションを一覧表示します。予約すると、始まった瞬間にスキップします。
+Lists the hotkeys you set. Pick one to remove it.	設定したホットキーを一覧表示します。選ぶと削除します。
+Lists the named missions on offer now, to pass one. Save first: a pass can't be undone.	今受注できる名前付きミッションを一覧表示し、1つ飛ばせます。先にセーブしてください：スキップは元に戻せません。
+Lists your Lua mods and opens their pages. Reload them or see their time per frame.	Lua モッドを一覧表示し、そのページを開きます。再読み込みやフレームあたりの時間の確認ができます。
+Lists your saved positions. Pick one to remove it.	保存した位置を一覧表示します。選ぶと削除します。
+Lists your saved prop sets. Pick one to spawn its props where they were saved.	保存したプロップセットを一覧表示します。選ぶと、保存した場所にプロップをスポーンします。
+Lists your saved vehicles. Pick one to remove it from the garage.	保存した車両を一覧表示します。選ぶとガレージから削除します。
+Loads every Lua mod again from the scripts folder, without restarting the game.	ゲームを再起動せずに、scripts フォルダーからすべての Lua モッドを読み込み直します。
+Locks the doors of the vehicle you're in.	乗っている車両のドアをロックします。
+Looks, parts, garage, repair and handling for the vehicle you're in.	乗っている車両の外見、パーツ、ガレージ、修理、ハンドリング。
+Makes people around you run away. Saved in ViceMenu.ini.	周りの人が逃げ出します。ViceMenu.ini に保存されます。
+Makes the vehicle you're in invisible. Turning it off shows it again.	乗っている車両を透明にします。オフにすると再び見えます。
+Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	下で選んだ「走る速さ」で速く走ります。ViceMenu.ini に保存されます。
+Makes your character invisible until you turn it off. Saved in ViceMenu.ini.	オフにするまでキャラクターを透明にします。ViceMenu.ini に保存されます。
+Move, turn and delete props you spawned here, and save or load them as sets.	ここでスポーンしたプロップを移動、回転、削除し、セットとして保存や読み込みができます。
+Moves the game clock one hour back.	ゲーム内の時計を 1 時間戻します。
+Moves the game clock one hour forward.	ゲーム内の時計を 1 時間進めます。
+Moves the prop east or west by the move step.	プロップを移動ステップ分だけ東または西へ動かします。
+Moves the prop north or south by the move step.	プロップを移動ステップ分だけ北または南へ動かします。
+Moves the prop up or down by the move step.	プロップを移動ステップ分だけ上または下へ動かします。
+Moves you 5 m down, in your vehicle if you're in one.	5 m 下へ移動します。車両に乗っていれば車両ごと移動します。
+Moves you 5 m forward, in your vehicle if you're in one.	5 m 前へ移動します。車両に乗っていれば車両ごと移動します。
+Moves you 5 m up, in your vehicle if you're in one.	5 m 上へ移動します。車両に乗っていれば車両ごと移動します。
+Multiplies the engine power of the vehicle you're in, up to 50 times.	乗っている車両のエンジン出力を最大 50 倍にします。
+NEW	新機能
+Nobody, police included, takes notice of you while it's on. Saved in ViceMenu.ini.	オンの間は、警察を含め誰もあなたに気づきません。ViceMenu.ini に保存されます。
+Opens all doors of the vehicle you're in.	乗っている車両のドアをすべて開けます。
+Opens the prop lists, to spawn a prop to edit.	プロップの一覧を開き、編集するプロップをスポーンします。
+Pages that .asi plugins added to the menu. Needs ViceHook 0.12.0 or newer.	.asi プラグインがメニューに追加したページ。ViceHook 0.12.0 以降が必要です。
+Paint, window tint, neon, wheels and rims for the vehicle you're in.	乗っている車両のペイント、ウィンドウティント、ネオン、ホイール、リム。
+Pass or arm story missions and see the flow status. Game build 1.0.2.1 only.	ストーリーミッションのスキップや予約と、フローの状態確認。ゲームビルド 1.0.2.1 のみ。
+Peds by group. Pick one to spawn it in front of you.	グループ別の通行人。選ぶと目の前にスポーンします。
+Picks a weather. Apply sets it now, Keep this weather holds it.	天気を選びます。「適用」で今すぐ設定、「この天気を維持」で固定します。
+Position and speed on screen, screen effects, the menu's look, language and updates.	画面上の位置と速度、画面効果、メニューの見た目、言語、更新。
+Props by group. Pick one to spawn it in front of you.	グループ別のプロップ。選ぶと目の前にスポーンします。
+Pushes the vehicle you're in forward, 15 m/s faster than it was going.	乗っている車両を、それまでより 15 m/s 速く前へ押し出します。
+Puts the vehicle's lights back to normal after Lights on.	「ライト点灯」の後、車両のライトを通常に戻します。
+Puts you back in your own character. Get out of any vehicle first.	自分のキャラクターに戻ります。先に車両から降りてください。
+Puts you in the driver's seat of each vehicle you spawn. Saved in ViceMenu.ini.	スポーンした車両の運転席に自分を乗せます。ViceMenu.ini に保存されます。
+Puts you in the driver's seat of the nearest vehicle within 50 m.	50 m 以内で最も近い車両の運転席に乗ります。
+Removes a colour filter the game put on the screen.	ゲームが画面にかけたカラーフィルターを取り除きます。
+Repairs and cleans the vehicle you're in twice a second.	乗っている車両を 1 秒に 2 回、修理して清掃します。
+Rolls the prop left or right by the turn step.	プロップを回転ステップ分だけ左または右へロールさせます。
+Runs the game's story cash cheat for $250,000 and shows your cash before and after.	ストーリーのお金チートで $250,000 を追加し、前後の所持金を表示します。
+Save the vehicle you're in with the looks set here, and spawn it again later.	乗っている車両を、ここで設定した外見で保存し、あとで再びスポーンできます。
+Save where you are, go back to a saved position, or forget one.	今いる場所を保存し、保存した位置へ戻り、または削除します。
+Saves every prop in the editor, where it is now, as a set you name.	エディター内のすべてのプロップを今の位置のまま、名前を付けたセットとして保存します。
+Saves the name you typed.	入力した名前を保存します。
+Saves the vehicle you're in with the looks you set here. The garage holds 10.	乗っている車両を、ここで設定した外見で保存します。ガレージは 10 台まで入ります。
+Saves where you are now right away, as Position and the next number.	今いる場所を、「位置」と次の番号の名前ですぐに保存します。
+Saves where you are now under a name you type.	今いる場所を、入力した名前で保存します。
+Set or freeze the game clock, and change the game speed.	ゲーム内の時計を設定または停止し、ゲーム速度を変更します。
+Sets every menu key back to its default. A hotkey on one of those keys is removed.	メニューのキーをすべて初期設定に戻します。そのキーに割り当てたホットキーは削除されます。
+Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	重力を設定します：通常、低、極低、なし。ViceMenu.ini に保存されます。
+Sets how hard it rains, from none to full.	雨の強さを、なしから最大まで設定します。
+Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	周りの人の数を、なしから通常の 2 倍まで設定します。ViceMenu.ini に保存されます。
+Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	交通量を、なしから通常の 2 倍まで設定します。ViceMenu.ini に保存されます。
+Sets off an explosion 12 m in front of you.	目の前 12 m の地点で爆発を起こします。
+Sets the game clock to 00:00.	ゲーム内の時計を 00:00 にします。
+Sets the game clock to 07:00.	ゲーム内の時計を 07:00 にします。
+Sets the game clock to 12:00.	ゲーム内の時計を 12:00 にします。
+Sets the game clock to 19:00.	ゲーム内の時計を 19:00 にします。
+Sets the game clock to your PC's time and keeps it there. Saved in ViceMenu.ini.	ゲーム内の時計を PC の時刻に合わせ、そのまま保ちます。ViceMenu.ini に保存されます。
+Sets the weather picked above now.	上で選んだ天気を今すぐ設定します。
+Sets the wind speed: 0, 3, 8 or 12 m/s.	風速を設定します：0、3、8、12 m/s。
+Shows how many ms each running Lua mod takes per frame.	実行中の各 Lua モッドが 1 フレームにかかるミリ秒を表示します。
+Shows the missions armed to pass by themselves.	自動でスキップされるよう予約したミッションを表示します。
+Shows the story flow's status in notifications. The full text goes to ViceHook.log.	ストーリーフローの状態を通知に表示します。全文は ViceHook.log に出力されます。
+Shows your X, Y and Z position at the top of the screen.	画面上部に X、Y、Z の位置を表示します。
+Shows your X, Y and Z position in a notification and in ViceHook.log.	X、Y、Z の位置を通知と ViceHook.log に表示します。
+Shows your speed in km/h at the bottom right of the screen.	画面右下に速度を km/h で表示します。
+Shows your story cash.	ストーリーの所持金を表示します。
+Shuts all doors of the vehicle you're in.	乗っている車両のドアをすべて閉めます。
+Skips the radio to the next track.	ラジオを次の曲へ飛ばします。
+Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	ゲーム全体を最大で 4 分の 1 の速さまで遅くします。ViceMenu.ini に保存されます。
+Spawn vehicles, peds and props, with search, favourites and a prop editor.	車両、通行人、プロップをスポーンします。検索、お気に入り、プロップエディター付き。
+Starts the engine of the vehicle you're in right away.	乗っている車両のエンジンをすぐにかけます。
+Stops random boats. Saved in ViceMenu.ini.	ランダムな船を止めます。ViceMenu.ini に保存されます。
+Stops random trains. Saved in ViceMenu.ini.	ランダムな列車を止めます。ViceMenu.ini に保存されます。
+Stops the camera shaking.	カメラの揺れを止めます。
+Stops the game clock until you turn it off. Saved in ViceMenu.ini.	オフにするまでゲーム内の時計を止めます。ViceMenu.ini に保存されます。
+Stops the game making random police. Saved in ViceMenu.ini.	ゲームがランダムな警察を出さないようにします。ViceMenu.ini に保存されます。
+Stops the vehicle you're in dead.	乗っている車両をその場で停止させます。
+Takes the tilt and roll off the prop and keeps its heading.	プロップの傾きとロールを取り除き、向きは保ちます。
+Teleport by name to 149 places where story missions start.	ストーリーミッションの開始地点 149 か所へ、名前を選んでテレポートします。
+Teleports you to just behind the other lead character.	もう一人の主人公のすぐ後ろへテレポートします。
+Teleports you to the map waypoint, then lowers you to the ground once it loads.	マップのウェイポイントへテレポートし、読み込みが終わったら地面に降ろします。
+The last 20 models you spawned, to spawn again.	最後にスポーンした 20 個のモデル。もう一度スポーンできます。
+The options and models you marked as favourites, on one page.	お気に入りにした項目とモデルを 1 ページにまとめます。
+The police leave you alone while it's on. Saved in ViceMenu.ini.	オンの間、警察はあなたに関わりません。ViceMenu.ini に保存されます。
+The vehicle you're in takes no damage and its tyres can't burst.	乗っている車両はダメージを受けず、タイヤもパンクしません。
+The wanted level, 0 to 5, that Set wanted level gives you.	「手配度を設定」で付与する手配度、0 から 5。
+Throws the vehicle you're in up into the air, keeping its speed.	乗っている車両を速度を保ったまま空中に投げ上げます。
+Throws you much higher and further when you jump. Saved in ViceMenu.ini.	ジャンプすると、ずっと高く遠くへ飛びます。ViceMenu.ini に保存されます。
+Throws you straight up into the air.	真上に空中へ投げ上げます。
+Tilts the prop forward or back by the turn step.	プロップを回転ステップ分だけ前または後ろへ傾けます。
+Traffic, people, police, trains, boats and gravity.	交通、通行人、警察、列車、船、重力。
+Turns off Keep this weather and lets the game pick the weather again.	「この天気を維持」をオフにし、ゲームが再び天気を決めるようにします。
+Turns on the lights of the vehicle you're in.	乗っている車両のライトを点けます。
+Turns the prop left or right by the turn step.	プロップを回転ステップ分だけ左または右へ回します。
+Turns the vehicle you're in back onto its wheels.	乗っている車両をタイヤの上に戻します。
+Unlocks the doors of the vehicle you're in.	乗っている車両のドアのロックを解除します。
+Vehicles by group. Pick one to spawn it in front of you.	グループ別の車両。選ぶと目の前にスポーンします。
+ViceHook and game build info, the Discord invite and a copy for bug reports.	ViceHook とゲームのビルド情報、Discord の招待リンク、バグ報告用のコピー。
+Weapons by group. Give one, or a whole group.	グループ別の武器。1つだけ、またはグループ全部を渡せます。
+When you shoot a person while aiming, they die in one shot. Saved in ViceMenu.ini.	照準して人を撃つと、一発で倒れます。ViceMenu.ini に保存されます。
+When you shoot while aiming, the target explodes. Saved in ViceMenu.ini.	照準して撃つと、対象が爆発します。ViceMenu.ini に保存されます。
+Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	メニューの位置と見た目。ViceMenu.theme ファイルが優先されます。
+You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	車両から落ちたり投げ出されたりしません。ViceMenu.ini に保存されます。
+You take no damage until you turn it off. Saved in ViceMenu.ini.	オフにするまでダメージを受けません。ViceMenu.ini に保存されます。
+Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	弾倉が尽きないので、リロードは不要です。ViceMenu.ini に保存されます。
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	キーと一緒に Ctrl、Shift、Alt のどれかを押し続けるか、パッドのボタンを2つ押します
+No hotkeys yet: on any option, %s sets one	ホットキーはまだありません：どのオプションでも %s で設定できます
+On any option, %s sets its hotkey	どのオプションでも %s でホットキーを設定できます
+Works	有効な場面
+anywhere	どこでも
+in a vehicle	車両内
+on foot	徒歩
+8 profiles at most: delete one first	プロフィールは最大8個です。先にどれか削除してください
+Delete %s	%s を削除
+Every setting back to its default	すべての設定を初期値に戻す
+Everything off	すべてオフ
+Name this profile	このプロフィールに名前を付ける
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	すべての設定をまとめた名前付きセット。保存してすぐ切り替えるか、すべてオフにできます。
+No profile %s	プロフィール %s はありません
+No profiles yet	プロフィールはまだありません
+Profile %s deleted	プロフィール %s を削除しました
+Profile %s in use	プロフィール %s を使用中
+Profile %s saved	プロフィール %s を保存しました
+Profiles	プロフィール
+Puts every saved setting back as it was at the first start, colours and layout too.	保存済みの設定を最初の起動時の状態に戻します。色とレイアウトも戻ります。
+Reset every setting	すべての設定をリセット
+Save these settings as a profile (type a name)	この設定をプロフィールとして保存（名前を入力）
+Save these settings to %s	この設定を %s に保存
+Turn everything off	すべてオフにする
+Turns off every saved toggle at once. Choices keep their values.	保存済みのトグルをまとめてオフにします。選択項目の値はそのままです。
+Use %s	%s を使う
+The Time mod isn't running: ViceMenu > Lua mods says why	時間モッドが動いていません：ViceMenu > Lua モッド に理由があります
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s には確認する GitHub リポジトリの指定がありません（manifest.ini repo = owner/name）
+%s off: plugins reload	%s オフ：プラグインを再読み込みします
+%s on: plugins reload	%s オン：プラグインを再読み込みします
+%s removed (it is in the Recycle Bin)	%s を削除しました（ごみ箱に入っています）
+%s: not removed (a file in use?)	%s：削除できませんでした（ファイルが使用中？）
+%s: not switched (a file in use?)	%s：切り替えできませんでした（ファイルが使用中？）
+A Lua mod zip, or a package without game data	Lua モッドの zip、またはゲームデータなしのパッケージ
+A package with game data: install.bat -Mod	ゲームデータありのパッケージ：install.bat -Mod
+An install or a check is still running	インストールまたは確認がまだ実行中です
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	manifest.ini で repo を指定している各モッドについて GitHub に問い合わせます。これを選ぶまで何も問い合わせません。
+Built into ViceMenu: it can be switched off, not removed	ViceMenu に内蔵：オフにできますが、削除はできません
+Built into ViceMenu: scripts\time holds what it saved	ViceMenu に内蔵：保存した内容は scripts\time にあります
+Check for a newer version	新バージョンを確認
+Check for newer versions	新バージョンをすべて確認
+Data mods (they change with the game closed)	データモッド（ゲームを閉じているときだけ変更されます）
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	すべての Lua モッドとプラグイン：オフにする、バージョンと 1 フレームあたりの時間を見る、削除する、zip をインストールする。
+Install %s	%s をインストール
+Install from a zip	zip からインストール
+Installing...	インストール中...
+Its settings	その設定
+Mods	モッド
+No .zip in Downloads or beside ViceMenu.asi	ダウンロードにも ViceMenu.asi の横にも .zip がありません
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	GitHub リポジトリを指定しているモッドはありません（manifest.ini repo = owner/name）
+Not loaded: Windows error %u (ViceHook.log)	未読み込み：Windows エラー %u（ViceHook.log）
+On	オン
+Open its page	ページを開く
+Plugins (.asi)	プラグイン (.asi)
+Remove (to the Recycle Bin)	削除（ごみ箱へ）
+Time per frame: %.2f ms, at most %.2f ms	フレームあたりの時間：%.2f ms、最大 %.2f ms
+Version %s	バージョン %s
+ViceHook switched it off after its code faulted three times	コードが 3 回エラーを起こしたため、ViceHook がオフにしました
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本体：止めるには ViceMenu.asi を削除してください
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ダウンロードと ViceMenu.asi の横にある zip。Lua モッドとゲームデータなしのパッケージはここでインストールします。
+not loaded	未読み込み
+off	オフ
+on	オン
+switched off by ViceHook	ViceHook がオフにしました

@@ -1,5 +1,5 @@
-// The 2D overlay plugins draw with (drawRect / drawText / drawImage) and the
-// notifications (showNotification).
+// The 2D overlay plugins draw with (drawRect / drawText / drawImage, and since 0.11.0 drawTextFont, drawPoly, drawLine,
+// beginMask / endMask, drawImageAdd) and the notifications (showNotification).
 //
 // GTA VI's scripts have no drawing natives (its UI is data-bound), so ViceHook
 // draws on its own: a click-through, layered, topmost window over the game
@@ -40,7 +40,7 @@
 //
 // Where Direct2D has no DC render target (Wine, whose d2d1 needs a Direct3D 10
 // device the prefix may not give it), the same list is painted in software:
-// rectangles and images straight into the DIB, text with GDI. Only the box around
+// rectangles, polygons, lines and images straight into the DIB, text with GDI. Only the box around
 // what is drawn is painted and shown (the window is moved and sized to it), so
 // a small menu costs a small repaint, not a whole 4K frame.
 #define VICEHOOK_BUILDING
@@ -53,9 +53,11 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <deque>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -65,6 +67,7 @@
 #include <vector>
 
 #include "core.h"
+#include "gamepictures.h"
 #include "overlay_dirty.h"
 #include "../sdk/inc/main.h"
 
@@ -75,16 +78,21 @@
 
 namespace {
 
-enum Kind { RECT_, TEXT_, IMAGE_ };
+// POLY_ and LINE_ take their points from pts; MASK_ON_ opens a mask (beginMask), MASK_OFF_ closes it; ADD_ adds an
+// image's light (drawImageAdd).
+enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_ };
 struct Item {
     Kind kind;
-    float x, y, w, h;  // text: x, y, -, size
-    uint32_t rgba;     // image: opacity in the low byte
-    int align;         // image: texture id
+    float x, y, w, h;  // text: x, y, -, size; line: -, -, width, -
+    uint32_t rgba;     // image: opacity in the low byte; additive image: the tint
+    int align;         // image and additive image: texture id; mask: the grid's width
     std::wstring str;
+    int font = 0;               // text: kFonts; mask: the grid's height
+    std::vector<float> pts;     // polygon: x,y pairs; line: x1,y1,x2,y2
+    std::vector<uint8_t> mask;  // the grid, rows from the top; empty for a beginMask that was refused (a marker)
     bool operator==(const Item& o) const {
         return kind == o.kind && x == o.x && y == o.y && w == o.w && h == o.h && rgba == o.rgba && align == o.align &&
-               str == o.str;
+               str == o.str && font == o.font && pts == o.pts && mask == o.mask;
     }
 };
 
@@ -92,17 +100,30 @@ struct Item {
 std::atomic<bool> g_softText{false};
 
 std::mutex g_lock;
-std::vector<Item> g_building;   // script thread
+std::vector<Item> g_building;   // this frame's items so far, under g_buildLock: a plugin may draw from any thread
+std::mutex g_buildLock;
+void build(Item&& it) {
+    std::lock_guard<std::mutex> lock(g_buildLock);
+    g_building.push_back(std::move(it));
+}
 std::vector<Item> g_published;  // read by the overlay thread
 bool g_dirty;
 HANDLE g_wake;
 
-// Textures: paths from createTexture (any thread), decoded on the overlay thread.
+// Textures: paths from createTexture (any thread), decoded on the overlay thread or the preload worker.
 struct Texture {
     std::wstring path;
+    gamepic::Request game{};
     ID2D1Bitmap* bitmap = nullptr;
     bool failed = false;
     uint64_t used = 0;  // the frame it was last drawn in
+    // Decoded pixels (premultiplied BGRA, cw x ch): from preloadTextures until the bitmap is made of them, and kept for
+    // drawImageAdd, which adds them on the CPU (additive). They count against kDecodedMax as a bitmap does.
+    std::shared_ptr<const std::vector<uint32_t>> cpu;
+    int cw = 0, ch = 0;
+    bool additive = false;
+    bool loading = false;  // queued for the preload worker
+    bool drop = false;     // releaseTexture: the overlay thread frees it at the top of its next pass
     // createTextureFromPixels / setTexturePixels: the pixels themselves (premultiplied BGRA), no file. version counts
     // setTexturePixels: a bitmap made from older pixels is let go and made again.
     std::shared_ptr<const std::vector<uint32_t>> pixels;
@@ -116,6 +137,21 @@ std::map<std::wstring, int> g_texIds;  // a path registered again (a plugin relo
 // is let go and decoded again when next drawn. Never one drawn in the frame being painted.
 constexpr size_t kDecodedMax = 64;
 uint64_t g_texFrame = 1;  // overlay thread: counts painted frames
+
+// Open on the overlay thread. Both the overlay and preload worker can read the store.
+enum class StoreState { Idle, Requested, Ready, Missing };
+std::atomic<StoreState> g_gameStore{StoreState::Idle};
+
+void openGamePictures() {
+    if (g_gameStore != StoreState::Requested) return;
+    const auto path = gamepic::storePath(vhDir());
+    std::string why;
+    const bool ok = !path.empty() && ttpf::open(path, &why);
+    g_gameStore = ok ? StoreState::Ready : StoreState::Missing;
+    if (ok) vhLog("previews: opened the game's UI texture store");
+    else vhLog("previews: %s; local previews still available",
+               path.empty() ? "ttdb_ui.ttpf not found (set VICEHOOK_GAME_DIR)" : why.c_str());
+}
 
 struct Toast {
     std::wstring text;
@@ -182,8 +218,65 @@ ID2D1Bitmap* decode(ID2D1RenderTarget* rt, IWICImagingFactory* wic, const std::w
     return bmp;
 }
 
+// A file or a game preview as premultiplied BGRA. Copy the source under
+// g_texLock, then decode outside the lock on the overlay or preload thread.
+bool decodePixels(IWICImagingFactory* wic, const std::wstring& path, gamepic::Request game,
+                  std::vector<uint32_t>& px, int& w, int& h) {
+    if (game.key) {
+        ttpf::Picture pic;
+        std::string why;
+        if (!gamepic::decode(game, pic, why)) {
+            vhLog("previews: %016llX: %s", (unsigned long long)game.key, why.c_str());
+            return false;
+        }
+        w = pic.width;
+        h = pic.height;
+        px = std::move(pic.bgra);
+        return true;
+    }
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    UINT cw = 0, ch = 0;
+    bool ok = false;
+    if (wic && SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+                                                        WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
+        SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
+                                   WICBitmapPaletteTypeMedianCut)) &&
+        SUCCEEDED(conv->GetSize(&cw, &ch)) && cw && ch) {
+        px.resize(static_cast<size_t>(cw) * ch);
+        ok = SUCCEEDED(conv->CopyPixels(nullptr, cw * 4, cw * ch * 4, reinterpret_cast<BYTE*>(px.data())));
+        w = static_cast<int>(cw);
+        h = static_cast<int>(ch);
+    }
+    if (conv) conv->Release();
+    if (frame) frame->Release();
+    if (dec) dec->Release();
+    return ok;
+}
+
+// Past kDecodedMax textures with a bitmap or decoded pixels, the ones drawn longest ago are let go (preloaded ones
+// never drawn first). Never one drawn in the frame being painted. Overlay thread (it releases bitmaps), under
+// g_texLock.
+void evictTextures() {
+    auto kept = [](const Texture& t) { return t.bitmap || t.cpu; };
+    for (size_t n = std::count_if(g_textures.begin(), g_textures.end(), kept); n > kDecodedMax; n--) {
+        Texture* oldest = nullptr;
+        for (auto& t : g_textures)
+            if (kept(t) && t.used < g_texFrame && (!oldest || t.used < oldest->used)) oldest = &t;
+        if (!oldest) break;  // all drawn this frame
+        if (oldest->bitmap) oldest->bitmap->Release();
+        oldest->bitmap = nullptr;
+        oldest->cpu.reset();
+    }
+}
+
 ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     std::wstring path;
+    gamepic::Request game;
+    std::shared_ptr<const std::vector<uint32_t>> cpu;
+    int cw = 0, ch = 0;
     std::shared_ptr<const std::vector<uint32_t>> pixels;
     int pw = 0, ph = 0;
     {
@@ -201,38 +294,167 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
         path = t.path;
         pixels = t.pixels;
         pw = t.pw, ph = t.ph;
+        game = t.game;
+        cpu = t.cpu;
+        cw = t.cw;
+        ch = t.ch;
     }
     ID2D1Bitmap* bmp = nullptr;
-    if (pixels) {
+    if (pixels) {  // createTextureFromPixels / setTexturePixels
         const D2D1_BITMAP_PROPERTIES props =
             D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
         if (FAILED(rt->CreateBitmap(D2D1::SizeU(pw, ph), pixels->data(), static_cast<UINT32>(pw) * 4, props, &bmp))) bmp = nullptr;
+    } else if (cpu || game.key) {
+        // Prefer the preloaded pixels. Normal file textures keep their direct WIC path.
+        std::vector<uint32_t> px;
+        if (cpu || decodePixels(wic, path, game, px, cw, ch)) {
+            const auto props =
+                D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+            rt->CreateBitmap(D2D1::SizeU(cw, ch), cpu ? cpu->data() : px.data(), cw * 4, props, &bmp);
+        }
     } else {
         bmp = decode(rt, wic, path);
     }
     if (!bmp) vhLog("overlay: could not decode texture %d", id);
     std::lock_guard<std::mutex> lock(g_texLock);
-    g_textures[id].bitmap = bmp;
-    g_textures[id].failed = !bmp;
-    for (size_t kept = std::count_if(g_textures.begin(), g_textures.end(), [](auto& t) { return t.bitmap; });
-         kept > kDecodedMax; kept--) {
-        Texture* oldest = nullptr;
-        for (auto& t : g_textures)
-            if (t.bitmap && t.used < g_texFrame && (!oldest || t.used < oldest->used)) oldest = &t;
-        if (!oldest) break;  // all drawn this frame
-        oldest->bitmap->Release();
-        oldest->bitmap = nullptr;
-    }
+    Texture& t = g_textures[id];
+    t.bitmap = bmp;
+    t.failed = !bmp;
+    if (!t.additive) t.cpu.reset();  // the bitmap holds them now
+    evictTextures();
     return bmp;
 }
+
+// drawImageAdd's pixels (decoded on the overlay thread when not preloaded), kept beside the bitmap. Null: none.
+std::shared_ptr<const std::vector<uint32_t>> texturePixels(IWICImagingFactory* wic, int id, int* w, int* h) {
+    std::wstring path;
+    gamepic::Request game;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
+        auto& t = g_textures[id];
+        t.used = g_texFrame;
+        t.additive = true;
+        if (t.cpu) {
+            *w = t.cw;
+            *h = t.ch;
+            return t.cpu;
+        }
+        if (t.failed) return nullptr;
+        path = t.path;
+        game = t.game;
+    }
+    std::vector<uint32_t> px;
+    int cw = 0, ch = 0;
+    const bool ok = decodePixels(wic, path, game, px, cw, ch);
+    std::lock_guard<std::mutex> lock(g_texLock);
+    Texture& t = g_textures[id];
+    if (!ok) {
+        vhLog("overlay: could not decode texture %d", id);
+        t.failed = true;
+        return nullptr;
+    }
+    t.cpu = std::make_shared<const std::vector<uint32_t>>(std::move(px));
+    t.cw = *w = cw;
+    t.ch = *h = ch;
+    auto cpu = t.cpu;  // kept by the caller even if evicted below
+    evictTextures();
+    return cpu;
+}
+
+// ---- preloadTextures' worker ------------------------------------------------------------------
+// One thread, started by the first preload with work and stopped (joined) on a plugin reload, with at most kDecodedMax
+// textures queued. A Win32 thread, not a std::thread: one still running at process exit is ended by Windows with the
+// others, and no destructor of ours waits on it or terminates the process.
+std::condition_variable g_preloadCv;  // with g_texLock
+std::deque<int> g_preloadQueue;       // under g_texLock
+HANDLE g_preloadThread;               // under g_texLock
+bool g_preloadStop;                   // under g_texLock
+
+DWORD WINAPI preloadThread(void*) {
+    const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    IWICImagingFactory* wic = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))))
+        wic = nullptr;
+    std::unique_lock<std::mutex> lock(g_texLock);
+    for (;;) {
+        g_preloadCv.wait(lock, [] { return g_preloadStop || !g_preloadQueue.empty(); });
+        if (g_preloadStop) break;
+        const int id = g_preloadQueue.front();
+        g_preloadQueue.pop_front();
+        const std::wstring path = g_textures[id].path;
+        const auto game = g_textures[id].game;
+        lock.unlock();
+        std::vector<uint32_t> px;
+        int w = 0, h = 0;
+        const bool ok = decodePixels(wic, path, game, px, w, h);
+        lock.lock();
+        Texture& t = g_textures[id];
+        t.loading = false;
+        if (!ok) {
+            vhLog("overlay: could not decode texture %d", id);
+            t.failed = true;
+        } else if (!t.drop && !t.bitmap && !t.cpu) {  // released meanwhile, or drawn first: the result is not wanted
+            t.cpu = std::make_shared<const std::vector<uint32_t>>(std::move(px));
+            t.cw = w;
+            t.ch = h;
+        }
+    }
+    for (int id : g_preloadQueue) g_textures[id].loading = false;
+    g_preloadQueue.clear();
+    lock.unlock();
+    if (wic) wic->Release();
+    if (com) CoUninitialize();
+    return 0;
+}
+
+// Overlay thread, at the top of each pass: frees what releaseTexture let go, and what preloads put past kDecodedMax.
+// soft: the software path's own copies, or null.
+struct Soft;
+void dropSoftImage(Soft* soft, int id);
+void tendTextures(Soft* soft) {
+    std::lock_guard<std::mutex> lock(g_texLock);
+    for (size_t id = 0; id < g_textures.size(); ++id) {
+        Texture& t = g_textures[id];
+        if (!t.drop || t.loading) continue;  // a preload still running sees drop and throws its result away
+        if (t.bitmap) t.bitmap->Release();
+        t.bitmap = nullptr;
+        t.cpu.reset();
+        t.failed = t.additive = t.drop = false;
+        dropSoftImage(soft, static_cast<int>(id));
+    }
+    evictTextures();
+}
+
+// drawTextFont's fonts; 0 is drawText's. Any other number draws as 0. The GDI
+// names are for the software path, which has no stretch: the condensed Bahnschrifts by their GDI family names (a name
+// a system lacks, as Wine may, falls back to its default font).
+struct FontFace {
+    const wchar_t* family;
+    DWRITE_FONT_WEIGHT weight;
+    DWRITE_FONT_STRETCH stretch;
+    const wchar_t* gdiFamily;
+    int gdiWeight;
+};
+constexpr FontFace kFonts[] = {
+    {L"Segoe UI", DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_NORMAL, L"Segoe UI", FW_SEMIBOLD},
+    {L"Impact", DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, L"Impact", FW_NORMAL},
+    {L"Bahnschrift", DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STRETCH_CONDENSED, L"Bahnschrift Condensed", FW_BOLD},
+    {L"Bahnschrift", DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STRETCH_SEMI_CONDENSED,
+     L"Bahnschrift SemiBold SemiConden", FW_SEMIBOLD},
+    {L"Bahnschrift", DWRITE_FONT_WEIGHT_LIGHT, DWRITE_FONT_STRETCH_NORMAL, L"Bahnschrift Light", FW_LIGHT},
+    {L"Georgia", DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL, L"Georgia", FW_NORMAL},
+};
+constexpr int kFontCount = static_cast<int>(std::size(kFonts));
 
 // A text's height in pixels in a window H pixels high, and the format it is laid out with (null if DirectWrite
 // refuses): one place for painting and getTextWidth.
 float textPx(float size, int h) { return std::max(6.f, size * h); }
-IDWriteTextFormat* textFormat(IDWriteFactory* dw, float px) {
+IDWriteTextFormat* textFormat(IDWriteFactory* dw, float px, int font = 0) {
+    const FontFace& f = kFonts[font >= 0 && font < kFontCount ? font : 0];
     IDWriteTextFormat* fmt = nullptr;
-    if (FAILED(dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                    DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
+    if (FAILED(dw->CreateTextFormat(f.family, nullptr, f.weight, DWRITE_FONT_STYLE_NORMAL, f.stretch, px, userLocale(),
+                                    &fmt)))
         return nullptr;
     fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     return fmt;
@@ -247,20 +469,18 @@ IDWriteTextFormat* textFormat(IDWriteFactory* dw, float px) {
 struct Format {
     uint32_t px;  // the size's bits: the exact size, as before
     int align;
+    int font;
     IDWriteTextFormat* format;
 };
 std::vector<Format> g_formats;  // a handful of sizes: a short list beats a map
 
-IDWriteTextFormat* cachedFormat(IDWriteFactory* dw, float px, int align) {
+IDWriteTextFormat* cachedFormat(IDWriteFactory* dw, float px, int align, int font) {
     uint32_t bits;
     memcpy(&bits, &px, sizeof bits);
     for (const Format& f : g_formats)
-        if (f.px == bits && f.align == align) return f.format;
-    IDWriteTextFormat* fmt = nullptr;
-    if (FAILED(dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                    DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
-        return nullptr;
-    fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (f.px == bits && f.align == align && f.font == font) return f.format;
+    IDWriteTextFormat* fmt = textFormat(dw, px, font);
+    if (!fmt) return nullptr;
     fmt->SetTextAlignment(align == 1   ? DWRITE_TEXT_ALIGNMENT_CENTER
                           : align == 2 ? DWRITE_TEXT_ALIGNMENT_TRAILING
                                        : DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -268,13 +488,14 @@ IDWriteTextFormat* cachedFormat(IDWriteFactory* dw, float px, int align) {
         for (Format& f : g_formats) f.format->Release();
         g_formats.clear();
     }
-    g_formats.push_back({bits, align, fmt});
+    g_formats.push_back({bits, align, font, fmt});
     return fmt;
 }
 
 struct Laid {
     uint32_t px;
     int align;
+    int font;
     int boxW;  // the window's width it was laid out for
     IDWriteTextLayout* layout;
     float inkL, inkT, inkR, inkB;  // where its ink can go, from the box's corner
@@ -296,17 +517,18 @@ const Laid* textLayout(IDWriteFactory* dw, const Item& it, int w, int h, float* 
     auto found = g_layouts.find(it.str);
     if (found != g_layouts.end())
         for (Laid& l : found->second)
-            if (l.px == bits && l.align == it.align && l.boxW == w) {
+            if (l.px == bits && l.align == it.align && l.font == it.font && l.boxW == w) {
                 l.used = g_paintNo;
                 return &l;
             }
-    IDWriteTextFormat* fmt = cachedFormat(dw, px, it.align);
+    IDWriteTextFormat* fmt = cachedFormat(dw, px, it.align, it.font);
     if (!fmt) return nullptr;
     const float boxW = it.align == 1 ? span * 2 : span, boxH = px * 2;
     IDWriteTextLayout* layout = nullptr;
     if (FAILED(dw->CreateTextLayout(it.str.c_str(), static_cast<UINT32>(it.str.size()), fmt, boxW, boxH, &layout)))
         return nullptr;
-    Laid l{bits, it.align, w, layout, -px, -px, boxW + px, boxH + px, g_paintNo};  // if DirectWrite can't say: generous
+    // If DirectWrite can't say: generous.
+    Laid l{bits, it.align, it.font, w, layout, -px, -px, boxW + px, boxH + px, g_paintNo};
     DWRITE_OVERHANG_METRICS o{};
     if (SUCCEEDED(layout->GetOverhangMetrics(&o))) {
         // How far the ink reaches past each side of the box (negative: stops short of it). Antialiasing and hinting
@@ -345,6 +567,9 @@ void dropOldLayouts() {
 
 // ---- Painting ---------------------------------------------------------------------------------------
 
+// A line's width in pixels on a picture H pixels high: never thinner than half a pixel (a width of 0 is a hairline).
+float lineWidthPx(const Item& it, int h) { return std::max(0.5f, it.w * h); }
+
 // Where an item can put pixels on a w x h picture (a pixel's padding for antialiasing); empty when it draws nothing.
 dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, const Item& it, int w, int h) {
     if (it.kind == TEXT_) {
@@ -353,19 +578,40 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
         if (!l) return {};
         return {ox + l->inkL, oy + l->inkT, ox + l->inkR, oy + l->inkB};
     }
+    // A mask, or a refused beginMask's marker, and its endMask: the whole window, whatever the grid. So they meet every
+    // repainted area, paintArea always sees each pair (its layers stay balanced, and a mask stays open over the items
+    // it covers), and a grid that changes repaints everything. A tighter box would break the partial repaint.
+    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_) return {0, 0, static_cast<float>(w), static_cast<float>(h)};
+    if (it.kind == POLY_ || it.kind == LINE_) {
+        if (it.pts.size() < 4) return {};
+        dirty::Box b{it.pts[0] * w, it.pts[1] * h, it.pts[0] * w, it.pts[1] * h};
+        for (size_t i = 2; i + 1 < it.pts.size(); i += 2) {
+            b.l = std::min(b.l, it.pts[i] * w);
+            b.r = std::max(b.r, it.pts[i] * w);
+            b.t = std::min(b.t, it.pts[i + 1] * h);
+            b.b = std::max(b.b, it.pts[i + 1] * h);
+        }
+        const float pad = it.kind == LINE_ ? lineWidthPx(it, h) / 2 + 1 : 1;
+        if (it.kind == POLY_ && !(b.r > b.l && b.b > b.t)) return {};  // no area: nothing drawn
+        return {b.l - pad, b.t - pad, b.r + pad, b.b + pad};
+    }
     float x = it.x * w, y = it.y * h, bw = it.w * w, bh = it.h * h;
+    // Its rectangle as given: drawImageAdd takes only w and h over 0.
+    if (it.kind == ADD_) return {x - 1, y - 1, x + bw + 1, y + bh + 1};
     if (it.kind == IMAGE_) {
         ID2D1Bitmap* bmp = texture(rt, wic, it.align);
         if (!bmp) return {};
         const D2D1_SIZE_F sz = bmp->GetSize();
         if (!(it.h > 0)) bh = sz.width > 0 ? bw * sz.height / sz.width : 0;  // as drawItem decides it
     }
-    // A negative width or height draws (Direct2D takes the corners as given): box it the right way round.
+    // RECT_ and IMAGE_. A negative width or height draws (Direct2D takes the corners as given): box it the right way
+    // round.
     const float l = std::min(x, x + bw), r = std::max(x, x + bw), t = std::min(y, y + bh), b = std::max(y, y + bh);
     if (!(r > l && b > t)) return {};
     return {l - 1, t - 1, r + 1, b + 1};
 }
 
+// RECT_, TEXT_, IMAGE_, POLY_ and LINE_; masks and additive images are paintArea's.
 void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, ID2D1SolidColorBrush* brush,
               const Item& it, int w, int h) {
     if (it.kind == IMAGE_) {
@@ -383,25 +629,197 @@ void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic
         rt->FillRectangle(D2D1::RectF(it.x * w, it.y * h, (it.x + it.w) * w, (it.y + it.h) * h), brush);
         return;
     }
+    if (it.kind == LINE_) {
+        if (it.pts.size() != 4) return;
+        rt->DrawLine(D2D1::Point2F(it.pts[0] * w, it.pts[1] * h), D2D1::Point2F(it.pts[2] * w, it.pts[3] * h), brush,
+                     lineWidthPx(it, h));  // flat ends, Direct2D's default
+        return;
+    }
+    if (it.kind == POLY_) {
+        if (it.pts.size() < 6) return;
+        // Filled even-odd (Direct2D's ALTERNATE).
+        ID2D1Factory* f = nullptr;
+        ID2D1PathGeometry* path = nullptr;
+        ID2D1GeometrySink* sink = nullptr;
+        rt->GetFactory(&f);
+        if (f && SUCCEEDED(f->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
+            sink->BeginFigure(D2D1::Point2F(it.pts[0] * w, it.pts[1] * h), D2D1_FIGURE_BEGIN_FILLED);
+            for (size_t i = 2; i + 1 < it.pts.size(); i += 2)
+                sink->AddLine(D2D1::Point2F(it.pts[i] * w, it.pts[i + 1] * h));
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if (SUCCEEDED(sink->Close())) rt->FillGeometry(path, brush);
+        }
+        if (sink) sink->Release();
+        if (path) path->Release();
+        if (f) f->Release();
+        return;
+    }
+    if (it.kind != TEXT_) return;
     float ox, oy;
     if (const Laid* l = textLayout(dw, it, w, h, &ox, &oy)) rt->DrawTextLayout(D2D1::Point2F(ox, oy), l->layout, brush);
 }
 
+// A mask's grid at window pixel (px, py), 0..255: the grid stretched over the w x h window, bilinear and clamped at
+// its edges, sampled at the pixel's centre (as Direct2D's bitmap brush samples it).
+uint32_t maskAt(const Item& m, int w, int h, int px, int py) {
+    const int mw = m.align, mh = m.font;
+    const float u = std::clamp((px + 0.5f) * mw / w - 0.5f, 0.f, mw - 1.f),
+                v = std::clamp((py + 0.5f) * mh / h - 0.5f, 0.f, mh - 1.f);
+    const int x0 = static_cast<int>(u), y0 = static_cast<int>(v);
+    const int x1 = std::min(x0 + 1, mw - 1), y1 = std::min(y0 + 1, mh - 1);
+    const float fx = u - x0, fy = v - y0;
+    const uint8_t* g = m.mask.data();
+    const float top = g[y0 * mw + x0] + (g[y0 * mw + x1] - g[y0 * mw + x0]) * fx,
+                bot = g[y1 * mw + x0] + (g[y1 * mw + x1] - g[y1 * mw + x0]) * fx;
+    return static_cast<uint32_t>(top + (bot - top) * fy + 0.5f);
+}
+
+// drawImageAdd on the CPU, onto a top-down premultiplied BGRA picture whose pixel (0,0) is window pixel (ox, oy):
+// the image's pixels (sw x sh), stretched bilinear over the window rectangle x0,y0 to x1,y1, times the tint's colour
+// and strength (0xRRGGBBSS, 128 = as is), are added to what is there, capped at 255; alpha becomes the largest of the
+// old alpha and the new colour. Only window pixels inside `clip` are written (the area being repainted).
+void addImage(uint32_t* dst, int stride, int ox, int oy, const RECT& clip, const uint32_t* src, int sw, int sh,
+              float x0, float y0, float x1, float y1, uint32_t tint) {
+    if (!(x1 > x0 && y1 > y0) || sw <= 0 || sh <= 0) return;
+    const float k = (tint & 0xFF) / 128.f;
+    const float mr = ((tint >> 24) & 0xFF) / 255.f * k, mg = ((tint >> 16) & 0xFF) / 255.f * k,
+                mb = ((tint >> 8) & 0xFF) / 255.f * k;
+    // The pixels whose centres are inside the rectangle, within clip.
+    const int l = std::max<int>(clip.left, static_cast<int>(std::ceil(x0 - 0.5f))),
+              r = std::min<int>(clip.right, static_cast<int>(std::ceil(x1 - 0.5f))),
+              t = std::max<int>(clip.top, static_cast<int>(std::ceil(y0 - 0.5f))),
+              b = std::min<int>(clip.bottom, static_cast<int>(std::ceil(y1 - 0.5f)));
+    for (int y = t; y < b; ++y) {
+        const float v = std::clamp((y + 0.5f - y0) / (y1 - y0) * sh - 0.5f, 0.f, sh - 1.f);
+        const int v0 = static_cast<int>(v), v1 = std::min(v0 + 1, sh - 1);
+        const float fy = v - v0;
+        uint32_t* row = dst + static_cast<size_t>(y - oy) * stride;
+        for (int x = l; x < r; ++x) {
+            const float u = std::clamp((x + 0.5f - x0) / (x1 - x0) * sw - 0.5f, 0.f, sw - 1.f);
+            const int u0 = static_cast<int>(u), u1 = std::min(u0 + 1, sw - 1);
+            const float fx = u - u0;
+            const uint32_t a = src[v0 * sw + u0], bq = src[v0 * sw + u1], c = src[v1 * sw + u0], d = src[v1 * sw + u1];
+            auto at = [&](int shift) {
+                const float top = ((a >> shift) & 0xFF) + (((bq >> shift) & 0xFF) - float((a >> shift) & 0xFF)) * fx,
+                            bot = ((c >> shift) & 0xFF) + (((d >> shift) & 0xFF) - float((c >> shift) & 0xFF)) * fx;
+                return top + (bot - top) * fy;
+            };
+            uint32_t& p = row[x - ox];
+            const uint32_t nb = std::min(255u, (p & 0xFF) + static_cast<uint32_t>(at(0) * mb + 0.5f)),
+                           ng = std::min(255u, ((p >> 8) & 0xFF) + static_cast<uint32_t>(at(8) * mg + 0.5f)),
+                           nr = std::min(255u, ((p >> 16) & 0xFF) + static_cast<uint32_t>(at(16) * mr + 0.5f)),
+                           na = std::max({p >> 24, nr, ng, nb});
+            p = (na << 24) | (nr << 16) | (ng << 8) | nb;
+        }
+    }
+}
+
+// Opens a mask: a layer whose opacity is the grid, stretched over the window. Its brush is placed in window pixels
+// under paintArea's translation, so the grid lines up whatever part is repainted. False if Direct2D refused.
+struct MaskLayer {
+    ID2D1Layer* layer = nullptr;
+    ID2D1BitmapBrush* brush = nullptr;  // both released once the layer is popped
+};
+bool pushMask(ID2D1RenderTarget* rt, const Item& m, int w, int h, MaskLayer* out) {
+    const int mw = m.align, mh = m.font;
+    std::vector<uint32_t> px(m.mask.size());
+    for (size_t i = 0; i < px.size(); ++i) px[i] = m.mask[i] * 0x01010101u;  // premultiplied white, alpha the grid
+    ID2D1Bitmap* bmp = nullptr;
+    const auto props =
+        D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(rt->CreateBitmap(D2D1::SizeU(mw, mh), px.data(), mw * 4, props, &bmp))) return false;
+    const bool ok =
+        SUCCEEDED(rt->CreateBitmapBrush(bmp, D2D1::BitmapBrushProperties(D2D1_EXTEND_MODE_CLAMP, D2D1_EXTEND_MODE_CLAMP,
+                                                                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR),
+                                        &out->brush)) &&
+        SUCCEEDED(rt->CreateLayer(nullptr, &out->layer));
+    bmp->Release();
+    if (!ok) {
+        if (out->brush) out->brush->Release();
+        *out = {};
+        return false;
+    }
+    out->brush->SetTransform(D2D1::Matrix3x2F::Scale(static_cast<float>(w) / mw, static_cast<float>(h) / mh));
+    rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                        D2D1::IdentityMatrix(), 1.f, out->brush),
+                  out->layer);
+    return true;
+}
+
+int g_addRounds = 0;  // drawImageAdd's EndDraw/BeginDraw round trips (overlaytest counts them)
+
 // Paints the part `area` of a w x h picture (between BeginDraw and EndDraw). The target is that part alone (its
 // corner is the picture's area.l, area.t): it is cleared, and every item whose box meets it is drawn, in order.
-// `boxes`: each item's itemBox, or null to draw them all.
-void paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& items,
-               const std::vector<dirty::Box>* boxes, int w, int h, const dirty::Box& area) {
+// `boxes`: each item's itemBox, or null to draw them all. `bits`: the w x h window picture the target is bound to (a
+// DIB, `stride` pixels a row), which drawImageAdd adds into on the CPU; null where there is none (a WIC target), and
+// additive images are not drawn. Returns the first failure of the drawing it ended and began again for them.
+HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& items,
+                  const std::vector<dirty::Box>* boxes, int w, int h, const dirty::Box& area, uint32_t* bits = nullptr,
+                  int stride = 0) {
     ++g_paintNo;
     rt->Clear(D2D1::ColorF(0, 0, 0, 0));  // the whole target, whatever the transform
     ID2D1SolidColorBrush* brush = nullptr;
     rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &brush);
-    if (!brush) return;
+    if (!brush) return S_OK;
+    HRESULT result = S_OK;
     rt->SetTransform(D2D1::Matrix3x2F::Translation(-area.l, -area.t));
-    for (size_t i = 0; i < items.size(); ++i)
-        if (!boxes || dirty::meets((*boxes)[i], area)) drawItem(rt, dw, wic, brush, items[i], w, h);
+    std::vector<MaskLayer> masks;  // one per beginMask still open; a refused one's marker has no layer
+    int open = 0;                  // the masks with a layer
+    auto pop = [&] {
+        MaskLayer m = masks.back();
+        masks.pop_back();
+        if (!m.layer) return;
+        rt->PopLayer();
+        m.layer->Release();
+        m.brush->Release();
+        --open;
+    };
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (boxes && !dirty::meets((*boxes)[i], area)) continue;
+        const Item& it = items[i];
+        if (it.kind == MASK_ON_) {
+            MaskLayer m;
+            if (!it.mask.empty() && pushMask(rt, it, w, h, &m)) ++open;
+            masks.push_back(m);
+        } else if (it.kind == MASK_OFF_) {
+            if (!masks.empty()) pop();  // an endMask without a beginMask does nothing
+        } else if (it.kind == ADD_) {
+            // Direct2D has no blend for it: end drawing, add into the window's picture (only the repainted area, which
+            // the target is bound to), and begin again. The DC target takes up the picture as it is at BeginDraw. Not
+            // inside a mask (a layer can't stay open over EndDraw). A run of them
+            // (items outside the area between them don't count) is added under one EndDraw and BeginDraw: each copies
+            // the whole area between the DIB and the target.
+            if (!bits || open) continue;
+            const RECT clip{std::max(0L, static_cast<LONG>(area.l)), std::max(0L, static_cast<LONG>(area.t)),
+                            std::min<LONG>(w, static_cast<LONG>(area.r)), std::min<LONG>(h, static_cast<LONG>(area.b))};
+            bool ended = false;
+            for (size_t j = i; j < items.size(); ++j) {
+                if (boxes && !dirty::meets((*boxes)[j], area)) continue;
+                const Item& a = items[j];
+                if (a.kind != ADD_) break;
+                i = j;
+                int iw = 0, ih = 0;
+                const auto px = texturePixels(wic, a.align, &iw, &ih);
+                if (!px) continue;
+                if (!ended) {
+                    ++g_addRounds;
+                    const HRESULT hr = rt->EndDraw();
+                    if (FAILED(hr) && SUCCEEDED(result)) result = hr;
+                    GdiFlush();
+                    ended = true;
+                }
+                addImage(bits, stride, 0, 0, clip, px->data(), iw, ih, a.x * w, a.y * h, (a.x + a.w) * w,
+                         (a.y + a.h) * h, a.rgba);
+            }
+            if (ended) rt->BeginDraw();  // no Clear: the picture so far stays; the transform is kept
+        } else {
+            drawItem(rt, dw, wic, brush, it, w, h);
+        }
+    }
+    while (!masks.empty()) pop();  // masks left open close here: EndDraw fails with a layer pushed
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
     brush->Release();
+    return result;
 }
 
 // Paints a whole draw list on a w x h target (between BeginDraw and EndDraw): overlaytest's renders.
@@ -423,7 +841,7 @@ struct Soft {
     HBITMAP scratch = nullptr;
     uint32_t* scratchPx = nullptr;
     int sw = 0, sh = 0;
-    std::map<int, HFONT> fonts;
+    std::map<int, HFONT> fonts;  // by size and font
     // Images: decoded once to premultiplied BGRA, by texture id.
     struct Image {
         int w = 0, h = 0;
@@ -460,13 +878,15 @@ void softRect(Soft& s, const Item& it) {
         for (int x = x0; x < x1; x++) overColour(s.px[static_cast<size_t>(y) * s.w + x], it.rgba, 255);
 }
 
-HFONT softFont(Soft& s, int px) {
-    auto f = s.fonts.find(px);
+HFONT softFont(Soft& s, int px, int font = 0) {
+    const int key = px * kFontCount + font;
+    auto f = s.fonts.find(key);
     if (f != s.fonts.end()) return f->second;
-    HFONT font = CreateFontW(-px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-    s.fonts[px] = font;
-    return font;
+    const FontFace& face = kFonts[font];
+    HFONT made = CreateFontW(-px, 0, 0, 0, face.gdiWeight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, face.gdiFamily);
+    s.fonts[key] = made;
+    return made;
 }
 
 // A text item's box in window pixels: top left in *x, *y, size in *ext (2 px around the glyphs for their
@@ -474,7 +894,7 @@ HFONT softFont(Soft& s, int px) {
 bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     if (it.str.empty()) return false;
     const int px = static_cast<int>(textPx(it.h, s.fh) + 0.5f);
-    SelectObject(s.dc, softFont(s, px));
+    SelectObject(s.dc, softFont(s, px, it.font));
     if (!GetTextExtentPoint32W(s.dc, it.str.c_str(), static_cast<int>(it.str.size()), ext)) return false;
     int x0 = static_cast<int>(it.x * s.fw + 0.5f) - 2;
     if (it.align == 1) x0 -= ext->cx / 2;
@@ -580,39 +1000,36 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     img.used = g_texFrame;
     img.failed = true;
     std::wstring path;
+    gamepic::Request game;
+    std::shared_ptr<const std::vector<uint32_t>> cpu;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
-        path = g_textures[id].path;
-        img.version = g_textures[id].version;
-        if (const auto& p = g_textures[id].pixels) {  // pixels given in memory (createTextureFromPixels)
+        Texture& t = g_textures[id];
+        path = t.path;
+        img.version = t.version;
+        if (const auto& p = t.pixels) {  // pixels given in memory (createTextureFromPixels)
             img.px = *p;
-            img.w = g_textures[id].pw;
-            img.h = g_textures[id].ph;
+            img.w = t.pw;
+            img.h = t.ph;
             img.failed = false;
             return &img;
         }
+        game = t.game;
+        cpu.swap(t.cpu);  // preloaded: taken over, so it isn't kept twice
+        img.w = t.cw;
+        img.h = t.ch;
     }
-    IWICBitmapDecoder* dec = nullptr;
-    IWICBitmapFrameDecode* frame = nullptr;
-    IWICFormatConverter* conv = nullptr;
-    UINT w = 0, h = 0;
-    if (wic && SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-                                                        WICDecodeMetadataCacheOnDemand, &dec)) &&
-        SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
-        SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
-                                   WICBitmapPaletteTypeMedianCut)) &&
-        SUCCEEDED(conv->GetSize(&w, &h)) && w && h) {
-        img.px.resize(static_cast<size_t>(w) * h);
-        if (SUCCEEDED(conv->CopyPixels(nullptr, w * 4, w * h * 4, reinterpret_cast<BYTE*>(img.px.data())))) {
-            img.w = static_cast<int>(w);
-            img.h = static_cast<int>(h);
-            img.failed = false;
+    if (cpu) {
+        img.px = *cpu;
+        img.failed = false;
+    } else {
+        img.failed = !decodePixels(wic, path, game, img.px, img.w, img.h);
+        if (img.failed && game.key) {
+            std::lock_guard<std::mutex> lock(g_texLock);
+            g_textures[id].failed = true;  // let ViceMenu fall back to the local image
         }
     }
-    if (conv) conv->Release();
-    if (frame) frame->Release();
-    if (dec) dec->Release();
     if (img.failed) vhLog("overlay: could not decode texture %d", id);
     return img.failed ? nullptr : &img;
 }
@@ -637,6 +1054,48 @@ void softImageItem(Soft& s, IWICImagingFactory* wic, const Item& it) {
     }
 }
 
+void dropSoftImage(Soft* soft, int id) {
+    if (soft) soft->images.erase(id);
+}
+
+// A polygon in window pixels (x,y pairs), filled even-odd where pixel centres are inside it, without antialiasing.
+void softFill(Soft& s, const std::vector<float>& p, uint32_t rgba) {
+    const size_t n = p.size() / 2;
+    if (n < 3) return;
+    std::vector<float> xs;
+    for (int y = 0; y < s.h; y++) {
+        const float cy = s.oy + y + 0.5f;
+        xs.clear();
+        for (size_t i = 0; i < n; i++) {
+            const size_t j = (i + 1) % n;
+            const float ya = p[2 * i + 1], yb = p[2 * j + 1];
+            if ((ya <= cy) != (yb <= cy)) xs.push_back(p[2 * i] + (cy - ya) / (yb - ya) * (p[2 * j] - p[2 * i]));
+        }
+        std::sort(xs.begin(), xs.end());
+        for (size_t k = 0; k + 1 < xs.size(); k += 2) {
+            // The pixels whose centres lie between the two crossings.
+            const int x0 = std::max(0, static_cast<int>(std::ceil(xs[k] - 0.5f)) - s.ox);
+            const int x1 = std::min(s.w, static_cast<int>(std::ceil(xs[k + 1] - 0.5f)) - s.ox);
+            for (int x = x0; x < x1; x++) overColour(s.px[static_cast<size_t>(y) * s.w + x], rgba, 255);
+        }
+    }
+}
+
+// A polygon or line item's outline in window pixels; a line is its four corners (flat ends). Empty: nothing drawn.
+std::vector<float> softOutline(const Soft& s, const Item& it) {
+    std::vector<float> p(it.pts.size());
+    for (size_t i = 0; i + 1 < p.size(); i += 2) {
+        p[i] = it.pts[i] * s.fw;
+        p[i + 1] = it.pts[i + 1] * s.fh;
+    }
+    if (it.kind != LINE_) return p;
+    const float dx = p[2] - p[0], dy = p[3] - p[1], len = std::sqrt(dx * dx + dy * dy);
+    if (!(len > 0)) return {};
+    // At least a pixel wide: softFill has no antialiasing, and a thinner quad can miss every pixel centre.
+    const float k = std::max(1.f, lineWidthPx(it, s.fh)) / 2 / len, nx = -dy * k, ny = dx * k;
+    return {p[0] + nx, p[1] + ny, p[2] + nx, p[3] + ny, p[2] - nx, p[3] - ny, p[0] - nx, p[1] - ny};
+}
+
 // The box (window pixels) around everything the list draws, inside the window. False: nothing shows.
 bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items, RECT* box) {
     g_texFrame++;  // each software frame starts here, then softPaint
@@ -655,10 +1114,18 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
             SIZE ext{};
             if (softTextBox(s, it, &x, &y, &ext)) add(static_cast<float>(x), static_cast<float>(y),
                                                       static_cast<float>(x + ext.cx), static_cast<float>(y + ext.cy));
-        } else if (Soft::Image* img = softImage(s, wic, it.align)) {
-            const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * img->h / img->w;
-            add(it.x * s.fw, it.y * s.fh, it.x * s.fw + bw, it.y * s.fh + bh);
+        } else if (it.kind == IMAGE_) {
+            if (Soft::Image* img = softImage(s, wic, it.align)) {
+                const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * img->h / img->w;
+                add(it.x * s.fw, it.y * s.fh, it.x * s.fw + bw, it.y * s.fh + bh);
+            }
+        } else if (it.kind == POLY_ || it.kind == LINE_) {
+            const std::vector<float> p = softOutline(s, it);
+            for (size_t i = 0; i + 1 < p.size(); i += 2) add(p[i], p[i + 1], p[i], p[i + 1]);
+        } else if (it.kind == ADD_) {
+            add(it.x * s.fw, it.y * s.fh, (it.x + it.w) * s.fw, (it.y + it.h) * s.fh);
         }
+        // MASK_ON_ and MASK_OFF_ draw nothing themselves: they only take away from what is inside them.
     }
     l = std::max(l, 0L);
     t = std::max(t, 0L);
@@ -670,12 +1137,57 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
 }
 
 void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items) {
-    std::fill_n(s.px, static_cast<size_t>(s.w) * s.h, 0u);
+    const size_t n = static_cast<size_t>(s.w) * s.h;
+    std::fill_n(s.px, n, 0u);
+    // A mask paints what is inside it onto a cleared picture, kept here with the picture from before it; its endMask
+    // scales that by the grid and puts it over the picture from before. A refused beginMask's marker keeps nothing.
+    struct Open {
+        const Item* mask;
+        std::vector<uint32_t> under;
+    };
+    std::vector<Open> masks;
+    int open = 0;
+    auto pop = [&] {
+        Open o = std::move(masks.back());
+        masks.pop_back();
+        if (!o.mask) return;
+        --open;
+        for (int y = 0; y < s.h; y++)
+            for (int x = 0; x < s.w; x++) {
+                const size_t i = static_cast<size_t>(y) * s.w + x;
+                const uint32_t c = s.px[i], m = maskAt(*o.mask, s.fw, s.fh, s.ox + x, s.oy + y);
+                auto scaled = [&](int shift) { return (((c >> shift) & 0xFF) * m + 127) / 255; };
+                if (scaled(24)) over(o.under[i], scaled(0), scaled(8), scaled(16), scaled(24));
+            }
+        std::copy(o.under.begin(), o.under.end(), s.px);
+    };
     for (auto& it : items) {
-        if (it.kind == RECT_) softRect(s, it);
-        else if (it.kind == TEXT_) softText(s, it);
-        else softImageItem(s, wic, it);
+        if (it.kind == RECT_) {
+            softRect(s, it);
+        } else if (it.kind == TEXT_) {
+            softText(s, it);
+        } else if (it.kind == IMAGE_) {
+            softImageItem(s, wic, it);
+        } else if (it.kind == POLY_ || it.kind == LINE_) {
+            softFill(s, softOutline(s, it), it.rgba);
+        } else if (it.kind == MASK_ON_) {
+            masks.push_back({it.mask.empty() ? nullptr : &it, {}});
+            if (it.mask.empty()) continue;
+            ++open;
+            masks.back().under.assign(s.px, s.px + n);
+            std::fill_n(s.px, n, 0u);
+        } else if (it.kind == MASK_OFF_) {
+            if (!masks.empty()) pop();
+        } else if (it.kind == ADD_) {
+            if (open) continue;  // not inside a mask, as on the Direct2D path
+            Soft::Image* img = softImage(s, wic, it.align);
+            if (!img) continue;
+            const RECT clip{s.ox, s.oy, s.ox + s.w, s.oy + s.h};
+            addImage(s.px, s.w, s.ox, s.oy, clip, img->px.data(), img->w, img->h, it.x * s.fw, it.y * s.fh,
+                     (it.x + it.w) * s.fw, (it.y + it.h) * s.fh, it.rgba);
+        }
     }
+    while (!masks.empty()) pop();
 }
 
 // Wine's d2d1 makes a DC render target on a Direct3D 10.1 device, which Wine's d3d10core gets from dxgi.dll's
@@ -1169,6 +1681,7 @@ DWORD WINAPI overlayThread(void*) {
 
     for (;;) {
         WaitForSingleObject(g_wake, again ? 30 : 250);
+        openGamePictures();
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         bool newList;
@@ -1178,6 +1691,7 @@ DWORD WINAPI overlayThread(void*) {
             g_dirty = false;
             if (newList) items = g_published;
         }
+        tendTextures(soft ? &sw : nullptr);
         const ULONGLONG now = GetTickCount64();
         if (!g_perfLog.load(std::memory_order_relaxed)) {
             ovPerf = OverlayPerf();
@@ -1375,8 +1889,10 @@ DWORD WINAPI overlayThread(void*) {
             t0 = perf ? perfMs() : 0;
             rt->BindDC(mem, &r);  // the target is that part of the picture alone: nothing else is cleared or copied
             rt->BeginDraw();
-            paintArea(rt, dw, wic, items, &boxes, w, h, area);
-            const HRESULT drawn = rt->EndDraw();
+            const HRESULT midway =
+                paintArea(rt, dw, wic, items, &boxes, w, h, area, static_cast<uint32_t*>(dibBits), w);
+            HRESULT drawn = rt->EndDraw();
+            if (SUCCEEDED(drawn)) drawn = midway;
             t1 = perf ? perfMs() : 0;
             dropOldLayouts();
             if (FAILED(drawn)) {
@@ -1462,12 +1978,31 @@ DWORD WINAPI overlayThread(void*) {
 
 void overlaySnapshot() { g_snapAsked = true; }
 
+void overlayPreloadStop() {
+    HANDLE t;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (!g_preloadThread) return;
+        g_preloadStop = true;
+        t = g_preloadThread;
+    }
+    g_preloadCv.notify_all();
+    WaitForSingleObject(t, INFINITE);  // at most one decode to finish
+    CloseHandle(t);
+    std::lock_guard<std::mutex> lock(g_texLock);
+    g_preloadThread = nullptr;
+    g_preloadStop = false;
+}
+
 void overlayStart() {
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (HANDLE t = CreateThread(nullptr, 0, overlayThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
-void overlayBeginFrame() { g_building.clear(); }
+void overlayBeginFrame() {
+    std::lock_guard<std::mutex> lock(g_buildLock);
+    g_building.clear();
+}
 
 // Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
 // A toast's time starts when it can first be seen: not while the player is in another window, where the overlay hides.
@@ -1486,14 +2021,15 @@ void overlayToasts() {
         ULONGLONG left = it->until - now;
         float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
         auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
-        g_building.push_back({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
-        g_building.push_back({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
-        g_building.push_back({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
+        build({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
+        build({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
+        build({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
     }
 }
 
 void overlayEndFrame() {
     std::lock_guard<std::mutex> lock(g_lock);
+    std::lock_guard<std::mutex> building(g_buildLock);
     if (g_building == g_published) return;  // nothing changed: no repaint
     g_published.swap(g_building);
     g_dirty = true;
@@ -1502,12 +2038,88 @@ void overlayEndFrame() {
 
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
     if ((rgba & 0xFF) == 0) return;
-    g_building.push_back({RECT_, x, y, w, h, rgba, 0, {}});
+    build({RECT_, x, y, w, h, rgba, 0, {}});
 }
 
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
     if (!utf8 || (rgba & 0xFF) == 0) return;
-    g_building.push_back({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
+    build({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
+}
+
+// The calls below take no NaN or infinity anywhere: a NaN never equals itself, so the list would look changed every
+// frame and the overlay would repaint forever. Nor a number past 1e6 either way: times the window's size, it can
+// become infinity.
+static bool usable(float f) { return std::abs(f) <= 1e6f; }  // false for a NaN too
+static bool allFinite(std::initializer_list<float> v) { return std::all_of(v.begin(), v.end(), usable); }
+
+VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_t rgba, int align, int font) {
+    if (!utf8 || (rgba & 0xFF) == 0 || !allFinite({x, y, size})) return;
+    Item it{TEXT_, x, y, 0, size, rgba, align, wide(utf8)};
+    it.font = font >= 0 && font < kFontCount ? font : 0;
+    build(std::move(it));
+}
+
+VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {
+    if (!xy || n < 3 || n > 64 || (rgba & 0xFF) == 0) return;
+    if (!std::all_of(xy, xy + 2 * n, usable)) return;
+    Item it{POLY_, 0, 0, 0, 0, rgba, 0, {}};
+    it.pts.assign(xy, xy + 2 * n);
+    build(std::move(it));
+}
+
+VH_API void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) {
+    if ((rgba & 0xFF) == 0 || !allFinite({x1, y1, x2, y2, width})) return;
+    Item it{LINE_, 0, 0, width, 0, rgba, 0, {}};
+    it.pts = {x1, y1, x2, y2};
+    build(std::move(it));
+}
+
+VH_API void beginMask(const uint8_t* alpha, int w, int h) {
+    Item it{MASK_ON_, 0, 0, 0, 0, 0, 0, {}};
+    if (alpha && w >= 1 && h >= 1 && w <= 512 && h <= 512) {
+        it.align = w;
+        it.font = h;
+        it.mask.assign(alpha, alpha + static_cast<size_t>(w) * h);
+    }  // else a marker that masks nothing, so its endMask doesn't close an outer mask
+    build(std::move(it));
+}
+
+VH_API void endMask() { build({MASK_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
+
+VH_API void drawImageAdd(int texture, float x, float y, float w, float h, uint32_t tint) {
+    if (texture < 0 || (tint & 0xFF) == 0 || (tint & 0xFFFFFF00) == 0 || !allFinite({x, y, w, h}) || !(w > 0) ||
+        !(h > 0))
+        return;
+    build({ADD_, x, y, w, h, tint, texture, {}});
+}
+
+VH_API void preloadTextures(const int* ids, int n) {
+    if (!ids || n <= 0) return;
+    std::lock_guard<std::mutex> lock(g_texLock);
+    if (g_preloadStop) return;  // being stopped (a reload)
+    bool queued = false;
+    for (int i = 0; i < n && g_preloadQueue.size() < kDecodedMax; ++i) {
+        const int id = ids[i];
+        if (id < 0 || id >= static_cast<int>(g_textures.size())) continue;
+        Texture& t = g_textures[id];
+        if (t.bitmap || t.cpu || t.failed || t.loading) continue;
+        t.loading = true;
+        g_preloadQueue.push_back(id);
+        queued = true;
+    }
+    if (!queued) return;
+    if (!g_preloadThread) g_preloadThread = CreateThread(nullptr, 0, preloadThread, nullptr, 0, nullptr);
+    if (!g_preloadThread) {  // no worker: they decode when drawn, as without a preload
+        for (int id : g_preloadQueue) g_textures[id].loading = false;
+        g_preloadQueue.clear();
+        return;
+    }
+    g_preloadCv.notify_one();
+}
+
+VH_API void releaseTexture(int texture) {
+    std::lock_guard<std::mutex> lock(g_texLock);
+    if (texture >= 0 && texture < static_cast<int>(g_textures.size())) g_textures[texture].drop = true;
 }
 
 VH_API float getTextWidth(const char* utf8, float size) {
@@ -1519,6 +2131,23 @@ VH_API float getTextWidth(const char* utf8, float size) {
 
 VH_API int createTexture(const char* utf8Path) {
     if (!utf8Path) return -1;
+    if (!std::strncmp(utf8Path, gamepic::prefix, sizeof(gamepic::prefix) - 1)) {
+        gamepic::Request r;
+        if (!gamepic::parse(utf8Path, r)) return -1;
+        auto state = g_gameStore.load();
+        if (state == StoreState::Idle && g_gameStore.compare_exchange_strong(state, StoreState::Requested)) {
+            if (g_wake) SetEvent(g_wake);
+            return -2;  // pending: ViceMenu asks again on its next draw
+        }
+        if (state == StoreState::Requested) return -2;
+        if (state != StoreState::Ready || !ttpf::has(r.key)) return -1;
+        const auto name = wide(utf8Path);
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (auto it = g_texIds.find(name); it != g_texIds.end())
+            return g_textures[it->second].failed ? -1 : it->second;
+        g_textures.push_back({{}, r});
+        return g_texIds[name] = static_cast<int>(g_textures.size() - 1);
+    }
     std::wstring p = wide(utf8Path);
     bool relative = p.size() < 2 || (p[1] != L':' && p[0] != L'\\' && p[0] != L'/');
     if (relative) p = vhDir() + L"\\" + p;
@@ -1561,7 +2190,7 @@ VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int h
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
     auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
     if (texture < 0 || a == 0) return;
-    g_building.push_back({IMAGE_, x, y, w, h, a, texture, {}});
+    build({IMAGE_, x, y, w, h, a, texture, {}});
 }
 
 VH_API void showNotification(const char* utf8) {

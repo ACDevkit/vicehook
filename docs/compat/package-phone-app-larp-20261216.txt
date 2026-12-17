@@ -1,0 +1,69 @@
+larp (LarpCity) 3384f9f (built from source), 2026-12-16; ViceHook dev build a7fed4f; the phone-app example as one mod package (PhoneApp.asi, a Lua page, the UI mod as data/) installed by install.ps1 -Mod into this layer's test mods folder, then the self-test's phone part
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[12:17:03.532] ViceHook 0.11.0 (dev a7fed4f) in <mods>
+[12:17:05.013] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[12:17:05.013] natives bound: 6820
+[12:17:05.033] pattern pin: game+0x381A110
+[12:17:05.049] pattern unpin: game+0x205D410
+[12:17:05.063] pattern script_call: game+0x3DE1F10
+[12:17:05.076] pattern newobj: game+0x7CD470
+[12:17:05.088] pattern young_space: game+0xABCE178
+[12:17:05.088] pattern old_space: game+0xABCE1E8
+[12:17:05.117] pattern autosave_job: game+0x78B2680
+[12:17:05.207] tick on PLAYER_PED_ID at game+0x4504480
+[12:17:05.634] plugin PhoneApp.asi loaded
+[12:17:05.684] plugin ViceHookConformance.asi loaded
+[12:17:05.794] plugin ViceMenu.asi loaded
+[12:17:55.817] selftest: waiting for the player ped
+[12:17:55.817] selftest: player ped found, checking in 15 s
+[12:17:55.829] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[12:18:30.888] selftest PASS: phone: phoneAppAdd takes a tile (added, shown 0 times)
+[12:18:51.533] selftest PASS: phone: the tile is in the list once the phone is open (shown 1 times; INPUT_PHONE 4CF871D0 set on pad 0 (try 1), the native said 1)
+[12:19:11.558] selftest: phone: frames a second over 20 s: 30.1 without a tile, 30.0 with one (phone closed), 28.7 with the phone open
+[12:19:17.023] selftest FAIL: phone: the tile takes focus, and ITEM_FOCUSED carries its id (focus 7CB8673B after: DOWN>7CB8673B DOWN>7CB8673B DOWN>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B)
+[12:19:17.023] selftest PASS: phone: phoneAppRemove takes it off ()
+[12:19:17.623] selftest: done (part): 3 PASS, 1 FAIL; ViceHook 0.11.0 dev a7fed4f; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[12:19:17.623] ViceMenu: ViceHook 0.11.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 2 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+
+== install.ps1 -Mod phone-app-example-1.0.0.zip (the other places it looks pointed at an empty folder)
+Looking for larp.exe and vodka.exe in <results> (up to 5 folders deep; this can take a minute)...
+
+given: <mods>
+  Phone app example 1.0.0 (phone-app-example):
+  PhoneApp.asi     added (not checked by ViceHook; SHA-256 31C558A5A040C4E1549A378F73720D09577F4F6DA46F4FA4CFA940E82EACB178)
+  scripts\phone-app-example  added
+    data.rpf: 3 files -> <mods>\rpf\data.rpf
+    installed phone-app-example (1 of 1 in load order)
+  data             installed by vicerpf (phone-app-example)
+
+Changed:
+  <mods>
+
+Like ViceHook? A star on GitHub helps other players find it: https://github.com/0x000NULL/vicehook
+
+== vicerpf_mods.log: the rebuilt data.rpf opened
+open G:\data.rpf
+  -> <mods>\rpf\data.rpf
+open G:\data.rpf
+  -> <mods>\rpf\data.rpf
+
+== ViceHook.log: the package's plugin and Lua part
+[12:17:05.634] plugin PhoneApp.asi loaded
+[12:17:55.829] ViceMenu: Lua mods: 2 of 2 running

@@ -1,5 +1,176 @@
 # Changelog
 
+## 0.12.0 (2026-12-16)
+
+From this release on, the plugin SDK's changes come under three headings. **SDK: added** is new exports, macros and
+lists. **SDK: contract fixes** is where the header or docs said something the code didn't do. **SDK: behaviour
+changes** is where an existing export now does something different.
+
+### SDK: added
+
+- 22 exports, each with its thread rule in `main.h`: `getMouseState` and `getPadKind`; the event bus
+  (`eventSubscribe`, `eventUnsubscribe`, `eventEmit`); menu pages of a plugin's own (`menuPageAdd`, `menuItemAdd`,
+  `menuItemSet`, `menuPageOpen`, and the calls a menu uses to show them); `memRead`, `memWrite`, `hookInstall`,
+  `hookRemove`, `patternFind`, `getGameImage`; and `getPluginTime`. `VhMouse` (24 bytes) keeps its size for good.
+- `getHookFeature(name)`: 1 when an export works in this game, 0 when this ViceHook has it but it can't work here, -1
+  when it isn't an export.
+- **The interface as a list:** `sdk/abi/exports.txt` has every export with its first release and declaration, and
+  `sdk/abi/natives.txt` every native name. `tools/abi.py check` fails CI when a line is removed or changed. A renamed
+  native keeps its old name as an alias. The conformance plugin (`ViceHookConformance.asi`, a zip of its own on the
+  release page) checks any ViceHook.dll in the game against the export list.
+- `main.h` and `types.h` compile as plain C11, for bindings in Rust, Zig or C#.
+- `VH_DEPRECATED("why")` marks a retired export. It keeps working, and the compiler warns.
+
+### SDK: contract fixes
+
+- The "Since" notes in `main.h` and docs/PLUGINS.md now match the releases: `blockGameKey`, `getNativeCount`,
+  `getLayerName`, `getLogPath` and `getPatterns` came in 0.9.0, not 0.7.0, and `addStoryCash` in 0.5.0.
+- `VhPad` (12 bytes) and `VhFlow` (16 bytes) keep their sizes for good, and the header checks that at build time.
+- Every export's thread rule is written in `main.h`, and the code now keeps it. The script thread's exports
+  (`getPadState`, `nativeWatch`, `holdGameSaves`, `setHookKey`, the story, flow and vehicle part calls) refuse a call
+  from another thread instead of racing the game's tick. The drawing calls, `blockGameInput` and `blockGameKey` are
+  safe from any thread: before, a draw from another thread could corrupt the frame's list.
+
+### Other
+
+- **Change model after an autosave (#72):** the game's autosave still takes you back to your own character first, so
+  the save loads as the right lead. Now ViceMenu puts you back in the model once the save is written. Choosing Back to
+  my own character before then keeps you as yourself.
+- The event bus: a poll that can't read the autosave's state no longer makes ViceHook miss the `save_done` after it,
+  and Lua mods get the bus's events from the start, also during ViceMenu's self-test.
+- **Lua: a cookbook.** [docs/cookbook.md](docs/cookbook.md) has 61 short mods, one job each, and 15 new example mods
+  are in [examples/](examples) with their own tests. CI runs every recipe and every example offline.
+- **Lua: drawing.** `vh.draw.rect`, `line`, `poly`, `text` (six fonts, three alignments) and `image` draw on the
+  screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
+  `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
+  template's stand-in game records the drawing in `fake.draws`.
+- **ViceMenu: 13 languages.** English, Arabic, Chinese (Simplified and Traditional), French, German, Japanese,
+  Korean, Polish, Portuguese (Brazil), Russian, Spanish and Turkish, each a file in `lang/`. All but English are
+  machine-made and marked so. A file in `ViceMenu-lang` beside ViceMenu.asi adds a language without a rebuild.
+- **ViceMenu: the look.** Six accent colours and five layouts (Left, Right, Centre, Compact, Sidebar) on Misc, and
+  `ViceMenu.theme` for your own colours, banner and font, read again when you save it. overlaytest renders each
+  layout.
+- **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
+  back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
+  for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **For launchers:** every release has `vicehook-bundle.json`, with the zip's and each file's SHA-256 and where
+  each file goes. The latest one is always at `releases/latest/download/vicehook-bundle.json`.
+  [docs/LAUNCHERS.md](docs/LAUNCHERS.md) says how to use it.
+- **Installer for Linux:** `install.sh` finds the Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu)
+  and installs into the layers' mods folders there. CI runs it against made-up prefixes.
+- **Installer: -Update, -Doctor, -Toggle, -Uninstall.** `-Update` downloads the latest release and checks its
+  SHA-256 first. `-Doctor` says what's wrong in each mods folder. `-Toggle` turns a file off or on. `-Uninstall`
+  removes what the installer put there, from `ViceHook-installed.json`. A file that can't be copied puts the ones
+  copied before it back, so a folder keeps a pair that runs together. Also fixed: `Expand-Archive` failed when
+  install.bat was started from PowerShell 7.
+- **ViceMenu: Mods.** Every Lua mod and plugin on one page, each with a switch, its version, time per frame and
+  errors, its settings, a check for a newer version and Remove (to the Recycle Bin). Install a Lua mod zip or a
+  package without game data from Downloads, without leaving the game. Lua mods: `repo = owner/name` in manifest.ini.
+- **ViceMenu: the Time page is a Lua mod now**, built into ViceMenu.asi. It works and saves as before, and
+  hotkeys and favourites on its options still work. Its three settings move from ViceMenu.ini to
+  `scripts\time\store.json` the first time. A `scripts\time\` folder of your own replaces it. For contributors:
+  each page has a file in `menu/pages/`.
+- **ViceMenu: profiles.** Misc → Profiles saves every setting under a name and switches to it at once. Also "Turn
+  everything off" and "Reset every setting".
+- **ViceMenu: key bindings.** Any option can have a hotkey now, choices and pages too. Hold Ctrl, Shift or Alt for a
+  key combination, or two pad buttons for a pad combo. Keys → Hotkeys sets where each one works: anywhere, on foot or
+  in a vehicle. Old `[hotkeys]` lines read as before.
+- **ViceMenu: help on every line.** The selected option says what it does in a line or two under the menu, in your
+  language. New options carry a NEW badge, risky ones EXPERIMENTAL. The key hints show PlayStation buttons when a
+  PlayStation pad was used last. For plugins: `getPadKind`.
+- **ViceMenu: favourite options.** Num * or Y on any toggle, action or choice adds it to Favourites, now the first
+  line of the main page. Kept in ViceMenu.ini.
+- **ViceMenu: search finds options too.** Every option on every page, by its name, its page's title or its English
+  name, and it works from the search page.
+- **Lua: settings.** `vh.settings{...}` makes a mod's settings page from one table and keeps the values with
+  `vh.store`. ViceMenu > Lua mods lists it under the mod. `vh.page(title, "settings")` marks any page so. Garage 1.2.0
+  has its two options there.
+- **Lua: widgets.** `vh.ui.window` with `label`, `button`, `checkbox`, `slider`, `text_input` and `list`, used with
+  the mouse, the keys or a pad. [examples/settings-window](examples/settings-window) is a settings window with tests
+  for all three. The stand-in game has the same widgets (`tools/vh.lua`).
+- **Lua: input.** `vh.key_down`, `vh.key_pressed`, `vh.on_key(fn)`, `vh.pad()`, `vh.mouse()` and
+  `vh.block_input("keyboard" / "pad" / key)`. In the stand-in game: `fake.key`, `fake.pad_state`, `fake.mouse_state`,
+  `fake.blocked`.
+- **Lua: timers.** `vh.after(ms, fn)`, `vh.every(ms, fn)`, `vh.cancel(id)`, `vh.wait(ms)` inside a timer's function
+  (it runs as a coroutine), and `vh.game_time()`. The stand-in game runs them in `fake.frame`.
+- **For plugins: an event bus.** `eventSubscribe`, `eventUnsubscribe` and `eventEmit`: a name and a UTF-8 text (JSON by
+  convention) up to 32 KiB, queued from any thread and handed to each subscriber on the script thread in the next
+  frame. A handler that faults is unsubscribed; a reload drops a plugin's subscriptions. ViceHook raises the game's
+  events itself: `player_spawned`, `player_died`, `entered_vehicle`, `left_vehicle`, `wanted_changed`,
+  `mission_started`, `mission_ended`, `save_started`, `save_done`. ViceMenu adds `menu_opened`, `menu_closed`,
+  `mod_loaded` and `mods_reloading`.
+- **For plugins: menu pages.** `menuPageAdd` and `menuItemAdd` (action, toggle, choice, slider, link, info),
+  `menuItemSet` and `menuPageOpen` put a plugin's pages in ViceMenu > Plugins, so a plugin needs no menu of its own.
+  The registry is in ViceHook.dll and any menu can read it. A reload removes a plugin's pages. The C++ template uses it
+  now instead of drawing its own menu, and needs ViceHook 0.12.0.
+- **For plugins: hooks and patterns.** `hookInstall` (with the bytes the plugin expects at the target) and
+  `hookRemove`, removed for a plugin when it is unloaded and refused while ViceHook stands down; `patternFind` in the
+  game's code and `getGameImage`.
+- **A control pipe**, off unless ViceHook.ini has `[pipe] on = 1`: `\\.\pipe\ViceHook` takes console lines from
+  programs of the same Windows user on this PC and answers each with one line of JSON. For editors, macro pads and
+  scripts. The console also has `perf`.
+- **A crash report.** When the game dies of a crash nothing caught, `ViceHook-crash.txt` beside ViceHook.dll names
+  the module it happened in (with the offset), the loaded plugins and the last natives plugins called. Written
+  locally, never sent. `crashtest` checks it in CI.
+- **Time per plugin.** ViceHook times each plugin's scripts and handlers. `getPluginTime` gives a plugin's ms per frame,
+  the console's `perf` lists them, and one over 5 ms is named once in ViceHook.log.
+- **A plugin that keeps crashing is switched off.** A fault in a plugin's script, keyboard handler, event handler,
+  menu callback or native watcher stops that piece only; the third switches the plugin off (named in the log and a
+  notification, `VH_PLUGIN_SWITCHED_OFF` in `getPluginInfo`) and the others keep running. Keyboard handlers were not
+  guarded before.
+- **For plugins: guarded memory.** `memRead` and `memWrite` return FALSE instead of crashing on an address that isn't
+  readable or writable memory. `memWrite` never writes code pages and refuses while ViceHook stands down.
+- **Lua: events and JSON.** `vh.on(name, fn)`, `vh.off(id)`, `vh.emit(name, value)` on the same bus, so Lua mods and
+  plugins talk to each other; `vh.json.encode` and `vh.json.decode`. The stand-in game: `fake.event`, `fake.emitted`.
+- The Lua instruction limit's error names the looping function's own line.
+- **Lua: storage.** `vh.store.get(key, default)`, `vh.store.set(key, value)` and `vh.store.delete(key)` keep values in
+  the mod's `store.json` across reloads and restarts. A broken file is set aside as `store.json.bad` and the mod still
+  loads. The stand-in game keeps it in `fake.files["store.json"]`.
+- **Lua: modules and calls between mods.** `require(name)` loads a module from the mod's folder or a shared
+  `scripts\lib`, and refuses any name that could reach outside them. `vh.exports.<name> = fn` offers a function and
+  `vh.import(mod)` calls another mod's, with arguments and results copied. [examples/exports](examples/exports) has a
+  bank and a shop. The stand-in game: `require` and `fake.imports`.
+- **Lua: natives by id and pointer arguments.** `vh.native(0x...)` calls a native by its id; one natives.h doesn't
+  name gets its arguments as they are and gives its raw result. `vh.buffer(size)` is memory for a pointer argument,
+  read back with `buf:i32`, `f32`, `entity`, `vector`, `string` and the rest. `vh.api` (2), `vh.has(name)`, a
+  `min_api` line in manifest.ini, `vh.joaat` and `vh.model_hash`. The stand-in game: `fake.natives_by_id`.
+- **Lua: edit a mod while the game runs.** ViceMenu reloads a mod by itself when its `.lua` files change, that mod
+  alone. An edit that doesn't load leaves the running version on, and says why. `vh.keep(name, value)` and
+  `vh.kept(name)` carry values through a reload.
+- **Lua: game features.** Map markers (`vh.marker_add`, `marker_add_for`, `marker_move`, `marker_remove`,
+  `marker_name`), phone tiles (`vh.phone_app_add`, `remove`, `shown`), the story flow (`vh.flow_state`, `flow_active`,
+  `vh.flow("pass ...")`), save holds (`vh.hold_saves`, `vh.autosave_running`), `vh.give_weapon`, `vh.mem_read` and
+  `vh.game_base`, each as ViceHook's plugin function. The stand-in game has them all.
+- **Lua: editor stubs.** `tools/vh.d.lua` in the Lua template and Garage: the whole `vh` API and all 6,829 native
+  names as type stubs for the Lua language server, made by `tools/luanatives.py`. luatest checks it names every
+  function the host has; the template's tests check the stand-in game has each one.
+- **Lua: time and memory per mod.** ViceMenu times each mod; one over 5 ms a frame is named once in the log and a
+  notification, ViceMenu > Lua mods > Time per frame lists them, and `vh.perf()` gives a mod its own. ViceMenu.ini
+  `[lua] memory_mb` sets each mod's memory cap (64 MB by default).
+- `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
+  the old file for a moment.
+- **Mod packages:** one zip with `vicemod.json` and up to three parts: plugins (`asi/`), a Lua mod (`scripts/<id>/`)
+  and changed game data (`data/`, installed through vicerpf). `install.bat -Mod` installs it and `-RemoveMod <id>`
+  removes it. `tools/vicemod.ps1` makes one. See docs/PACKAGE.md.
+- The installer uses `VICTORY_HOME` when it is set, as VIctory does.
+- ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).
+- CI loads plugins built against the 0.1.0 and 0.6.0 SDKs on today's ViceHook.dll.
+
+## 0.11.0 (2026-12-16)
+
+- **For plugins: nine drawing and script calls:** `drawTextFont` (six fonts), `drawPoly`, `drawLine`, `beginMask` and
+  `endMask` (an opacity grid over what is drawn between them), `drawImageAdd` (an additive glow), `preloadTextures`,
+  `releaseTexture` and `scriptRegisterAdditionalThread`. Each refuses a NaN, an infinity or a number past 1e6. ViceMenu's self-test has a `draw` part for them.
+- **The optional loader** (`xinput1_4.dll`, a zip of its own on the release page) loads ViceHook under a layer with
+  no mods loader of its own. Today that is GIMZZY's larp build. It passes XInput on to the system's DLL. ACDevkit
+  wrote it for Kerosene. `install.bat -Loader <folder>` places it after a backup of anything there, and
+  `-RemoveLoader <folder>` takes it out again. See [loader/LOADER.md](loader/LOADER.md).
+- **Releases are built by GitHub Actions from the tag** and every file is attested. `gh attestation verify <file> -R
+  0x000NULL/vicehook` shows a file came from this repo's release workflow. Both READMEs say how to check a download.
+- `scriptRegister` ignores a null main function instead of starting a script that crashes.
+- MinHook is fetched by commit, not by its tag, which can be moved.
+- Software drawing (Wine): a line is at least one pixel wide.
+
 ## 0.10.1 (2026-12-15)
 
 - **Fix: under Wine's X11 driver the menu was hidden behind a borderless-fullscreen game.** There the overlay window
@@ -15,8 +186,7 @@
   `mapMarkerMove(id, pos)` moves one and `mapMarkerRemove(id)` takes it off; a plugin reload removes them all.
   `style` picks the look: `VH_MARKER_WAYPOINT` (a pin), `VH_MARKER_FRIENDLY` (a blue dot), `VH_MARKER_OBJECTIVE` (a
   pink dot) and `VH_MARKER_SAFEHOUSE` were seen drawn in game under VODKA (larp) on 2026-12-15. They use
-  `BLIP_ADD_FOR_COORDS`, `SET_BLIP_COORDS` and `REMOVE_BLIP` (which takes a pointer to the id), as
-  [VISE](https://github.com/letilav0/VISE) 0.6.0 does; what was tried is in
+  `BLIP_ADD_FOR_COORDS`, `SET_BLIP_COORDS` and `REMOVE_BLIP` (which takes a pointer to the id). What was tried is in
   [docs/research/peds-blips-mission-flag.md](docs/research/peds-blips-mission-flag.md). ViceMenu's self-test has a
   `marker` part for them. `mapMarkerName(id, label)` names one on the map with the text of one of the game's text
   labels. No colour of the plugin's own: the native for it changed nothing.
@@ -202,7 +372,7 @@
   ViceHook at that point, used to run out unseen; so did one sent while the player was in another window, where
   ViceHook's overlay hides. Five show at a time. A toast sent while others still wait queues behind them, up to 16;
   before, a sixth pushed out the oldest even if it had not been shown.
-- **Kerosene's five functions, under the same names.** `getHookKey`, `setHookKey`, `requestPluginReload` and
+- **Five functions Kerosene looks up.** `getHookKey`, `setHookKey`, `requestPluginReload` and
   `setPerfLog` are ported from ACDevkit's `larp-support` branch, with ACDevkit as author. `getHookKey` and `setHookKey`
   read and move ViceHook's own two keys, the console's `` ` `` and the plugin reload's Insert, which stay the defaults
   (`VH_KEY_CONSOLE`, `VH_KEY_RELOAD`; 0 is no key); `requestPluginReload` is `pluginsReload` under Kerosene's name;
@@ -210,10 +380,9 @@
   written here, is TRUE while the game is in front; Kerosene's build also counts the game in plain view behind another
   program, which comes with its overlay changes, not in 0.9.1. Kerosene looks all five up by name at run time.
 - **`ViceHook.ini`** beside `ViceHook.dll` (optional): `[keys] console_key` and `reload_key` take a key name such as
-  `F12` or `Page Up`, `0x2D`, or `none` (`off` and `0` also mean no key, as in Kerosene's build), and
-  `[debug] perf_log=1` turns the timings on. It is the same file and format Kerosene's ViceHook build reads and writes,
-  so keys set there carry over, and a key a plugin moves is written into it (the 0 key as `0x30`, which both builds read
-  as that key). Pick keys you never type: neither of ViceHook's keys can be typed in the console or reaches any plugin,
+  `F12` or `Page Up`, `0x2D`, or `none` (`off` and `0` also mean no key), and
+  `[debug] perf_log=1` turns the timings on. Kerosene reads and writes this file too, so keys set there
+  carry over, and a key a plugin moves is written into it (the 0 key as `0x30`). Pick keys you never type: neither of ViceHook's keys can be typed in the console or reaches any plugin,
   and each press of the reload key reloads every plugin. The log's ready line and the console's help and title name the
   keys as they are set. Windows reads a UTF-8 BOM (Windows PowerShell's `-Encoding UTF8` writes one) as part of the
   file's first line, which hides the section there: `ViceHook.log` warns about one, and a comment line first avoids it.
@@ -226,7 +395,7 @@
   after it loads, outside the loader lock, for work `DllMain` must not do, such as starting a process. On the first
   load it runs on ViceHook's start thread; on a reload it runs on the script thread at the end of a frame. No natives
   in it. A fault in it is caught and logged, and the plugin stays loaded. It isn't called for an `.asi` that the layer
-  or an ASI loader loaded. Same name and timing as Leonida Undead's (Cosatal, ssyst3mfr/leonida-undead#4).
+  or an ASI loader loaded. Thanks to Cosatal for the idea (ssyst3mfr/leonida-undead#4).
 - **`ViceHook.log`: paths in UTF-8.** A path with a character outside ASCII (a Chinese user name in `%LOCALAPPDATA%`,
   say) cut its log line short there, the first line's folder included. Such paths are now written whole.
 - **Release pages give the files' own SHA-256.** Before the shared footer, each release page lists the SHA-256 of

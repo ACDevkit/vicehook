@@ -260,6 +260,10 @@ void traceEntry(NativeContext* ctx, Slot* s) {
             s->watchers--;
             vhLog("nativeWatch: the watcher at %p of %016llX faulted: dropped", reinterpret_cast<void*>(f),
                   static_cast<unsigned long long>(s->id));
+            HMODULE m = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(f), &m);
+            pluginFaultLater(m);
         }
     }
     g_inWatch--;
@@ -528,6 +532,7 @@ static void hookSave(uint64_t id, const char* name, std::atomic<Slot*>& out) {
 void saveGiveUpForTest(DWORD ms) { g_giveUpMs = ms; }
 
 VH_API uint32_t holdGameSaves(DWORD ms) {
+    if (!onScriptThread()) return 0xFFFFFFFFu;  // the first hold makes hooks, and the hook table is the tick's
     if (!g_saveHooksTried) {
         if (!ms) return 0;  // nothing to release: the hooks are made on the first hold
         g_saveHooksTried = true;
@@ -543,6 +548,7 @@ VH_API uint32_t holdGameSaves(DWORD ms) {
 }
 
 VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher) {
+    if (!onScriptThread()) return FALSE;  // hooks a native: the hook table is the tick's
     Slot* s = watcher ? slotOf(id) : nullptr;
     if (!s) return FALSE;
     for (auto& w : s->watch)

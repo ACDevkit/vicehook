@@ -1,0 +1,576 @@
+# language: 中文 (繁體)
+# code: zh-TW
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	有 %d 行未讀取，%d 個道具不在道具清單中
+%d more: type more of the name	還有 %d 個：請多輸入一些名稱
+%s (%d looks)	%s（%d 種外觀）
+%s could not be read	無法讀取 %s
+%s could not be written	無法寫入 %s
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s 現在是 ViceHook 的按鍵：RB + 十字鍵右 開啟 ViceMenu
+%s, second key: %s	%s，第二個按鍵：%s
+%s: %s	%s：%s
+%s: %s; press another key (Esc cancels)	%s：%s；請按另一個鍵（Esc 取消）
+%s: hotkey removed	%s：已移除快速鍵
+%s: off (%s)	%s：關閉（%s）
+%s: running, no page	%s：執行中，沒有頁面
+%s: set a hotkey	%s：設定快速鍵
+%s: settings	%s：設定
+(empty)	（空）
+A save made as a model may load another lead	以模型身分存檔後，讀檔時可能變成另一位主角
+About	關於
+Accent	強調色
+Add cash (story cheat, +$250,000)	增加現金（劇情作弊，+$250,000）
+Added %s to favourites	已將 %s 加入收藏
+Apply	套用
+Arm a mission that starts by itself	預設一個會自動開始的任務
+Assault rifles	突擊步槍
+At %s	位於 %s
+At %s (its ground did not load: placed at its height)	位於 %s（地面未載入：已放在其高度）
+Auto repair	自動修復
+Automatic	自動
+Back	返回
+Back to my own character	回到我自己的角色
+Back to normal weather	恢復正常天氣
+Backspace deletes a letter	Backspace 刪除一個字母
+Brakes	煞車
+Bring the other character here	把另一個角色帶到這裡
+Brought the other character	已帶來另一個角色
+Cash: $%lld	現金：$%lld
+Cash: $%lld -> $%lld	現金：$%lld -> $%lld
+Centre	置中
+Change model	更換模型
+Chapter %d: %s	第 %d 章：%s
+Check for a new version at start	啟動時檢查新版本
+Check for new versions at start?	啟動時檢查新版本？
+Clear	清除
+Clear armed missions	清除預設任務
+Clear screen effects	清除畫面特效
+Clear the area (50 m)	清除周圍（50 m）
+Clear wanted level	清除通緝等級
+Close all doors	關閉所有車門
+Compact	精簡
+Copied the Discord invite: paste it in your browser	已複製 Discord 邀請連結：請貼到瀏覽器
+Copied: paste it into the bug report, with ViceHook.log	已複製：請連同 ViceHook.log 貼到錯誤回報
+Copy for bug report	複製供錯誤回報
+Copy the Discord invite	複製 Discord 邀請連結
+Delete all these props	刪除所有這些道具
+Delete removes it, Esc cancels	Delete 刪除，Esc 取消
+Delete this prop	刪除此道具
+Deleted %d props	已刪除 %d 個道具
+Doors locked	車門已鎖
+Doors unlocked	車門已解鎖
+Down	下
+Down 5 m	下 5 m
+Edit a prop	編輯道具
+Edit: %s	編輯：%s
+Engine	引擎
+Engine on	引擎啟動
+Engine power	引擎動力
+Esc cancels	Esc 取消
+Evening (19:00)	傍晚（19:00）
+Everyone ignores you	所有人無視你
+Explode	爆炸
+Explosion ahead	前方爆炸
+Explosive bullets (aimed target)	爆炸子彈（瞄準目標）
+Fast run	快跑
+Favourite	收藏
+Favourites	收藏
+Fix tyres	修復輪胎
+Flip upright	翻正
+Flow status	劇情流程狀態
+Fog	霧
+Follow PC clock	跟隨電腦時鐘
+Forget a saved position	忘記已儲存的位置
+Forget a saved vehicle	忘記已儲存的載具
+Forgot %s	已忘記 %s
+Forgotten	已忘記
+Forward 5 m	前 5 m
+Freeze clock	凍結時鐘
+Freeze in place	原地凍結
+Game speed	遊戲速度
+Garage (saved vehicles)	車庫（已儲存的載具）
+Gave %d of %d weapons	已給予 %d / %d 把武器
+Gave %s	已給予 %s
+Get ViceHook from github.com/0x000NULL/vicehook/releases	前往 github.com/0x000NULL/vicehook/releases 取得 ViceHook
+Get in a vehicle first	請先上車
+Get out of the vehicle first	請先下車
+Give all of these	給予以上全部
+Give every weapon	給予所有武器
+Give weapons	給予武器
+God mode	無敵模式
+Gravity	重力
+Green	綠色
+Ground did not load: left above the waypoint	地面未載入：停留在導航點上方
+Ground did not load: placed at the waypoint height	地面未載入：已放在導航點高度
+Heal and restore vitals	治療並恢復狀態
+Healed	已治療
+Heavy fog	濃霧
+Heavy rain	大雨
+Help and chat: discord.gg/JMUHz5CDF3	說明與聊天：discord.gg/JMUHz5CDF3
+High pressure	高氣壓
+Hotkey %s removed	已移除快速鍵 %s
+Hotkey %s: %s	快速鍵 %s：%s
+Hotkey %s: no menu item "%s"	快速鍵 %s：沒有選單項目「%s」
+Hotkeys	快速鍵
+Hour +1	小時 +1
+Hour -1	小時 -1
+Hurricane	颶風
+Indestructible	堅不可摧
+Infinite ammo (no reload)	無限彈藥（免換彈）
+Into the nearest vehicle	進入最近的載具
+Invisible	隱形
+Invisible vehicle	隱形載具
+Jump	跳躍
+Keep this weather	維持此天氣
+Keys	按鍵
+Landmarks (mission starts)	地標（任務起點）
+Language	語言
+Launch up	向上彈射
+Launchers	發射器
+Layout	版面
+Left	左
+Left (change)	左（變更）
+Letters, digits and - (for _); Backspace deletes	字母、數字與 -（代表 _）；Backspace 刪除
+Letters, digits, space, - and _ (Shift: capitals)	字母、數字、空格、- 與 _（Shift：大寫）
+Level it (no tilt or roll)	校正水平（無傾斜或翻滾）
+Lightning	閃電
+Lights normal	燈光正常
+Lights on	燈光開啟
+Like ViceMenu? Star ViceHook on GitHub	喜歡 ViceMenu？到 GitHub 為 ViceHook 加星
+Load a prop set	載入道具組
+Load a set	載入一組
+Loaded %s: %d of %d props	已載入 %s：%d / %d 個道具
+Lock doors	鎖上車門
+Log position	記錄位置
+Looks	外觀
+Low	低
+Lua mods	Lua 模組
+Lua mods: %d of %d running	Lua 模組：%d / %d 執行中
+Machine guns	機槍
+Melee	近戰
+Menu keys back to the defaults	選單按鍵已恢復預設
+Midnight (00:00)	午夜（00:00）
+Misc	其他
+Missions on offer	可接任務
+Missions on offer: pass one	可接任務：跳過一個
+Mixed	多雲
+Morning (07:00)	早晨（07:00）
+Move east / west	向東 / 西移動
+Move north / south	向北 / 南移動
+Move step	移動步距
+Move up / down	向上 / 下移動
+Name the prop set	為道具組命名
+Name the set with letters or digits	以字母或數字為此組命名
+Name this position	為此位置命名
+Name: %s_	名稱：%s_
+Neon	霓虹燈
+Never wanted	永不通緝
+Next radio track	下一首電台曲目
+No	否
+No Lua mod is running	沒有執行中的 Lua 模組
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	沒有 Lua 模組：每個放在 ViceMenu.asi 旁的 scripts\<名稱>\main.lua
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	尚無收藏：在選項或生成清單項目上按 Num * 或 Y 即可加入
+No named mission is on offer	沒有可接的指名任務
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	沒有外掛新增頁面（見 docs/PLUGINS.md 的 menuPageAdd）
+No props to save: spawn some first	沒有可儲存的道具：請先生成一些
+No props yet: spawn one first	尚無道具：請先生成一個
+No ragdoll	無布娃娃
+No random boats	無隨機船隻
+No random police	無隨機警察
+No random trains	無隨機火車
+No saved positions	沒有已儲存的位置
+No sets yet: save one from the prop editor	尚無道具組：請從道具編輯器儲存
+No update check (Misc turns it on)	不檢查更新（在「其他」開啟）
+No vehicle within 50 m	50 m 內沒有載具
+No waypoint set	未設定導航點
+No-clip (W/S, Space/Ctrl, Shift)	穿牆（W/S、Space/Ctrl、Shift）
+None	無
+Noon (12:00)	正午（12:00）
+Normal	正常
+Not changed	未變更
+Not in a vehicle	不在載具中
+Not tried in game yet: what each part	尚未在遊戲中測試：每個部件的作用
+Nothing found	找不到任何東西
+Nothing spawned yet	尚未生成任何東西
+NumLock is off: the Num keys act as arrows	NumLock 已關閉：Num 鍵當作方向鍵
+OFF	關
+ON	開
+One-shot kills (aimed target)	一擊必殺（瞄準目標）
+Open / close	開啟 / 關閉
+Open all doors	打開所有車門
+Open it from the Story page	請從「劇情」頁面開啟
+Orange	橙色
+Other	其他
+Paint 1	塗裝 1
+Paint 2	塗裝 2
+Paint 3	塗裝 3
+Paint 4	塗裝 4
+Paint 5	塗裝 5
+Pass only missions on offer, never one in progress	只跳過可接的任務，不跳過進行中的任務
+Pass: %s (chapter %d)	跳過：%s（第 %d 章）
+Pedestrians	行人
+Pedestrians flee	行人逃跑
+Peds	行人
+Performance parts	效能零件
+Pick another key for Open / close on the Keys page	請在「按鍵」頁面為「開啟 / 關閉」選另一個鍵
+Pink	粉紅色
+Pistols	手槍
+Player	玩家
+Plugins	外掛
+Police ignore you	警察無視你
+Position %.2f %.2f %.2f	位置 %.2f %.2f %.2f
+Press a key for: %s	請為「%s」按一個鍵
+Prop deleted	道具已刪除
+Prop editor	道具編輯器
+Props	道具
+Purple	紫色
+Put me in spawned vehicles	讓我進入生成的載具
+Put the menu keys back to the defaults	將選單按鍵恢復預設
+Rain	雨
+Recently spawned	最近生成
+Red	紅色
+Reload Lua mods	重新載入 Lua 模組
+Removed %s from favourites	已將 %s 從收藏移除
+Repair and clean	修復並清潔
+Revolvers	左輪手槍
+Right	右
+Right (change)	右（變更）
+Rims	輪圈
+Roll left / right	向左 / 右翻滾
+Run speed	跑步速度
+SMGs	衝鋒槍
+Save	儲存
+Save first: a pass can't be undone	請先存檔：跳過後無法復原
+Save first: missions expect your own character	請先存檔：任務需要你自己的角色
+Save these props as a set	將這些道具儲存為一組
+Save this position (type a name)	儲存此位置（輸入名稱）
+Save this position now	立即儲存此位置
+Save this vehicle (with the looks set here)	儲存此載具（含這裡設定的外觀）
+Saved %d props as %s	已將 %d 個道具儲存為 %s
+Saved %s with %d looks set here	已儲存 %s，含此處設定的 %d 項外觀
+Saved position: %s	已儲存的位置：%s
+Saved positions	已儲存的位置
+Search	搜尋
+Seatbelt (never fall off)	安全帶（不會摔出）
+Select	選取
+Select one to remove it	選取一項即可移除
+Select one, then press the new key	選取一項，再按新的按鍵
+Set a hotkey	設定快速鍵
+Set wanted level	設定通緝等級
+Shotguns	霰彈槍
+Show armed missions	顯示預設任務
+Show cash	顯示現金
+Show position	顯示位置
+Sidebar	側邊欄
+Sniper rifles	狙擊槍
+Spawn	生成
+Spawn a prop	生成道具
+Spawned %s	已生成 %s
+Special	特殊
+Speed boost	加速
+Speedometer	時速表
+Sports	運動用品
+Stop	停止
+Stop camera shake	停止鏡頭晃動
+Story	劇情
+Sunny	晴天
+Super jump	超級跳躍
+Suspension	懸吊
+Tactical rifles	戰術步槍
+Teal	青綠色
+Teleport	傳送
+Teleported to the waypoint	已傳送到導航點
+That prop is gone	該道具已不存在
+The cash cheat did not run (ViceHook.log says why)	現金作弊未執行（原因見 ViceHook.log）
+The clipboard could not be opened	無法開啟剪貼簿
+The flow did not answer (ViceHook.log says why)	流程沒有回應（原因見 ViceHook.log）
+The game is saving: try again in a moment	遊戲正在存檔：請稍後再試
+The game is saving: you are your own character until it's done	遊戲正在存檔：存完之前你是自己的角色
+The game refused %s (ViceHook.log says why)	遊戲拒絕了 %s（原因見 ViceHook.log）
+The game would not let you be %s	遊戲不允許你變成 %s
+The game would not switch you back	遊戲不讓你切換回來
+The garage is empty	車庫是空的
+The garage is full (%d): forget one first	車庫已滿（%d）：請先忘記一輛
+The other character is not available	另一個角色無法使用
+The other character is parked off the map	另一個角色停在地圖之外
+The pad's buttons are fixed	手把按鍵為固定
+The story tools know game build 1.0.2.1 only	劇情工具僅支援遊戲版本 1.0.2.1
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	此 ViceHook 沒有外掛選單頁面（0.12.0 以上才有）
+This page is gone (the mod was reloaded or turned off)	此頁面已消失（模組已重新載入或關閉）
+This page is gone (the plugin was reloaded)	此頁面已消失（外掛已重新載入）
+This vehicle is not in the spawn list, so it can't be saved	此載具不在生成清單中，無法儲存
+Thrown	投擲物
+Thunderstorm	雷雨
+Tilt forward / back	向前 / 後傾斜
+Time	時間
+Time per frame	每幀時間
+To map waypoint	到地圖導航點
+To the other character	到另一個角色那裡
+Tools	工具
+Traffic	交通
+Transmission	變速箱
+Tropical storm	熱帶風暴
+Turn (heading)	轉向（方向）
+Turn it on, or use arrows, Enter, Backspace	請先開啟，或使用方向鍵、Enter、Backspace
+Turn step	轉向步距
+Type a name: %s_	輸入名稱：%s_
+Unlimited stamina	無限體力
+Unlock doors	解鎖車門
+Up	上
+Up 5 m	上 5 m
+Update check on: once per start (Misc turns it off)	更新檢查已開：每次啟動一次（在「其他」關閉）
+Vehicle	載具
+Vehicle repaired	載具已修復
+Vehicles	載具
+Very low	極低
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d 無法執行此 ViceMenu：請見 ViceHook.log
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d 已發布（目前為 %d.%d.%d）：github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d 已載入：%s（或 RB + 十字鍵右）開啟 ViceMenu
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：有 %d 個值無法辨識，已保留預設值
+Walk on water (on foot)	水上行走（步行）
+Wanted level %d	通緝等級 %d
+Wanted level cleared	通緝等級已清除
+Wanted level to set	要設定的通緝等級
+Weapons	武器
+Weather	天氣
+Weather: %s	天氣：%s
+Wheels	車輪
+Wind speed	風速
+Window tint	車窗色調
+World	世界
+Yes	是
+Yes: at each start, ViceMenu asks GitHub	是：每次啟動時，ViceMenu 會詢問 GitHub
+You are already your own character	你已經是自己的角色
+You are now %s	你現在是 %s
+You are your own character again	你又變回自己的角色了
+Your own character is gone: load a save	你自己的角色不見了：請載入存檔
+does is not known (README)	尚不清楚（見 README）
+for the latest release; nothing else is sent	以取得最新版本；不會傳送其他任何資料
+none	無
+(machine-made)	（機器翻譯）
+%s or %s: back	%s 或 %s：返回
+%s or %s: change	%s 或 %s：變更
+%s or %s: favourite	%s 或 %s：收藏
+%s or %s: move	%s 或 %s：移動
+%s or %s: select	%s 或 %s：選擇
+Ammo and bullet options, and weapons to give yourself.	彈藥選項，以及可以給自己的武器。
+At each start, ViceMenu asks GitHub for the latest release and says if one is out.	ViceMenu 每次啟動時會向 GitHub 查詢最新版本，有新版本時會提示。
+At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	ViceMenu 每次啟動時會向 GitHub 查詢最新版本，不會傳送其他任何內容。
+Become another ped model. Save first: missions expect your own character.	變成另一個行人模型。請先存檔：任務需要你自己的角色。
+Blows up the vehicle you're in.	炸毀你所在的載具。
+Brings the other lead character to stand just in front of you.	把另一位主角帶到你面前。
+Change the keys that run the menu, and see or remove your hotkeys.	變更控制選單的按鍵，並查看或移除你的快速鍵。
+Changes the menu's highlight colour. A ViceMenu.theme file wins over it.	變更選單的強調色。ViceMenu.theme 檔案的優先順序較高。
+Changes the menu's language. Automatic follows the Windows display language.	變更選單語言。「自動」會跟隨 Windows 顯示語言。
+Clears the area within 50 m of you.	清除你周圍 50 公尺內的區域。
+Clears your wanted level now. The police can still come after you again.	立即清除你的通緝等級。警察仍可能再次追捕你。
+Copies the Discord invite link, to paste in your browser.	複製 Discord 邀請連結，可貼到瀏覽器中開啟。
+Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	複製 ViceHook 版本、遊戲版本、圖層和記錄檔路徑。請同時附上 ViceHook.log。
+Deletes every prop in the prop editor from the world.	從世界中刪除道具編輯器裡的所有道具。
+Deletes this prop from the world.	從世界中刪除這個道具。
+Drops every armed mission, so none get passed by themselves.	清除所有預設任務，不會再自動跳過任何任務。
+EXPERIMENTAL	實驗性
+Engine, transmission, brakes and suspension parts. What each one does isn't known yet.	引擎、變速箱、煞車和懸吊零件。每個零件的具體作用目前還不清楚。
+Enter opens this page.	按 Enter 開啟此頁面。
+Enter runs it.	按 Enter 執行。
+Enter spawns it. Num * or %s adds it to Favourites.	按 Enter 生成。按 Num * 或 %s 加入收藏。
+Enter turns it on or off.	按 Enter 開啟或關閉。
+Fills your health and your vitals to full.	將你的生命值和狀態全部補滿。
+Finds options on every page and models to spawn by the name you type.	依你輸入的名稱，尋找所有頁面的選項和可生成的模型。
+Fixes every burst tyre on the vehicle you're in.	修復你所在載具所有爆掉的輪胎。
+Fixes the body, engine and fuel tank of the vehicle you're in, and washes it.	修復你所在載具的車身、引擎和油箱，並清洗車輛。
+Fly through anything: W/S along the camera, Space/Ctrl up and down, Shift faster.	穿過一切飛行：W/S 沿鏡頭方向，Space/Ctrl 上下，Shift 加速。
+Gives you every weapon except tools, sports items and the Other group.	給予除工具、運動用品和「其他」組以外的所有武器。
+Gives you every weapon on this page.	給予本頁的所有武器。
+Gives you the wanted level picked in Wanted level to set.	給予你在「要設定的通緝等級」中選好的通緝等級。
+Go to the waypoint, a saved position, a landmark or the other character, or no-clip.	前往導航點、已儲存的位置、地標或另一位主角，或開啟穿牆。
+Health, wanted level, movement, model and cash for your character.	你角色的生命值、通緝等級、移動、模型和現金。
+Hits, falls and crashes don't knock you over. Saved in ViceMenu.ini.	被打、墜落和碰撞不會把你撞倒。儲存在 ViceMenu.ini 中。
+Holds you where you are until you turn it off. Always off when the game starts.	在你關閉之前，讓你停在原地。遊戲啟動時一律關閉。
+How far the prop moves per step: 0.05, 0.25, 1 or 5 m.	道具每步移動的距離：0.05、0.25、1 或 5 公尺。
+How far the prop turns per step: 1, 5, 15 or 45 degrees.	道具每步轉動的角度：1、5、15 或 45 度。
+How fast Fast run makes you, from 1.25 to 3 times normal.	快跑的速度，為正常速度的 1.25 到 3 倍。
+Keeps putting back the weather picked above. Saved in ViceMenu.ini.	持續恢復上面選好的天氣。儲存在 ViceMenu.ini 中。
+Keeps your stamina full. Saved in ViceMenu.ini.	讓你的體力始終保持滿值。儲存在 ViceMenu.ini 中。
+Keeps your wanted level at zero. Turning it off puts the max level back.	讓你的通緝等級始終為零。關閉後會恢復最高等級。
+Leaves the update check off. You can turn it on in Misc.	保持更新檢查關閉。你可以在「其他」頁面中開啟。
+Left and Right change it.	按 左 和 右 變更。
+Lets you walk on calm water. Invisible blocks under your feet hold you up.	讓你在平靜的水面上行走。腳下有隱形方塊托住你。
+Lists missions that start by themselves. Arm one to pass it the moment it comes on.	列出會自動開始的任務。預設一個，它一開始就會被跳過。
+Lists the hotkeys you set. Pick one to remove it.	列出你設定的快速鍵。選擇一個即可移除。
+Lists the named missions on offer now, to pass one. Save first: a pass can't be undone.	列出目前可接的已命名任務，可跳過其中一個。請先存檔：跳過後無法復原。
+Lists your Lua mods and opens their pages. Reload them or see their time per frame.	列出你的 Lua 模組並開啟它們的頁面。可重新載入，或查看每幀時間。
+Lists your saved positions. Pick one to remove it.	列出你已儲存的位置。選擇一個即可移除。
+Lists your saved prop sets. Pick one to spawn its props where they were saved.	列出你已儲存的道具組。選擇一個，即可在儲存時的位置生成其中的道具。
+Lists your saved vehicles. Pick one to remove it from the garage.	列出你已儲存的載具。選擇一個即可從車庫中移除。
+Loads every Lua mod again from the scripts folder, without restarting the game.	不必重新啟動遊戲，從 scripts 資料夾重新載入所有 Lua 模組。
+Locks the doors of the vehicle you're in.	鎖上你所在載具的車門。
+Looks, parts, garage, repair and handling for the vehicle you're in.	你所在載具的外觀、零件、車庫、修復和操控性能。
+Makes people around you run away. Saved in ViceMenu.ini.	讓你周圍的人逃跑。儲存在 ViceMenu.ini 中。
+Makes the vehicle you're in invisible. Turning it off shows it again.	讓你所在的載具隱形。關閉後會重新顯示。
+Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	依下方選好的跑步速度讓你跑得更快。儲存在 ViceMenu.ini 中。
+Makes your character invisible until you turn it off. Saved in ViceMenu.ini.	讓你的角色隱形，直到你關閉。儲存在 ViceMenu.ini 中。
+Move, turn and delete props you spawned here, and save or load them as sets.	移動、轉動和刪除你在此生成的道具，並可將它們儲存或載入為組。
+Moves the game clock one hour back.	把遊戲時鐘往回撥一小時。
+Moves the game clock one hour forward.	把遊戲時鐘往前撥一小時。
+Moves the prop east or west by the move step.	依移動步距把道具向東或向西移動。
+Moves the prop north or south by the move step.	依移動步距把道具向北或向南移動。
+Moves the prop up or down by the move step.	依移動步距把道具向上或向下移動。
+Moves you 5 m down, in your vehicle if you're in one.	把你向下移動 5 公尺，在載具中則連同載具一起。
+Moves you 5 m forward, in your vehicle if you're in one.	把你向前移動 5 公尺，在載具中則連同載具一起。
+Moves you 5 m up, in your vehicle if you're in one.	把你向上移動 5 公尺，在載具中則連同載具一起。
+Multiplies the engine power of the vehicle you're in, up to 50 times.	將你所在載具的引擎動力最多放大 50 倍。
+NEW	新
+Nobody, police included, takes notice of you while it's on. Saved in ViceMenu.ini.	開啟時，包括警察在內沒人會注意你。儲存在 ViceMenu.ini 中。
+Opens all doors of the vehicle you're in.	打開你所在載具的所有車門。
+Opens the prop lists, to spawn a prop to edit.	開啟道具清單，生成一個道具來編輯。
+Pages that .asi plugins added to the menu. Needs ViceHook 0.12.0 or newer.	.asi 外掛新增到選單中的頁面。需要 ViceHook 0.12.0 或更新版本。
+Paint, window tint, neon, wheels and rims for the vehicle you're in.	你所在載具的塗裝、車窗色調、霓虹燈、車輪和輪圈。
+Pass or arm story missions and see the flow status. Game build 1.0.2.1 only.	跳過或預設劇情任務，並查看流程狀態。僅支援遊戲版本 1.0.2.1。
+Peds by group. Pick one to spawn it in front of you.	依分組列出的行人。選擇一個，即可在你面前生成。
+Picks a weather. Apply sets it now, Keep this weather holds it.	選擇一種天氣。「套用」會立即設定，「維持此天氣」會持續維持。
+Position and speed on screen, screen effects, the menu's look, language and updates.	畫面上的位置和速度、畫面特效、選單外觀、語言和更新。
+Props by group. Pick one to spawn it in front of you.	依分組列出的道具。選擇一個，即可在你面前生成。
+Pushes the vehicle you're in forward, 15 m/s faster than it was going.	把你所在的載具向前推，比原本的速度快 15 公尺/秒。
+Puts the vehicle's lights back to normal after Lights on.	在「燈光開啟」之後，讓載具的燈光恢復正常。
+Puts you back in your own character. Get out of any vehicle first.	讓你變回自己的角色。請先下車。
+Puts you in the driver's seat of each vehicle you spawn. Saved in ViceMenu.ini.	讓你坐進每輛生成載具的駕駛座。儲存在 ViceMenu.ini 中。
+Puts you in the driver's seat of the nearest vehicle within 50 m.	讓你坐進 50 公尺內最近載具的駕駛座。
+Removes a colour filter the game put on the screen.	移除遊戲加在畫面上的色彩濾鏡。
+Repairs and cleans the vehicle you're in twice a second.	每秒兩次修復並清潔你所在的載具。
+Rolls the prop left or right by the turn step.	依轉向步距把道具向左或向右側傾。
+Runs the game's story cash cheat for $250,000 and shows your cash before and after.	執行遊戲的劇情現金作弊，獲得 $250,000，並顯示前後的現金。
+Save the vehicle you're in with the looks set here, and spawn it again later.	用這裡設定的外觀儲存你所在的載具，之後可再次生成。
+Save where you are, go back to a saved position, or forget one.	儲存你所在的位置、回到已儲存的位置，或移除一個。
+Saves every prop in the editor, where it is now, as a set you name.	將編輯器中的所有道具依目前位置儲存為一個你命名的組。
+Saves the name you typed.	儲存你輸入的名稱。
+Saves the vehicle you're in with the looks you set here. The garage holds 10.	用這裡設定的外觀儲存你所在的載具。車庫可存 10 輛。
+Saves where you are now right away, as Position and the next number.	立即把你所在的位置儲存為「位置」加下一個編號。
+Saves where you are now under a name you type.	用你輸入的名稱儲存你所在的位置。
+Set or freeze the game clock, and change the game speed.	設定或凍結遊戲時鐘，並變更遊戲速度。
+Sets every menu key back to its default. A hotkey on one of those keys is removed.	把所有選單按鍵恢復為預設。設在這些按鍵上的快速鍵會被移除。
+Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	設定重力：正常、低、很低或無。儲存在 ViceMenu.ini 中。
+Sets how hard it rains, from none to full.	設定雨的大小，從無到最大。
+Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	設定周圍的人數，從無到正常的兩倍。儲存在 ViceMenu.ini 中。
+Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	設定交通流量，從無到正常的兩倍。儲存在 ViceMenu.ini 中。
+Sets off an explosion 12 m in front of you.	在你前方 12 公尺處引發一次爆炸。
+Sets the game clock to 00:00.	把遊戲時鐘設為 00:00。
+Sets the game clock to 07:00.	把遊戲時鐘設為 07:00。
+Sets the game clock to 12:00.	把遊戲時鐘設為 12:00。
+Sets the game clock to 19:00.	把遊戲時鐘設為 19:00。
+Sets the game clock to your PC's time and keeps it there. Saved in ViceMenu.ini.	把遊戲時鐘設為電腦的時間並保持同步。儲存在 ViceMenu.ini 中。
+Sets the weather picked above now.	立即設定上面選好的天氣。
+Sets the wind speed: 0, 3, 8 or 12 m/s.	設定風速：0、3、8 或 12 公尺/秒。
+Shows how many ms each running Lua mod takes per frame.	顯示每個執行中的 Lua 模組每幀花多少毫秒。
+Shows the missions armed to pass by themselves.	顯示已預設為自動跳過的任務。
+Shows the story flow's status in notifications. The full text goes to ViceHook.log.	在通知中顯示劇情流程的狀態。完整文字會寫入 ViceHook.log。
+Shows your X, Y and Z position at the top of the screen.	在畫面頂部顯示你的 X、Y、Z 位置。
+Shows your X, Y and Z position in a notification and in ViceHook.log.	在通知和 ViceHook.log 中顯示你的 X、Y、Z 位置。
+Shows your speed in km/h at the bottom right of the screen.	在畫面右下角以 km/h 顯示你的速度。
+Shows your story cash.	顯示你的劇情現金。
+Shuts all doors of the vehicle you're in.	關上你所在載具的所有車門。
+Skips the radio to the next track.	把電台切到下一首曲目。
+Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	讓整個遊戲變慢，最慢降到四分之一速度。儲存在 ViceMenu.ini 中。
+Spawn vehicles, peds and props, with search, favourites and a prop editor.	生成載具、行人和道具，支援搜尋、收藏和道具編輯器。
+Starts the engine of the vehicle you're in right away.	立即啟動你所在載具的引擎。
+Stops random boats. Saved in ViceMenu.ini.	停止隨機出現的船隻。儲存在 ViceMenu.ini 中。
+Stops random trains. Saved in ViceMenu.ini.	停止隨機出現的火車。儲存在 ViceMenu.ini 中。
+Stops the camera shaking.	停止鏡頭晃動。
+Stops the game clock until you turn it off. Saved in ViceMenu.ini.	停止遊戲時鐘，直到你關閉。儲存在 ViceMenu.ini 中。
+Stops the game making random police. Saved in ViceMenu.ini.	阻止遊戲隨機生成警察。儲存在 ViceMenu.ini 中。
+Stops the vehicle you're in dead.	讓你所在的載具立即停下。
+Takes the tilt and roll off the prop and keeps its heading.	去掉道具的傾斜和翻滾，保留它的方向。
+Teleport by name to 149 places where story missions start.	依名稱傳送到 149 個劇情任務的起點。
+Teleports you to just behind the other lead character.	把你傳送到另一位主角身後。
+Teleports you to the map waypoint, then lowers you to the ground once it loads.	把你傳送到地圖導航點，地面載入後再把你放到地上。
+The last 20 models you spawned, to spawn again.	你最近生成的 20 個模型，可再次生成。
+The options and models you marked as favourites, on one page.	你標記為收藏的選項和模型，集中在一頁。
+The police leave you alone while it's on. Saved in ViceMenu.ini.	開啟時，警察不會找你麻煩。儲存在 ViceMenu.ini 中。
+The vehicle you're in takes no damage and its tyres can't burst.	你所在的載具不會受損，輪胎也不會爆。
+The wanted level, 0 to 5, that Set wanted level gives you.	「設定通緝等級」所給予的通緝等級，0 到 5。
+Throws the vehicle you're in up into the air, keeping its speed.	把你所在的載具拋向空中，保持其速度。
+Throws you much higher and further when you jump. Saved in ViceMenu.ini.	跳躍時讓你跳得更高更遠。儲存在 ViceMenu.ini 中。
+Throws you straight up into the air.	把你垂直拋向空中。
+Tilts the prop forward or back by the turn step.	依轉向步距把道具向前或向後傾斜。
+Traffic, people, police, trains, boats and gravity.	交通、人群、警察、火車、船隻和重力。
+Turns off Keep this weather and lets the game pick the weather again.	關閉「維持此天氣」，讓遊戲重新自己選擇天氣。
+Turns on the lights of the vehicle you're in.	開啟你所在載具的車燈。
+Turns the prop left or right by the turn step.	依轉向步距把道具向左或向右轉動。
+Turns the vehicle you're in back onto its wheels.	把你所在的載具翻回車輪著地。
+Unlocks the doors of the vehicle you're in.	解鎖你所在載具的車門。
+Vehicles by group. Pick one to spawn it in front of you.	依分組列出的載具。選擇一個，即可在你面前生成。
+ViceHook and game build info, the Discord invite and a copy for bug reports.	ViceHook 和遊戲版本資訊、Discord 邀請，以及用於錯誤回報的複製內容。
+Weapons by group. Give one, or a whole group.	依分組列出的武器。可給予單一武器，或整組一起給予。
+When you shoot a person while aiming, they die in one shot. Saved in ViceMenu.ini.	瞄準時射擊一個人，他會一槍斃命。儲存在 ViceMenu.ini 中。
+When you shoot while aiming, the target explodes. Saved in ViceMenu.ini.	瞄準時射擊，目標會爆炸。儲存在 ViceMenu.ini 中。
+Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	選單的位置和外觀。ViceMenu.theme 檔案的優先順序較高。
+You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	你不會被撞下或甩出載具。儲存在 ViceMenu.ini 中。
+You take no damage until you turn it off. Saved in ViceMenu.ini.	在你關閉之前不會受到傷害。儲存在 ViceMenu.ini 中。
+Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	彈匣永遠不會打空，不用換彈。儲存在 ViceMenu.ini 中。
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	按住 Ctrl、Shift 或 Alt 加按鍵，或按兩個手把按鍵
+No hotkeys yet: on any option, %s sets one	還沒有快速鍵：在任一選項上按 %s 設定
+On any option, %s sets its hotkey	在任一選項上按 %s 設定快速鍵
+Works	適用範圍
+anywhere	任何時候
+in a vehicle	在載具中
+on foot	步行時
+8 profiles at most: delete one first	最多 8 個設定檔：請先刪除一個
+Delete %s	刪除 %s
+Every setting back to its default	所有設定恢復預設
+Everything off	全部關閉
+Name this profile	為此設定檔命名
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	所有設定的命名組合。可儲存一個並立即切換，也可全部關閉。
+No profile %s	沒有設定檔 %s
+No profiles yet	還沒有設定檔
+Profile %s deleted	已刪除設定檔 %s
+Profile %s in use	正在使用設定檔 %s
+Profile %s saved	已儲存設定檔 %s
+Profiles	設定檔
+Puts every saved setting back as it was at the first start, colours and layout too.	將所有已儲存的設定恢復為首次啟動時的狀態，顏色和版面也一樣。
+Reset every setting	重設所有設定
+Save these settings as a profile (type a name)	將這些設定儲存為設定檔（輸入名稱）
+Save these settings to %s	將這些設定儲存到 %s
+Turn everything off	全部關閉
+Turns off every saved toggle at once. Choices keep their values.	一次關閉所有已儲存的開關。選項保持原值。
+Use %s	使用 %s
+The Time mod isn't running: ViceMenu > Lua mods says why	時間模組沒有執行：原因請見 ViceMenu > Lua 模組
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s 沒有寫明要檢查的 GitHub 儲存庫（manifest.ini repo = owner/name）
+%s off: plugins reload	%s 關：外掛會重新載入
+%s on: plugins reload	%s 開：外掛會重新載入
+%s removed (it is in the Recycle Bin)	已移除 %s（在資源回收筒裡）
+%s: not removed (a file in use?)	%s：未移除（檔案使用中？）
+%s: not switched (a file in use?)	%s：未切換（檔案使用中？）
+A Lua mod zip, or a package without game data	Lua 模組 zip，或不含遊戲資料的套件
+A package with game data: install.bat -Mod	含遊戲資料的套件：install.bat -Mod
+An install or a check is still running	安裝或檢查仍在進行
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	對在 manifest.ini 裡寫明儲存庫的每個模組向 GitHub 查詢。選擇此項之前不會查詢任何內容。
+Built into ViceMenu: it can be switched off, not removed	ViceMenu 內建：可以關閉，不能移除
+Built into ViceMenu: scripts\time holds what it saved	ViceMenu 內建：它儲存的內容在 scripts\time 裡
+Check for a newer version	檢查新版本
+Check for newer versions	檢查所有新版本
+Data mods (they change with the game closed)	資料模組（僅在遊戲關閉時變更）
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	所有 Lua 模組和外掛：關閉其中一個、查看版本和每幀耗時、移除，或安裝 zip。
+Install %s	安裝 %s
+Install from a zip	從 zip 安裝
+Installing...	安裝中...
+Its settings	其設定
+Mods	模組
+No .zip in Downloads or beside ViceMenu.asi	「下載」資料夾和 ViceMenu.asi 旁都沒有 .zip
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	沒有模組寫明 GitHub 儲存庫（manifest.ini repo = owner/name）
+Not loaded: Windows error %u (ViceHook.log)	未載入：Windows 錯誤 %u（ViceHook.log）
+On	開
+Open its page	開啟其頁面
+Plugins (.asi)	外掛 (.asi)
+Remove (to the Recycle Bin)	移除（至資源回收筒）
+Time per frame: %.2f ms, at most %.2f ms	每幀耗時：%.2f ms，最多 %.2f ms
+Version %s	版本 %s
+ViceHook switched it off after its code faulted three times	其程式碼出錯三次後，ViceHook 已將其關閉
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	「下載」資料夾和 ViceMenu.asi 旁的 zip。Lua 模組或不含遊戲資料的套件在這裡安裝。
+not loaded	未載入
+off	關
+on	開
+switched off by ViceHook	已被 ViceHook 關閉

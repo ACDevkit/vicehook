@@ -19,6 +19,10 @@ ARCHIVE = "data.rpf/7586dd004de05e68.rpf"       # the phone's UI
 LAUNCHER = "9645f8a2a96c09f2.zmt.xml"           # the phone's flow: which app screens exist and how to reach them
 HOME = "f1a2138fa194fa06.zmt.xml"               # phone/app_homescreen/screens/homescreen_main
 SCREEN = "a7e0bb0b4392d007.zmt.xml"             # phone/app_sandbox/screens/app_sandbox_main: our screen
+NAMED_ARCHIVE = "data.rpf/data/ui/ui_content.rpf"  # the same, as vicerpf 0.3.4 names them
+NAMED_LAUNCHER = "phone/phone_launcher.zmt.xml"
+NAMED_HOME = "phone/app_homescreen/screens/homescreen_main.zmt.xml"
+NAMED_SCREEN = "phone/app_sandbox/screens/app_sandbox_main.zmt.xml"
 FLOW = "phone/app_sandbox/flow/app_sandbox"     # the flow that shows SCREEN: a test app the game ships but never opens
 FOCUS = "ScriptDatastoreRoot.examplephoneapp.focus"  # the bool the plugin publishes
 NAME = "Example"                                # the name under the tile
@@ -132,13 +136,18 @@ def screen(src, dst):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    src, dst = os.path.join(sys.argv[1], ARCHIVE), os.path.join(sys.argv[2], ARCHIVE)
-    os.makedirs(dst, exist_ok=True)
     if os.path.abspath(sys.argv[1]) == os.path.abspath(sys.argv[2]):
         sys.exit("<mod> must not be <ui>: the stock files would be overwritten")
+    # vicerpf 0.3.4 and later write the archive and files by their names; older ones by hash. The mod keeps the layout.
+    names = {LAUNCHER: NAMED_LAUNCHER, HOME: NAMED_HOME, SCREEN: NAMED_SCREEN}
+    named = os.path.isdir(os.path.join(sys.argv[1], NAMED_ARCHIVE))
+    archive = NAMED_ARCHIVE if named else ARCHIVE
+    src, dst = os.path.join(sys.argv[1], archive), os.path.join(sys.argv[2], archive)
     for name, make in ((LAUNCHER, launcher), (HOME, home_screen), (SCREEN, screen)):
+        file = names[name] if named else name
+        os.makedirs(os.path.dirname(os.path.join(dst, file)), exist_ok=True)
         try:
-            make(os.path.join(src, name), os.path.join(dst, name))
+            make(os.path.join(src, file), os.path.join(dst, file))
         except (AssertionError, ValueError, StopIteration) as e:  # a place to edit is missing: another game build?
             sys.exit(f"{name}: not as this script expects (another game build?): {e or 'a place to edit is missing'}")
-        print("wrote", os.path.join(dst, name))
+        print("wrote", os.path.join(dst, file))

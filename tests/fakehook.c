@@ -1,5 +1,6 @@
 /* Stand-ins for other projects' ViceHook.dll, for tests/installtest.ps1. installer/install.ps1 reads their export
-   tables, and the number getHookVersion returns, from the file; they are never loaded. CMakeLists.txt builds five:
+   tables, and the number getHookVersion returns, from the file; they are never loaded there. tests/loadertest.cpp
+   loads fakehook_lean as the ViceHook.dll the loader finds (no DllMain: it only has to load). CMakeLists.txt builds five:
      fakehook_fork   ACDevkit's fork as Kerosene ships it: 0.3.4, with its 5 extra functions and getPadState
      fakehook_lean   the fork's 0.3.2 builds: getPadState, which official 0.3.2 lacks
      fakehook_newer  a ViceHook newer than this one: 127.0.0, which ViceHook won't reach

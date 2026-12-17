@@ -3,8 +3,11 @@
 ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. For a complete mod, look at `examples/garage/` in
-[ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 61 short mods to copy from. For a complete mod,
+look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
+
+For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
+Lua language server (LuaLS). ViceHook's `tools/luanatives.py` makes it.
 
 The Lua is 5.4.7. It's built into ViceMenu.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
 because model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT numbers are doubles,
@@ -26,7 +29,12 @@ The limits:
 
 - Each call into a mod can run 50 million Lua instructions. Past that it's stopped as an endless loop, and the mod is
   turned off.
-- A mod can use 64 MB of memory.
+- A mod can use 64 MB of memory. `memory_mb = 128` under `[lua]` in ViceMenu.ini changes that for every mod (8 to
+  1024), from the next load.
+- Since 0.12.0 ViceMenu times each mod. One that takes more than 5 ms a frame, on average, is named once in
+  ViceHook.log and in a notification. ViceMenu > Lua mods > Time per frame shows each mod's time.
+  `vh.perf() -> avg, most` gives a mod its own: the average in ms per frame over about a second, and the most in one
+  frame in the last 2 seconds.
 - A mod can have 100 pages, and a page can have 2,000 items.
 
 ## The sandbox
@@ -36,8 +44,7 @@ and `os.difftime`.
 
 It does not have:
 
-- `io`, the rest of `os` (`os.execute`, `os.remove`, `os.getenv`...), `package`, `require`, `debug`, `dofile` or
-  `loadfile`;
+- `io`, the rest of `os` (`os.execute`, `os.remove`, `os.getenv`...), `package`, `debug`, `dofile` or `loadfile`;
 - `load` with Lua bytecode. A text chunk loads. Bytecode can break a sandbox.
 
 Files are only reached through `vh.read_file` and `vh.write_file`, and only in the mod's own folder.
@@ -52,7 +59,11 @@ name = Garage          # shown in ViceMenu > Lua mods; default: the folder name
 version = 1.0.0
 author = Your name
 min_vicehook = 0.9.0   # an older ViceHook does not run the mod, and says why
+min_api = 2            # the vh.api level the mod needs (since 0.12.0); a ViceMenu with less does not run it
+repo = you/my-mod      # since 0.12.0: its GitHub repo; Mods > Check for newer versions compares its latest release
 ```
+
+A mod without `min_api` loads everywhere, as before.
 
 ## Values
 
@@ -93,18 +104,50 @@ vh.native("ENTITY::SET_ENTITY_HEADING", me, 1.57)
   - a boolean;
   - nothing for `void`.
 - **When it is an error:** when the running game has no handler for the native.
-- **Pointer arguments:** natives that take a pointer, typed `Any`, cannot be given one from Lua. Use the functions
-  below where they exist.
+- **Pointer arguments:** a native that takes a pointer, typed `Any`, gets a `vh.buffer` (below). The game writes into
+  it, and the mod reads it back.
+
+### `vh.native(id, ...)`
+
+Since 0.12.0. The same call by the native's 64-bit id, as in natives.h (`vh.native(0x6471F11FF69D8A77)` is
+`PLAYER::PLAYER_PED_ID`). An id natives.h has gets its types from there. Any other id gets each argument as it is: an
+integer, a number as a float, a boolean as 0 or 1, an entity, a vector, a buffer's address, nil as 0. Its result is
+the raw first cell, an integer.
+
+### `vh.buffer(size) -> buffer`
+
+Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's pointer argument.
+
+| Method | What it does |
+|---|---|
+| `buf:i32(offset)`, `buf:u32(offset)`, `buf:i64(offset)`, `buf:f32(offset)`, `buf:u8(offset)` | Reads a number at the byte offset. |
+| `buf:set_i32(offset, v)`, `set_u32`, `set_i64`, `set_f32`, `set_u8` | Writes one. |
+| `buf:entity(offset)`, `buf:vector(offset)` | Reads an entity (16 bytes) or a vector (three floats). |
+| `buf:string(offset)` | The text from the offset up to a 0 byte. |
+| `buf:size()` | Its size. |
+
+An offset past the end is an error. Natives that write more than the buffer holds overwrite memory and can crash the
+game: make it as big as the native needs.
+
+### The API level and hashes
+
+| Value or function | What it is |
+|---|---|
+| `vh.api` | The Lua API's level: 1 for ViceMenu 0.9.0 to 0.11.x, 2 since 0.12.0. It only grows. |
+| `vh.has(name) -> bool` | The function or value is there: `vh.has("draw.rect")`, `vh.has("store")`. For a mod that runs on older versions too. |
+| `vh.joaat(text) -> hash` | The game's hash of a text (lowercased first), as natives take it: `vh.joaat("banshee")` is `0xC1E908D2`. |
+| `vh.model_hash(name) -> hash` | The same, for a model name. |
 
 How much each native was checked is in natives.h, on the comment above it: verified in game, inferred, or a guide
 name. Natives that crash the game crash it from Lua too.
 
 ## Menu
 
-### `vh.page(title) -> page`
+### `vh.page(title, kind) -> page`
 
 A new page. The mod's first page is linked from **ViceMenu > Lua mods**, and its other pages are reached through links.
-Item labels are shown as they are.
+Item labels are shown as they are. With `kind` `"settings"` (since 0.12.0) the page is also linked on the Lua mods
+page, as `<mod>: settings`; `vh.settings` makes such a page.
 
 | Method | What it adds or does |
 |---|---|
@@ -151,6 +194,267 @@ Runs `fn()` when `key` is pressed while the menu is closed.
 Calls `fn()` every frame, after the menu's input. Keep it short. For work that need not run each frame, check
 `vh.ticks()` and return early.
 
+## Drawing
+
+Since 0.12.0. A mod draws on ViceHook's overlay, the layer the menu is drawn on. Coordinates are 0 to 1 of the
+game window, from the top left. Draw in a `vh.on_frame` function: what is drawn shows for one frame. Colours are
+integers `0xRRGGBBAA`, and alpha 0 draws nothing.
+
+| Function | What it draws |
+|---|---|
+| `vh.draw.rect(x, y, w, h, color)` | A filled box. |
+| `vh.draw.line(x1, y1, x2, y2, width, color)` | A line with flat ends. `width` is a fraction of the window's height. 0 is the thinnest line. |
+| `vh.draw.poly(points, color)` | A filled shape. `points` is a list `{x1, y1, x2, y2, ...}` of 3 to 64 points. |
+| `vh.draw.text(text, x, y, size, color, align, font)` | Text. `size` is its height as a fraction of the window's height. `align` is 0 left (the default), 1 centre or 2 right of `x`. `font` is 0 Segoe UI SemiBold (the default), 1 Impact, 2 to 4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia. |
+| `vh.draw.image(texture, x, y, w, h, opacity)` | A picture from `vh.texture`. `h` 0 or left out keeps the picture's shape. `opacity` is 0 to 1, 1 by default. |
+
+| Function | What it does |
+|---|---|
+| `vh.texture(name) -> id or nil` | Loads a PNG, JPEG, BMP or GIF from the mod's folder. The name follows the same rules as `vh.read_file`. Call it once, when the mod loads, and keep the id. nil when the file isn't there. |
+| `vh.text_width(text, size) -> w` | How wide `vh.draw.text` draws that text in font 0, as a fraction of the window's width. 0 until ViceHook has found the game window. Measure again after the window changes size. |
+
+- A wrong argument is an error: a colour that isn't an integer, a shape with fewer than 3 or more than 64 points, an
+  `align` or `font` out of range.
+- Lines, shapes and fonts 1 to 5 need ViceHook 0.11.0 or newer. Under an older `ViceHook.dll` they draw nothing.
+- [examples/hud](../examples/hud) draws a small HUD with a picture.
+
+## Input
+
+Since 0.12.0. Key names are the ones `vh.hotkey` takes (as in ViceMenu.ini): `W`, `F7`, `NUMPAD5`, `SPACE`, `0x10`
+for Shift, and so on. An unknown name is an error.
+
+| Function | What it does |
+|---|---|
+| `vh.key_down(key) -> bool` | The key is held now. It sees every key, also while the menu is open. |
+| `vh.key_pressed(key) -> bool` | The key went down since the frame before. True in one frame for each press. |
+| `vh.on_key(fn)` | `fn(key, down)` for every key that goes down (`down` true) or up, by its name, at the start of the next frame. Keys the menu is using (while it is open, or while the player types) are not passed on. Pad buttons come too, as `0xC3` and so on (winuser.h's `VK_GAMEPAD_*`). |
+| `vh.pad() -> table or nil` | The pad: `a`, `b`, `x`, `y`, `lb`, `rb`, `up`, `down`, `left`, `right`, `start`, `back`, `ls`, `rs` as booleans, the sticks `lx`, `ly`, `rx`, `ry` from -1 to 1 (up and right positive), the triggers `lt`, `rt` from 0 to 1, and `buttons`, the raw bits. Xbox pads, and PlayStation pads under larp. nil without a pad. |
+| `vh.mouse() -> table or nil` | The cursor: `x`, `y` in 0 to 1 of the game window (outside it they go past), `inside`, and `left`, `right`, `middle` held. nil while the game window is not in front. |
+| `vh.block_input(what)` | Keeps input from the game for this frame: `"keyboard"` (every key), `"pad"` (the d-pad, A and B), `"mouse"` (clicks and the wheel over the game's window; since 0.12.0) or one key by name. Call it every frame you need it. |
+
+- The game still gets a key a mod reads, unless the mod blocks it.
+- `vh.mouse()` still sees clicks kept from the game with `"mouse"`. A `vh.ui` window keeps clicks over it from the
+  game by itself.
+
+## Widgets
+
+Since 0.12.0. `vh.ui` draws a window of widgets with `vh.draw` and reads the mouse, the keys and the pad for it. Call
+`vh.ui.window` from `vh.on_frame`, every frame the window is shown, and the widgets inside its function. Each widget
+takes its value and returns the new one, so a mod keeps the values itself.
+
+```lua
+local s = {hud = true, speed = 1.0, name = "Player", weather = 1}
+vh.on_frame(function()
+  vh.ui.window("Settings", 0.05, 0.15, 0.30, function()
+    s.hud = vh.ui.checkbox("Show the HUD", s.hud)
+    s.speed = vh.ui.slider("Speed", s.speed, 0.5, 2.0, 0.1)
+    s.name = vh.ui.text_input("Name", s.name)
+    s.weather = vh.ui.list("Weather", {"Sunny", "Rain"}, s.weather)
+    if vh.ui.button("Reset") then s.speed = 1.0 end
+  end)
+end)
+```
+
+| Function | What it does |
+|---|---|
+| `vh.ui.window(title, x, y, width, fn) -> open` | A window with its top left at `x`, `y` (0 to 1 of the screen); `fn` draws its widgets. Dragging the title bar moves it. Returns false in the frame the player backs out (Escape, Backspace or B). |
+| `vh.ui.focus(title)` | Which window the keys and the pad steer; nil gives them back to the game. A click on a window gives it them too. The first window shown takes them when no window has them. |
+| `vh.ui.label(text, color)` | A line of text. It can't be highlighted. |
+| `vh.ui.button(text) -> used` | True in the frame it is used. |
+| `vh.ui.checkbox(text, on) -> on` | On and off. |
+| `vh.ui.slider(text, value, min, max, step) -> value` | A number from `min` to `max` in steps of `step` (a twentieth of the range when left out). Left and right move it a step; the mouse drags its bar. |
+| `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. |
+| `vh.ui.list(text, options, index) -> index` | `options` as rows under `text`; returns the index of the one picked. |
+
+- Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.
+  The pad: the d-pad, A and B. The mouse: a widget under it is highlighted and a click uses it.
+- While a window has the keys, the arrow keys, Enter, Escape, Backspace and the pad's d-pad, A and B don't reach the
+  game. Call `vh.ui.focus(nil)` when you hide it, so they do again.
+- [examples/settings-window](../examples/settings-window) is a whole settings window, with offline tests for all three
+  ways to use it. The Lua template's stand-in game draws the widgets into `fake.draws`.
+
+## Settings
+
+Since 0.12.0. `vh.settings(list, on_change)` makes the mod's settings page from one table, keeps the values with
+`vh.store` (its `settings` key) and returns them by key. ViceMenu lists the page on the Lua mods page as
+`<mod>: settings`.
+
+```lua
+local cfg = vh.settings({
+  {key = "hud", label = "Show the HUD", default = true},
+  {key = "speed", label = "Speed", default = 1.0, min = 0.5, max = 2.0, step = 0.5},
+  {key = "colour", label = "Colour", default = "Blue", options = {"Red", "Blue", "Green"}},
+  {key = "name", label = "Name", default = "Player"},
+}, function(key, value) vh.log(key .. " is now " .. tostring(value)) end)
+if cfg.hud then ... end
+```
+
+| Default | Item on the page |
+|---|---|
+| a boolean | ON/OFF |
+| a number, with `min`, `max` and `step` (a tenth of the range when left out) | a choice of every step |
+| any value, with `options` | a choice of the options |
+| a string | an item that opens the name page to type it |
+
+- A saved value that no longer fits (the wrong type, out of range, not an option) gives way to the default.
+- `on_change(key, value)` is called after each change, and the table returned has the new value by then.
+- A bad entry is an error, and no page is made.
+
+## Timers and waiting
+
+Since 0.12.0. Times are in milliseconds of real time (`vh.ticks()`), checked once a frame, so a timer runs in the
+first frame after it is due.
+
+| Function | What it does |
+|---|---|
+| `vh.after(ms, fn) -> id` | Runs `fn()` once, `ms` from now. 0 runs it in the next frame. |
+| `vh.every(ms, fn) -> id` | Runs `fn()` every `ms` (more than 0) until it is cancelled. A frame that comes late runs it once, not once for each time it missed. |
+| `vh.cancel(id) -> bool` | Stops a timer. false when there is no such timer, or it already ran. |
+| `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. |
+| `vh.game_time() -> ms` | The game's own clock (`GET_GAME_TIMER`), which stops while the game is paused. |
+
+A step-by-step job with `vh.wait`:
+
+```lua
+vh.page("Show"):action("Count down", function()
+  vh.after(0, function()
+    for i = 3, 1, -1 do
+      vh.notify(tostring(i))
+      vh.wait(1000)
+    end
+    vh.notify("Go!")
+  end)
+end)
+```
+
+- A mod has at most 1,000 timers.
+- An error in a timer's function turns the mod off, as an error anywhere else does. So does an endless loop: each
+  stretch between two waits counts as one call.
+- Reload Lua mods drops every timer and every waiting function.
+
+## Events
+
+Since 0.12.0. Mods, plugins and ViceHook share one event bus. An event has a name and a value.
+
+| Function | What it does |
+|---|---|
+| `vh.on(name, fn) -> id` | Calls `fn(name, value)` for each event of that name, or for every event with `"*"`. Events come at the start of the next frame. |
+| `vh.off(id) -> bool` | Stops one `vh.on`. false when there is no such id. |
+| `vh.emit(name, value) -> bool` | Sends an event to every mod and plugin. `value` goes as JSON (see `vh.json`), at most 32 KiB. A name is 1 to 128 letters, digits and `_ : . -`. |
+
+The game's events, from ViceHook:
+
+| Event | When | Value |
+|---|---|---|
+| `player_spawned` | a new player ped, or the player alive again | `{}` |
+| `player_died` | the player dies | `{}` |
+| `entered_vehicle`, `left_vehicle` | the player gets in or out of a vehicle | `{}` |
+| `wanted_changed` | the wanted level changes | `{level = 2, was = 0}` |
+| `mission_started`, `mission_ended` | a story mission starts or ends (the story flow is held while one runs). Game build 1.0.2.1 only | `{}` |
+| `save_started`, `save_done` | the free-roam autosave is written. A save from the pause menu is not seen | `{}` |
+| `menu_opened`, `menu_closed` | ViceMenu opens or closes | `{}` |
+| `mod_loaded` | a Lua mod loaded | `{mod = "<folder>"}` |
+| `mods_reloading` | Reload Lua mods starts. The mods that get it are plugins and the mods loaded after it | `{}` |
+
+- `ped_spawned` and `vehicle_spawned` are not there yet. They need a reliable way to see the game make a ped or a
+  vehicle.
+- A value that isn't JSON (a plugin may send any text) comes as the text.
+- An error in a handler turns the mod off, as anywhere else.
+
+```lua
+vh.on("wanted_changed", function(_, v)
+  if v.level > v.was then vh.notify("Wanted level " .. v.level) end
+end)
+vh.emit("mymod:ready", {version = 2})
+```
+
+## JSON
+
+Since 0.12.0.
+
+| Function | What it does |
+|---|---|
+| `vh.json.encode(value) -> text` | A Lua value as JSON. A table with keys 1 to n is a list, one with only string keys an object, and an empty table `[]`. Integers stay integers and other numbers keep a decimal point. It is an error for a function, a table with other keys or holes, nan or inf, or tables nested deeper than 64. |
+| `vh.json.decode(text) -> value` or `nil, why` | JSON as a Lua value. `null` becomes nil, so a list with a null in it has a hole. Bad JSON gives nil and the reason, never an error. |
+
+## Storage
+
+Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store.json` in its folder.
+
+| Function | What it does |
+|---|---|
+| `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. |
+| `vh.store.set(key, value)` | Keeps `value` (anything `vh.json.encode` takes) under `key` and writes the file. A copy is kept, so changing the table later doesn't change what is kept. |
+| `vh.store.delete(key)` | Removes the key and writes the file. |
+
+- A key is a string of 1 to 256 bytes. The whole store is at most 4 MB as JSON.
+- Each `set` and `delete` writes the file, through a temp file, so a crash leaves the old one. Don't call them every
+  frame.
+- A `store.json` that isn't a JSON object is renamed to `store.json.bad`, ViceHook.log says why, and the store starts
+  empty. The mod still loads.
+- Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
+
+## Game features
+
+Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUGINS.md says more about each).
+
+| Function | What it does |
+|---|---|
+| `vh.marker_add(pos, style) -> id or nil` | A marker of the mod's own on the map and minimap. `style` is `"waypoint"` (the default), `"friendly"`, `"objective"`, `"safehouse"` or a style hash. |
+| `vh.marker_add_for(entity, style) -> id or nil` | One that follows an entity. |
+| `vh.marker_move(id, pos)`, `vh.marker_remove(id)`, `vh.marker_name(id, label)` | Move, remove, or name one with a text label (its key, or its hash). A mod's markers go when it reloads or is turned off. |
+| `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to six), as `phoneAppAdd`. A mod's tiles go when it reloads or is turned off. |
+| `vh.flow_state() -> table or nil` | The story flow: `running`, `ticking` (false while a mission holds it), `busy`, `active` (how many nodes). nil when it can't be read. Game build 1.0.2.1. |
+| `vh.flow_active() -> {ids} or nil` | The active nodes' ids. |
+| `vh.flow(line) -> ok, text` | The console's `flow` command: `""` for the status, `"pass 0x1234ABCD"`, `"arm 0x1234ABCD"`, `"active 300"`. Build 1.0.2.1 only. |
+| `vh.hold_saves(ms) -> bits or nil` | Holds the game's own saves `ms` longer (call it every frame while they must wait). The bits say which saves wait. nil when ViceHook can't hold them. |
+| `vh.autosave_running() -> bool or nil` | The free-roam autosave is being written. nil when ViceHook can't tell. |
+| `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. |
+| `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
+| `vh.game_base() -> address` | Where the game's image starts in memory. |
+
+## Editing a mod while the game runs
+
+Since 0.12.0. ViceMenu looks at each mod's `.lua` files twice a second. When one changes, that mod alone loads again
+from its files. The others keep running.
+
+- When the edited files don't load (a syntax error, or an error while `main.lua` runs), the version that was running
+  keeps running. ViceHook.log and a notification say why. Nothing is tried again until the files change again.
+- `vh.keep(name, value)` keeps a value through a reload of the mod, also through Reload Lua mods, but not after the
+  game restarts. `vh.kept(name)` gives it back, or nil. The value is copied as `vh.json` would copy it.
+
+```lua
+local laps = vh.kept("laps") or 0
+vh.page("Laps"):action("Add a lap", function() laps = laps + 1 vh.keep("laps", laps) end)
+```
+
+## Modules and other mods
+
+Since 0.12.0.
+
+`require(name)` loads a module, once per mod, and gives what it returned (true when it returned nothing). It looks
+for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods, which every mod can use. Dots
+are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
+dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
+
+A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
+
+```lua
+-- in scripts\bank\main.lua
+vh.exports.deposit = function(amount) balance = balance + amount return balance end
+
+-- in scripts\shop\main.lua
+local bank = vh.import("bank")   -- nil when there is no such mod
+local now = bank.deposit(500)
+```
+
+- A call runs in the other mod's own Lua. Its arguments and results are copied as `vh.json` would copy them: a table
+  arrives as a copy, and a function can't be passed (that is an error).
+- An error in the other mod's function comes back as an error to the caller, with its message. The other mod stays
+  on.
+- Calling a mod that is off, or a name it doesn't export, is an error. `vh.exports.name = nil` takes one back.
+- [examples/exports](../examples/exports) has two mods that call each other.
+
 ## Messages and time
 
 | Function | What it does |
@@ -191,7 +495,7 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 The spawn functions return nil when the game refused the model. ViceHook.log says why. `vh.change_model` and
 `vh.back_to_own` return false when they can't. ViceMenu says why in a notification. Save first, because missions
 expect the player's own character. While the player is a model, the game's autosave waits. ViceMenu takes them back
-to their own character first, then the game saves. That guard covers `vh.change_model` only. A mod that calls
+to their own character first, then the game saves, then puts them back in the model. That guard covers `vh.change_model` only. A mod that calls
 `CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard. A save made then may load as the other
 lead.
 

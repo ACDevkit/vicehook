@@ -1,12 +1,14 @@
-// ViceHook's loader, for a layer with no mods folder of its own (larp, also known as CNF).
+// ViceHook's loader, for a layer with no mods loader of its own (GIMZZY's larp build; loader/LOADER.md).
 //
 // Built as xinput1_4.dll and placed beside the layer's program (larp: bin\, beside larp.exe). The program
 // imports xinput1_4.dll and Windows looks in the program's folder first, so this copy is loaded instead of
 // the system's. It does two things:
-//   1. hands every XInput call, by name or by ordinal, to the system's xinput1_4.dll, unchanged;
-//   2. loads ViceHook.dll from mods beside vodka.exe. For larp, it checks the package folder first,
-//      then the program folder. ViceHook finds the game and loads the .asi plugins beside it, as under
-//      VIctory. Without a ViceHook.dll there it only passes XInput through.
+//   1. hands the XInput functions programs use, by name or by ordinal, to the system's xinput1_4.dll, unchanged:
+//      the seven named ones and ordinals 100-104 and 108. The system's ordinals 1 and 109 are not exported here;
+//   2. loads ViceHook.dll from the mods folder beside the program's folder (larp's package folder) when one is
+//      there, else from the mods folder beside the program; under vodka.exe only from the one beside vodka.exe.
+//      ViceHook finds the game and loads the .asi plugins beside it, as under VIctory. Without a ViceHook.dll
+//      there it only passes XInput through.
 // It writes one line to ViceHookLoader.log in that mods folder. Taking the file away undoes it.
 #include <windows.h>
 #include <share.h>

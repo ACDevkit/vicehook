@@ -216,7 +216,70 @@ inline bool bindable(int vk, int console, int reload) {
     }
 }
 
-struct Hotkey { int vk; std::string id; };  // id: the menu item's English label
+// A hotkey: a key with Ctrl, Shift or Alt held (MODS, CH_ bits), or a pad combo (PAD: two or more buttons held
+// together, bits of kPadButtons; vk 0). WHEN: 0 anywhere, 1 on foot, 2 in a vehicle. id: the menu item's English label.
+enum { CH_CTRL = 1, CH_SHIFT = 2, CH_ALT = 4 };
+struct Hotkey { int vk; std::string id; int mods = 0, pad = 0, when = 0; };
+inline const char* const kWhen[3] = {"anywhere", "on foot", "in a vehicle"};
+inline const char* const kWhenIni[3] = {"", " ON FOOT", " IN VEHICLE"};
+
+struct PadButton { const char* name; int vk; };
+inline const PadButton kPadButtons[] = {
+    {"LB", VK_GAMEPAD_LEFT_SHOULDER}, {"RB", VK_GAMEPAD_RIGHT_SHOULDER},  // first: a combo reads LB+A
+    {"A", VK_GAMEPAD_A}, {"B", VK_GAMEPAD_B}, {"X", VK_GAMEPAD_X}, {"Y", VK_GAMEPAD_Y}, {"UP", VK_GAMEPAD_DPAD_UP},
+    {"DOWN", VK_GAMEPAD_DPAD_DOWN}, {"LEFT", VK_GAMEPAD_DPAD_LEFT}, {"RIGHT", VK_GAMEPAD_DPAD_RIGHT},
+    {"START", VK_GAMEPAD_MENU}, {"BACK", VK_GAMEPAD_VIEW}, {"LS", VK_GAMEPAD_LEFT_THUMBSTICK_BUTTON},
+    {"RS", VK_GAMEPAD_RIGHT_THUMBSTICK_BUTTON}};
+inline int padBit(int vk) {
+    for (int i = 0; i < static_cast<int>(std::size(kPadButtons)); i++)
+        if (kPadButtons[i].vk == vk) return 1 << i;
+    return 0;
+}
+inline int bitCount(int m) { int n = 0; for (; m; m &= m - 1) n++; return n; }
+
+// A hotkey's keys: "CTRL+SHIFT+F5" or "PAD LB+A" for ViceMenu.ini; "Ctrl+Shift+F5" or "LB+A" (LABEL) for the screen.
+inline std::string chordName(const Hotkey& h, bool label) {
+    std::string s;
+    if (h.pad) {
+        for (int i = 0; i < static_cast<int>(std::size(kPadButtons)); i++)
+            if (h.pad & (1 << i)) s += (s.empty() ? (label ? "" : "PAD ") : "+") + std::string(kPadButtons[i].name);
+        return s;
+    }
+    if (h.mods & CH_CTRL) s += label ? "Ctrl+" : "CTRL+";
+    if (h.mods & CH_SHIFT) s += label ? "Shift+" : "SHIFT+";
+    if (h.mods & CH_ALT) s += label ? "Alt+" : "ALT+";
+    return s + (label ? vkLabel(h.vk) : vkName(h.vk));
+}
+// A [hotkeys] line's key back into H's keys and condition: "F5", "CTRL+F5 ON FOOT", "PAD LB+A IN VEHICLE".
+inline bool parseChord(std::string s, Hotkey& h) {
+    for (auto& c : s) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+    h.vk = h.mods = h.pad = h.when = 0;
+    for (int w = 1; w < 3; w++) {
+        const size_t n = strlen(kWhenIni[w]);
+        if (s.size() > n && s.compare(s.size() - n, n, kWhenIni[w]) == 0) h.when = w, s.resize(s.size() - n);
+    }
+    const bool pad = s.rfind("PAD ", 0) == 0;
+    if (pad) s = s.substr(4);
+    for (size_t at = 0; at <= s.size();) {
+        size_t plus = s.find('+', at);
+        const std::string part = s.substr(at, plus == std::string::npos ? std::string::npos : plus - at);
+        at = plus == std::string::npos ? s.size() + 1 : plus + 1;
+        if (pad) {
+            int bit = 0;
+            for (int i = 0; i < static_cast<int>(std::size(kPadButtons)); i++)
+                if (part == kPadButtons[i].name) bit = 1 << i;
+            if (!bit) return false;
+            h.pad |= bit;
+        } else if (plus != std::string::npos) {
+            const int m = part == "CTRL" ? CH_CTRL : part == "SHIFT" ? CH_SHIFT : part == "ALT" ? CH_ALT : 0;
+            if (!m) return false;
+            h.mods |= m;
+        } else if (!(h.vk = vkFromName(part))) return false;
+    }
+    return pad ? bitCount(h.pad) >= 2 : h.vk != 0;
+}
+inline bool sameKeys(const Hotkey& a, const Hotkey& b) { return a.vk == b.vk && a.mods == b.mods && a.pad == b.pad; }
+inline bool sameTime(int a, int b) { return a == 0 || b == 0 || a == b; }
 
 struct Bindings {
     int key[K_COUNT][2];
@@ -228,7 +291,8 @@ struct Bindings {
     // The menu keys back to the defaults; a hotkey on one of those keys is dropped.
     void resetKeys() {
         reset();
-        hot.erase(std::remove_if(hot.begin(), hot.end(), [&](const Hotkey& h) { return menuKey(h.vk) != K_NONE; }), hot.end());
+        hot.erase(std::remove_if(hot.begin(), hot.end(), [&](const Hotkey& h) { return !h.mods && !h.pad && menuKey(h.vk) != K_NONE; }),
+                  hot.end());
     }
 
     int menuKey(int vk) const {
@@ -236,10 +300,18 @@ struct Bindings {
             if (vk && (key[k][0] == vk || key[k][1] == vk)) return k;
         return K_NONE;
     }
-    const Hotkey* hotkey(int vk) const {
+    // The hotkey on these keys that works WHEN (1 on foot, 2 in a vehicle; -1: any of them).
+    const Hotkey* hotkey(int vk, int mods = 0, int pad = 0, int when = -1) const {
+        const Hotkey keys{vk, "", mods, pad};
         for (auto& h : hot)
-            if (h.vk == vk) return &h;
+            if (sameKeys(h, keys) && (when < 0 || sameTime(h.when, when))) return &h;
         return nullptr;
+    }
+    // What pressing VK with MODS held runs: the hotkey on exactly those keys, else the plain key's (Shift held to
+    // sprint still runs F5's). WHEN as hotkey's.
+    const Hotkey* match(int vk, int mods, int pad, int when) const {
+        const Hotkey* h = hotkey(vk, mods, pad, when);
+        return h || pad || !mods ? h : hotkey(vk, 0, 0, when);
     }
     const Hotkey* hotkeyFor(const std::string& id) const {
         for (auto& h : hot)
@@ -248,24 +320,38 @@ struct Bindings {
     }
 
     // Why VK can't be menu key K (its first or second key), or the hotkey of item ID (k == K_NONE): "" when it can.
-    std::string conflict(int vk, int k, const std::string& id) const {
-        if (!bindable(vk, hookKey[0], hookKey[1])) return "that key can't be bound";
-        for (int o = K_OPEN; o < K_COUNT; o++)
-            if (o != k && (key[o][0] == vk || key[o][1] == vk)) return std::string("already the menu key ") + kKeyTitle[o];
+    // A hotkey's keys can be a chord (MODS, PAD) and work only WHEN: a menu key clashes only with a plain key, and
+    // two hotkeys only when one works at a time the other does.
+    std::string conflict(int vk, int k, const std::string& id, int mods = 0, int pad = 0, int when = 0) const {
+        if (pad) {
+            if (bitCount(pad) < 2) return "hold two or more buttons";
+            const int open = padBit(VK_GAMEPAD_RIGHT_SHOULDER) | padBit(VK_GAMEPAD_DPAD_RIGHT);
+            if ((pad & open) == open) return "RB + d-pad right opens the menu";
+        } else {
+            if (!bindable(vk, hookKey[0], hookKey[1])) return "that key can't be bound";
+            for (int o = K_OPEN; o < K_COUNT && !mods; o++)
+                if (o != k && (key[o][0] == vk || key[o][1] == vk)) return std::string("already the menu key ") + kKeyTitle[o];
+        }
+        const Hotkey keys{vk, "", mods, pad};
         for (auto& h : hot)
-            if (h.vk == vk && (k != K_NONE || h.id != id)) return "already the hotkey of " + h.id;
+            if (sameKeys(h, keys) && sameTime(h.when, when) && (k != K_NONE || h.id != id)) return "already the hotkey of " + h.id;
         return "";
     }
 
     // Sets the hotkey of ID (vk 0 removes it); false, with WHY, when the key is taken.
-    bool setHotkey(const std::string& id, int vk, std::string* why) {
-        if (vk) {
-            std::string c = conflict(vk, K_NONE, id);
+    bool setHotkey(const std::string& id, int vk, std::string* why, int mods = 0, int pad = 0, int when = 0) {
+        if (vk || pad) {
+            std::string c = conflict(vk, K_NONE, id, mods, pad, when);
             if (!c.empty()) { if (why) *why = c; return false; }
         }
         hot.erase(std::remove_if(hot.begin(), hot.end(), [&](const Hotkey& h) { return h.id == id; }), hot.end());
-        if (vk) hot.push_back({vk, id});
+        if (vk || pad) hot.push_back({pad ? 0 : vk, id, pad ? 0 : mods, pad, when});
         return true;
+    }
+    // When the hotkey of ID works: 0 anywhere, 1 on foot, 2 in a vehicle; false, with WHY, when that clashes.
+    bool setWhen(const std::string& id, int when, std::string* why) {
+        const Hotkey* h = hotkeyFor(id);
+        return h && setHotkey(id, h->vk, why, h->mods, h->pad, when);
     }
 
     bool setMenuKey(int k, int slot, int vk, std::string* why) {
@@ -295,8 +381,8 @@ struct Bindings {
         hookKey[0] = hookKey[1] = 0;
         for (auto& r : ini.rows) {
             if (r.section != "hotkeys") continue;
-            int vk = vkFromName(r.key);
-            if (!vk || r.value.empty() || !setHotkey(r.value, vk, nullptr)) (*bad)++;
+            Hotkey h;
+            if (!parseChord(r.key, h) || r.value.empty() || !setHotkey(r.value, h.vk, nullptr, h.mods, h.pad, h.when)) (*bad)++;
         }
         hookKey[0] = hook[0], hookKey[1] = hook[1];
     }
@@ -305,18 +391,20 @@ struct Bindings {
             ini.set("keys", kKeyIni[k], vkName(key[k][0]));
             ini.set("keys", std::string(kKeyIni[k]) + "2", key[k][1] ? vkName(key[k][1]) : "none");
         }
-        for (auto& h : hot) ini.set("hotkeys", vkName(h.vk), h.id);
+        for (auto& h : hot) ini.set("hotkeys", chordName(h, false) + kWhenIni[h.when], h.id);
     }
 };
 
 // Where a key goes. Menu open: its keys work the menu and are kept from the game, hotkeys wait. Menu closed: the game
 // gets every key; the open key opens the menu, and a hotkey acts.
+// MODS: Ctrl, Shift and Alt held with the key; a hotkey with them wins over the open key.
 struct Route { int menuKey; const Hotkey* hot; bool keepFromGame; };
-inline Route route(const Bindings& b, int vk, bool menuOpen) {
+inline Route route(const Bindings& b, int vk, bool menuOpen, int mods = 0) {
     int k = b.menuKey(vk);
     if (menuOpen) return {k, nullptr, k != K_NONE};
+    if (mods && b.hotkey(vk, mods)) return {K_NONE, b.hotkey(vk, mods), false};
     if (k == K_OPEN) return {K_OPEN, nullptr, false};
-    return {K_NONE, b.hotkey(vk), false};
+    return {K_NONE, b.match(vk, mods, 0, -1), false};
 }
 
 // A numpad key is a menu key, and NumLock is off: the numpad then sends the arrows (and Num 0 Insert), so the menu
@@ -385,6 +473,89 @@ inline bool matchesQuery(const char* name, const std::string& query) {
     }
     return any;
 }
+// Favourite options, by the English names hotkeys use: "|" between them in ViceMenu.ini's [favourites] items.
+// Empty names and repeats are dropped, and at most CAP are kept.
+inline std::vector<std::string> splitNames(const std::string& s, size_t cap) {
+    std::vector<std::string> out;
+    size_t at = 0;
+    while (at <= s.size() && out.size() < cap) {
+        size_t bar = s.find('|', at);
+        std::string n = s.substr(at, bar == std::string::npos ? std::string::npos : bar - at);
+        n.erase(0, n.find_first_not_of(' '));
+        n.erase(n.find_last_not_of(' ') + 1);
+        if (!n.empty() && std::find(out.begin(), out.end(), n) == out.end()) out.push_back(n);
+        if (bar == std::string::npos) break;
+        at = bar + 1;
+    }
+    return out;
+}
+inline std::vector<std::string> splitNames(const std::string* s, size_t cap) {  // Ini::get's answer, null when none
+    return s ? splitNames(*s, cap) : std::vector<std::string>{};
+}
+inline std::string joinNames(const std::vector<std::string>& names) {
+    std::string s;
+    for (auto& n : names) s += (s.empty() ? "" : "|") + n;
+    return s;
+}
+// The menu's rows on screen. menuRowAt: the row under height Y (rows start at TOP, ROW high, FIRST shown first, SHOWN of
+// them), -1 for none. menuFirstRow: the row shown first, WANTED by the mouse's scrolling (-1: none, the cursor centred);
+// a cursor the keys moved out of view centres it again.
+inline int menuRowAt(float y, float top, float row, int first, int shown) {
+    if (y < top || row <= 0) return -1;
+    const int i = static_cast<int>((y - top) / row);
+    return i < shown ? first + i : -1;
+}
+inline int menuFirstRow(int wanted, int cur, int n, int rows) {
+    if (n <= rows) return 0;
+    int first = wanted >= 0 && cur >= wanted && cur < wanted + rows ? wanted : cur - rows / 2;
+    return std::max(0, std::min(first, n - rows));
+}
+// A language file (lang/<code>.txt, or ViceMenu-lang\<code>.txt beside ViceMenu.asi): "# key: value" header lines
+// (language, code, machine-made), then the English text, a tab and the translation on each line. False without a
+// language name and a code; BAD counts lines without exactly one tab.
+struct Language {
+    std::string name, code;
+    bool machine = false;
+    std::map<std::string, std::string> text;  // English -> translation
+};
+inline bool parseLanguage(const std::string& file, Language& out, int* bad = nullptr) {
+    out = {};
+    int wrong = 0;
+    size_t at = 0;
+    if (file.compare(0, 3, "\xEF\xBB\xBF") == 0) at = 3;  // a byte-order mark from Notepad
+    while (at < file.size()) {
+        size_t end = file.find('\n', at);
+        std::string line = file.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        at = end == std::string::npos ? file.size() : end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        if (line[0] == '#') {
+            size_t colon = line.find(':');
+            if (colon == std::string::npos) continue;
+            std::string k = line.substr(1, colon - 1), v = line.substr(colon + 1);
+            k.erase(0, k.find_first_not_of(' ')), k.erase(k.find_last_not_of(' ') + 1);
+            v.erase(0, v.find_first_not_of(' ')), v.erase(v.find_last_not_of(' ') + 1);
+            if (k == "language") out.name = v;
+            else if (k == "code") out.code = v;
+            else if (k == "machine-made") out.machine = v == "yes";
+            continue;
+        }
+        size_t tab = line.find('\t');
+        if (tab == std::string::npos || line.find('\t', tab + 1) != std::string::npos || tab + 1 == line.size()) {
+            wrong++;
+            continue;
+        }
+        out.text[line.substr(0, tab)] = line.substr(tab + 1);
+    }
+    if (bad) *bad = wrong;
+    return !out.name.empty() && !out.code.empty();
+}
+
+// Search over the menu's options: every word of the query is in "page label", in the shown language or in English.
+inline bool matchesItem(const std::string& page, const std::string& label, const std::string& english,
+                        const std::string& query) {
+    return matchesQuery((page + " " + label).c_str(), query) || (!english.empty() && matchesQuery((page + " " + english).c_str(), query));
+}
 
 // The character a key types into the search field: model names are lower case, digits and underscores.
 inline char searchChar(int vk) {
@@ -397,7 +568,7 @@ inline char searchChar(int vk) {
 
 // Only static catalogue names or keys become filenames. The same key can occur on several pages.
 struct Preview {
-    enum Kind { None, Vehicle, Prop, Weapon } kind = None;
+    enum Kind { None, Vehicle, Prop, Weapon, Rim } kind = None;
     uint64_t key = 0;
     const char* model = nullptr;
 
@@ -422,7 +593,7 @@ class PreviewCache {
 
 public:
     template <typename Load> int texture(const Preview& p, Load load) {
-        if (p.kind == Preview::None) return -1;
+        if (p.kind == Preview::None || p.kind == Preview::Rim) return -1;  // rims only have in-game pictures
         auto [it, first] = ids.try_emplace(std::make_pair(p.kind, p.key), -1);
         if (first) {
             const std::string stem = p.stem();

@@ -989,7 +989,9 @@ std::string storyCash() {
     return call(thread, cheat, kCashBody, {obj, 1}, &ret, 1);
 }
 
+// The story exports run the game's script VM and share this file's statics with the tick: script thread only.
 VH_API BOOL addStoryCash() {
+    if (!onScriptThread()) return vhLog("addStoryCash: refused off the script thread"), FALSE;
     std::string e = storyCash();
     if (!e.empty()) vhLog("addStoryCash: %s", e.c_str());
     return e.empty() ? TRUE : FALSE;
@@ -998,6 +1000,10 @@ VH_API BOOL addStoryCash() {
 // The console's `flow` command for plugins: LINE is what follows "flow" ("" for the status, "active 300", "pass
 // 0x1234ABCD"). The output lines go into OUT ('\n' between them, cut to CAP); returns 1 when no line is an error.
 VH_API int flowRun(const char* line, char* out, int cap) {
+    if (!onScriptThread()) {
+        if (out && cap > 0) snprintf(out, cap, "refused: flowRun is for the script thread");
+        return 0;
+    }
     std::vector<std::string> t{"flow"};
     std::string cur;
     for (const char* p = line ? line : ""; ; p++) {
@@ -1019,6 +1025,7 @@ VH_API BOOL getFlowState(VhFlow* out) {
     static std::string last;
     if (!out) return FALSE;
     *out = {};
+    if (!onScriptThread()) return FALSE;
     Flow f;
     uint64_t ctl = 0;
     std::string why = storyFlow(f, &ctl);
@@ -1034,6 +1041,7 @@ VH_API BOOL setFlowRunning(BOOL run) {
     // StopFlow clears the runner's ticking byte too (seen in game 2026-12-14), so a start after our own stop would look
     // like a start under a mission: this says we stopped a ticking flow. Gone once the flow is seen running again.
     static bool stoppedHere;
+    if (!onScriptThread()) return FALSE;
     Flow f;
     uint64_t ctl = 0;
     std::string why = storyFlow(f, &ctl);
@@ -1056,7 +1064,7 @@ VH_API BOOL setFlowRunning(BOOL run) {
 VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     static std::string last;
     Flow f;
-    if (exportFailed(last, "getFlowActiveNodes", storyFlow(f, nullptr))) return -1;
+    if (!onScriptThread() || exportFailed(last, "getFlowActiveNodes", storyFlow(f, nullptr))) return -1;
     std::vector<Active> act = activeNodes(f);
     for (int i = 0; out && i < cap && i < static_cast<int>(act.size()); i++) out[i] = act[i].node;
     return static_cast<int>(act.size());

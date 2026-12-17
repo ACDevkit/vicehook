@@ -333,15 +333,20 @@ int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
 }
 }  // namespace
 
-VH_API int mapMarkerAdd(Vector3 pos, uint32_t style) { return markerAdd("mapMarkerAdd", pos, style, Entity{}); }
+// Off the script thread they return 0/FALSE: the natives would be refused, and g_markers is the script thread's.
+VH_API int mapMarkerAdd(Vector3 pos, uint32_t style) {
+    if (!scriptCanCall()) return 0;
+    return markerAdd("mapMarkerAdd", pos, style, Entity{});
+}
 
 VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style) {
     Vector3 pos;
-    if (!entity.valid() || !entityAt(entity, &pos)) return 0;
+    if (!scriptCanCall() || !entity.valid() || !entityAt(entity, &pos)) return 0;
     return markerAdd("mapMarkerAddForEntity", pos, style, entity);
 }
 
 VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
+    if (!scriptCanCall()) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end()) return FALSE;
     it->on = Entity{};  // it stays where the caller puts it
@@ -352,7 +357,7 @@ VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
 // docs/game-ui-framework.md there), seen working here on 2026-12-15. Its neighbour for a marker's colour
 // (0xB8122E322D15FD34: id, on, colour) returned false for four styles and changed nothing, so there is no colour.
 VH_API BOOL mapMarkerName(int id, uint32_t label) {
-    if (!label || markerFind(id) == g_markers.end()) return FALSE;
+    if (!scriptCanCall() || !label || markerFind(id) == g_markers.end()) return FALSE;
     nativeInit(kBlipLabel);
     nativePush64(static_cast<uint32_t>(id)), nativePush64(label);
     nativeCall();
@@ -360,6 +365,7 @@ VH_API BOOL mapMarkerName(int id, uint32_t label) {
 }
 
 VH_API BOOL mapMarkerRemove(int id) {
+    if (!scriptCanCall()) return FALSE;
     auto it = markerFind(id);
     if (it == g_markers.end() || !markerGone(id)) return FALSE;  // one the game kept stays ours, for the reload
     g_markers.erase(it);

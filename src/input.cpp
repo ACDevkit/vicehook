@@ -32,9 +32,9 @@ PadFn g_pad;                     // the original XInputGetState, or null without
 
 std::atomic<uint32_t> g_block;
 std::atomic<ULONGLONG> g_blockAt;
-uint32_t g_blockNext;  // asked during the current tick
+std::atomic<uint32_t> g_blockNext;  // asked during the current tick (from any thread)
 std::atomic<uint64_t> g_keyBlock[4];  // blockGameKey: one bit per virtual key, for this tick
-uint64_t g_keyBlockNext[4];
+std::atomic<uint64_t> g_keyBlockNext[4];
 
 constexpr WORD kPadNav = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT |
                          XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B;
@@ -119,6 +119,11 @@ struct SdlSeen {
     std::atomic<ULONGLONG> at;  // GetTickCount64 of the layer's last read
 };
 SdlSeen g_sdlSeen[kSdlMax];  // static storage: all zero at start
+int g_sdlKind[kSdlMax];      // script thread: VH_PAD_PLAYSTATION or VH_PAD_OTHER for each slot's pad, 0 not asked yet
+void* g_sdlKindOf[kSdlMax];  // the pad g_sdlKind is for
+using SdlTypeFn = int(__cdecl*)(void*);
+SdlTypeFn g_sdlType;         // SDL_GetGamepadType, when SDL3.dll has it
+int g_padKind;               // getPadKind: the kind of the pad used last
 bool g_sdlLive[kSdlMax];     // script thread only: for the log
 
 SdlSeen* sdlSlot(void* pad, ULONGLONG now) {
@@ -174,6 +179,7 @@ void sdlFind(ULONGLONG now) {
     g_sdlMod = m;
     void* button = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadButton"));
     void* axis = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+    g_sdlType = reinterpret_cast<SdlTypeFn>(GetProcAddress(m, "SDL_GetGamepadType"));
     // MinHook still holds the old hooks. One at the same address is dropped first (it writes back the original
     // bytes, which a fresh copy already has); one elsewhere is left alone, as its memory is no longer SDL's.
     for (int i = 0; i < 2; i++)
@@ -253,6 +259,8 @@ void pollPadsNow(ULONGLONG now) {
                 spread += 500;
             } else {
                 merge(g_padState[i].Gamepad);
+                const XINPUT_GAMEPAD& x = g_padState[i].Gamepad;
+                if (x.wButtons || x.bLeftTrigger > 30 || x.bRightTrigger > 30 || !g_padKind) g_padKind = VH_PAD_XBOX;
             }
         }
     sdlFind(now);
@@ -276,10 +284,71 @@ void pollPadsNow(ULONGLONG now) {
         g.bLeftTrigger = trigger(s.axes[kSdlLeftTrigger].load(std::memory_order_relaxed));
         g.bRightTrigger = trigger(s.axes[kSdlRightTrigger].load(std::memory_order_relaxed));
         merge(g);
+        void* pad = s.pad.load(std::memory_order_relaxed);
+        if (g_sdlKindOf[i] != pad) {  // SDL_GamepadType: 4 to 6 are PlayStation 3, 4 and 5 pads
+            const int t = g_sdlType ? g_sdlType(pad) : 0;
+            g_sdlKind[i] = t >= 4 && t <= 6 ? VH_PAD_PLAYSTATION : VH_PAD_OTHER;
+            g_sdlKindOf[i] = pad;
+        }
+        if (bits || !g_padKind) g_padKind = g_sdlKind[i];
     }
 }
 
+
+// ---- The mouse: a low-level hook on a thread of its own, with its own message loop (Windows drops a hook whose thread
+// doesn't answer in time). It keeps the buttons and the wheel for getMouseState, and eats clicks and wheel turns over
+// the game's window while a plugin blocks the mouse (blockGameInput(VH_BLOCK_MOUSE)), so the game doesn't get them.
+std::atomic<uint32_t> g_mouseButtons;  // bit 0 left, 1 right, 2 middle: held now
+std::atomic<int32_t> g_mouseWheel;     // a running total in WHEEL_DELTA units (120 a notch)
+uint32_t g_gameSaw;                    // the buttons whose press the game got: their release always reaches it
+bool overGameWindow(POINT pt) {
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    RECT cr{};
+    if (pid != GetCurrentProcessId() || !GetClientRect(fg, &cr) || !ScreenToClient(fg, &pt)) return false;
+    return pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
+}
+bool (*g_overGame)(POINT) = overGameWindow;  // a test puts its own here
+LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
+    if (code != HC_ACTION) return CallNextHookEx(nullptr, code, msg, l);
+    const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
+    uint32_t bit = 0;
+    bool down = false;
+    switch (msg) {
+        case WM_LBUTTONDOWN: down = true; [[fallthrough]];
+        case WM_LBUTTONUP: bit = 1; break;
+        case WM_RBUTTONDOWN: down = true; [[fallthrough]];
+        case WM_RBUTTONUP: bit = 2; break;
+        case WM_MBUTTONDOWN: down = true; [[fallthrough]];
+        case WM_MBUTTONUP: bit = 4; break;
+    }
+    if (bit) down ? g_mouseButtons.fetch_or(bit) : g_mouseButtons.fetch_and(~bit);
+    if (msg == WM_MOUSEWHEEL) g_mouseWheel += static_cast<short>(HIWORD(m->mouseData));
+    if (!bit && msg != WM_MOUSEWHEEL) return CallNextHookEx(nullptr, code, msg, l);
+    const bool eat = blocked(VH_BLOCK_MOUSE) && !stoodDown() && g_overGame(m->pt) && !(bit && !down && (g_gameSaw & bit));
+    if (eat) return 1;
+    if (bit) g_gameSaw = down ? g_gameSaw | bit : g_gameSaw & ~bit;
+    return CallNextHookEx(nullptr, code, msg, l);
+}
+DWORD WINAPI mouseThread(void*) {
+    HHOOK h = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nullptr), 0);
+    if (!h) return vhLog("input: no mouse hook (error %lu): the mouse can't be kept from the game", GetLastError()), 0;
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+    UnhookWindowsHookEx(h);
+    return 0;
+}
 }  // namespace
+
+// For selftest: the hook's message handling without a real mouse, and where the game's window is
+LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT)) {
+    auto was = g_overGame;
+    g_overGame = over;
+    LRESULT r = mouseProc(HC_ACTION, msg, reinterpret_cast<LPARAM>(m));
+    g_overGame = was;
+    return r;
+}
 
 void inputStart() {
     if (!hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState")),
@@ -293,6 +362,30 @@ void inputStart() {
         vhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
     }
     sdlFind(GetTickCount64());
+    if (HANDLE t = CreateThread(nullptr, 0, mouseThread, nullptr, 0, nullptr)) CloseHandle(t);
+}
+
+VH_API int getPadKind() {
+    if (!onScriptThread()) return 0;  // pollPads may hook SDL: the tick's job, as getPadState
+    pollPads();
+    return g_padKind;
+}
+
+VH_API BOOL getMouseState(VhMouse* out) {
+    if (!out || out->size < sizeof(VhMouse)) return FALSE;
+    out->buttons = g_mouseButtons, out->wheel = g_mouseWheel;
+    out->x = out->y = 0, out->inside = FALSE;
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    RECT cr{};
+    POINT p{};
+    if (pid != GetCurrentProcessId() || !GetClientRect(fg, &cr) || cr.right <= 0 || cr.bottom <= 0 || !GetCursorPos(&p) ||
+        !ScreenToClient(fg, &p))
+        return FALSE;
+    out->x = static_cast<float>(p.x) / cr.right, out->y = static_cast<float>(p.y) / cr.bottom;
+    out->inside = p.x >= 0 && p.y >= 0 && p.x < cr.right && p.y < cr.bottom;
+    return TRUE;
 }
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
@@ -320,20 +413,20 @@ PerfStat inputPerfTake() {
 }
 
 void inputEndFrame() {
-    g_block = g_blockNext;
-    for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i], g_keyBlockNext[i] = 0;
+    g_block = g_blockNext.exchange(0);
+    for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i].exchange(0);
     g_blockAt = GetTickCount64();
-    g_blockNext = 0;
 }
 
-VH_API void blockGameInput(uint32_t what) { g_blockNext |= what; }
+VH_API void blockGameInput(uint32_t what) { g_blockNext.fetch_or(what); }
 
 VH_API void blockGameKey(int vk) {
-    if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6] |= 1ull << (vk & 63);
+    if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6].fetch_or(1ull << (vk & 63));
 }
 
 VH_API BOOL getPadState(VhPad* out) {
     if (!out) return FALSE;
+    if (!onScriptThread()) return memset(out, 0, sizeof(*out)), FALSE;  // pollPads may hook SDL: the tick's job
     pollPads();
     memcpy(out, &g_merged, sizeof(*out));
     return g_anyPad ? TRUE : FALSE;

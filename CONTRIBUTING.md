@@ -11,12 +11,14 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser, tracer, fault cutoff, key blocking; with the exe: the native scan and engine patterns
 build\Release\settingstest.exe                                    # ViceMenu.ini, keys and hotkeys, key routing, search, clipboard
+build\Release\picturetest.exe                                     # preview keys and fallbacks, no game files needed
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
 build\Release\dirtytest.exe                                       # the overlay's changed-part repaints
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
 build\Release\oldhost.exe                                         # ViceMenu under an older ViceHook.dll or another project's build
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release   # the installer, on made-up mods folders
+build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll   # the optional loader
 cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64   # the C++ template builds as it is
 cmake --build template/build --config Release
 cd template-lua && ..\build\Release\lua.exe tools/test.lua && cd ..   # the Lua template's tests
@@ -28,6 +30,9 @@ CI runs the same things on every push and pull request. It builds `template/` to
 gets checked in game with ViceMenu's self-test. Put an empty `ViceMenu.selftest` file next to `ViceMenu.asi`. It logs
 PASS/FAIL lines to `ViceHook.log` ([docs/BUILDING.md](docs/BUILDING.md#vicemenus-self-test)). Say in the pull request
 what you ran in game, and on which layer and build.
+
+Releases are built by GitHub Actions from the tag (`.github/workflows/release.yml`), and every file is attested.
+On a PC, `tools/release.ps1 X.Y.Z` is a dry run of the same build, and its files are never shipped.
 
 A build names the commit it was made from (`getHookBuild`, and the first line of `ViceHook.log`). The commit is
 taken when CMake configures. So configure again before a build you hand out.
@@ -52,7 +57,9 @@ commit per release. Change them here, never in their repos. These files are copi
 they differ:
 
 - `sdk/inc/*.h` and `template/SDK/inc/*.h`
-- `tools/natives.lua`, `template-lua/tools/natives.lua` and `examples/garage/tools/natives.lua`
+- `tools/natives.lua`, `template-lua/tools/natives.lua` and `examples/garage/tools/natives.lua`;
+- `tools/vh.d.lua`, `template-lua/tools/vh.d.lua` and `examples/garage/tools/vh.d.lua` (all made by
+  `tools/luanatives.py` from `tools/vh-api.d.lua`: change that file when a `vh` function is added)
 - `template-lua/tools/fake-game.lua` and `examples/garage/tools/fake-game.lua`
 - `data/LICENSE-nativedb` and `template/SDK/LICENSE-nativedb`
 
@@ -67,6 +74,9 @@ name or hash. The CMake target `nativedb_page` runs it, so building needs Python
 
 ## Pull requests
 
+For anything bigger than a fix, ask in the [Discord server](https://discord.gg/JMUHz5CDF3) first. Someone may already
+be on it, or it may fit better as a plugin or a Lua mod.
+
 I use an AI coding agent for a lot of this project. Pull requests made with one are fine. Say
 so in the PR, and test it in the game first.
 
@@ -78,8 +88,8 @@ so in the PR, and test it in the game first.
   say since which version, so plugins for older builds can look them up with `GetProcAddress`.
 - Don't make a call from the script thread that can wait on a lock the layer holds. SDL's joystick lock is one. The
   game's watchdog ends the game when its frame waits on the script thread.
-- Menu texts go through `tr()` / `notifyf()` as whole sentences, not pieces glued together. Each one gets an entry
-  in `menu/lang_zh.h`, and `tools/langcheck.py` checks it. Log lines stay English.
+- Menu texts go through `tr()` / `notifyf()` as whole sentences, not pieces glued together. Each one gets a line
+  in every file in `lang/` (`python tools/langcheck.py --missing` lists them), and `tools/langcheck.py` checks it. Log lines stay English.
 - Hotkeys name an item by its English label (`Item::id`). Renaming a toggle or action breaks the hotkeys users gave
   it. Items whose page is built again with other items get no id. That's the garage and the missions on offer.
 - No fixed addresses. An engine function or global that isn't a native goes in the table in `src/patterns.cpp`.
@@ -94,6 +104,11 @@ so in the PR, and test it in the game first.
 - Logic that needs no game goes in `menu/settings.h`, or in `menu/places.h` for saved positions, prop sets and typed
   names. It gets a check in `tests/settingstest.cpp` (keys, routing, hotkeys, the ini, the file formats). What needs
   the game gets a step in ViceMenu's self-test.
+- ViceMenu's pages each have a file in `menu/pages/` (Player, Vehicle, Keys, Lua mods and so on). `menu/menu.cpp`
+  includes them at the point where they were, and they build as part of it: they use its state and helpers. A page
+  that only needs natives can be a Lua mod built into ViceMenu instead, in `menu/mods/<id>/` (Main > Time is
+  `menu/mods/time`). CMake embeds its `main.lua` and `manifest.ini`; its items keep plain ids such as `Hour +1`, so
+  hotkeys and favourites set on the old page still work. A `scripts\<id>\` folder of the user's own replaces it.
 - Pages are never rebuilt inside an item's own callback. Set a flag and rebuild at the start of the next input pass
   (`refreshPages()` in `menu/menu.cpp`).
 - The Lua API (`menu/luahost.cpp`) has no game in it. What it needs from the game goes through `lh::Game`
@@ -105,14 +120,27 @@ so in the PR, and test it in the game first.
   Mods get nothing written for one mod alone. What Garage needed went in as a general function.
 - Don't load a system DLL by bare name to probe it on Windows. A game-folder proxy (ReShade, DXVK, Streamline) would
   load early.
-- Generated files are committed. That's `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`,
-  `menu/perflist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc` and
+- Generated files are committed. That's `menu/nativepictures.h`, `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`,
+  `menu/perflist.h`, `menu/weaponlist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc` and
   `sdk/inc/natives.h`. Change their generator in `tools/` and say what it was run on.
+  To refresh the picture keys after updating `spawnlist.h` and `weaponlist.h`, run the following from the repo root
+  with Python 3.9+ and [ViceRPF](https://github.com/0x000NULL/vicerpf) (tested with 0.3.4).
+
+  ```powershell
+  python tools/nativepictures.py "D:\Game" --vicerpf "D:\Tools\vicerpf.exe"
+  build\Release\picturetest.exe "D:\Game"
+  ```
+
+  Point both commands at the game folder containing `data` and `pack`. The generator reads the UI texture index
+  and uses ViceRPF to convert the story item catalog to temporary XML. Only the header is committed. Review any
+  missing keys and vehicle aliases when the game changes. Add `--check` to the Python command to compare without
+  writing. A normal build and the offline CI test use the committed header.
 
 ## Issues
 
 Use the bug report template. The ViceHook version, the layer and its version, the game build and the whole
 `ViceHook.log` answer most questions before they are asked.
+Questions that aren't bugs go in the [Discord server](https://discord.gg/JMUHz5CDF3).
 
 ## Licence
 

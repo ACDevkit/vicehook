@@ -5,6 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
+  # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu)
+  linux-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tests/installtest.sh
   windows:
     runs-on: windows-2022
     steps:
@@ -16,17 +22,34 @@ jobs:
       # The tests that need no game: console parser, tracer and fault cutoff; hot reload; the overlay's drawing.
       - name: selftest
         run: build\Release\selftest.exe
+      # The new-build report on an exe that isn't the game: it says so and exits 0.
+      - name: build report
+        run: |
+          $r = build\Release\selftest.exe --report C:\Windows\System32\notepad.exe data\natives-1794606036.json
+          if ($LASTEXITCODE -ne 0 -or -not ($r -match 'not a build ViceHook knows') -or -not ($r -match 'not found: 6829')) { $r; exit 1 }
       - name: reloadtest
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
+      # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.
+      - name: crashtest
+        run: build\Release\crashtest.exe build\Release\testplugin.asi
       - name: dirtytest
         run: build\Release\dirtytest.exe
       - name: settingstest
         run: build\Release\settingstest.exe
+      - name: picturetest
+        run: build\Release\picturetest.exe
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
       - name: installtest
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
+      # The optional loader (xinput1_4.dll) under a host that imports it: XInput passed on, the system's ordinals,
+      # ViceHook.dll loaded from mods, nothing with none; and it is not in build\Release.
+      - name: loadertest
+        run: build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
+      # tools/release.ps1 with stand-ins for git and gh: Run passes flags on; -Publish and -Finish stop on their checks.
+      - name: releasetest
+        run: pwsh -NoProfile -File tests\releasetest.ps1
       # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
       - name: luatest
         run: build\Release\luatest.exe
@@ -36,12 +59,75 @@ jobs:
       - name: Garage tests
         working-directory: examples/garage
         run: ..\..\build\Release\lua.exe tools/test.lua
+      - name: built-in time mod tests
+        working-directory: menu/mods/time
+        run: ..\..\..\build\Release\lua.exe test.lua
       - name: position-recorder tests
         working-directory: examples/position-recorder
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: settings window example tests
+        working-directory: examples/settings-window
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: hud example tests
+        working-directory: examples/hud
+        run: ..\..\build\Release\lua.exe test.lua
+      # Every recipe in docs/cookbook.md, run in the stand-in game.
+      - name: cookbook recipes
+        run: build\Release\lua.exe tools\cookbook-test.lua
+      - name: waypoint-teleport example tests
+        working-directory: examples/waypoint-teleport
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: saved-places example tests
+        working-directory: examples/saved-places
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: vehicle-spawner example tests
+        working-directory: examples/vehicle-spawner
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: vehicle-tools example tests
+        working-directory: examples/vehicle-tools
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: weather-time example tests
+        working-directory: examples/weather-time
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: wanted-control example tests
+        working-directory: examples/wanted-control
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: weapon-kit example tests
+        working-directory: examples/weapon-kit
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: trip-meter example tests
+        working-directory: examples/trip-meter
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: clock-hud example tests
+        working-directory: examples/clock-hud
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: stopwatch example tests
+        working-directory: examples/stopwatch
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: event-log example tests
+        working-directory: examples/event-log
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: map-markers example tests
+        working-directory: examples/map-markers
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: slow-motion example tests
+        working-directory: examples/slow-motion
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: pad-overlay example tests
+        working-directory: examples/pad-overlay
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: player-toggles example tests
+        working-directory: examples/player-toggles
+        run: ..\..\build\Release\lua.exe test.lua
+      - name: exports example tests
+        working-directory: examples/exports
         run: ..\..\build\Release\lua.exe test.lua
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe
+      # The reverse: plugins built against 0.1.0's and 0.6.0's SDK load on this ViceHook.dll and their calls answer.
+      - name: oldpluginhost
+        run: build\Release\oldpluginhost.exe
       # The C++ plugin template builds on its own, against its own copy of the SDK.
       - name: template builds
         working-directory: template
@@ -56,3 +142,12 @@ jobs:
           cmake --build build --config Release
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py
+      # The interface promise: every export in sdk/abi/exports.txt is still in main.h, unchanged, and in the DLL.
+      # vicehook-bundle.json (tools/release.ps1 writes one for each release): check finds a changed zip or file
+      - name: bundle selftest
+        run: python tools/bundle.py selftest
+      - name: abi check
+        run: |
+          python tools/abi.py selftest
+          python tools/gen_natives.py selftest
+          python tools/abi.py check build\Release\ViceHook.dll

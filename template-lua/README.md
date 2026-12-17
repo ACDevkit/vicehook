@@ -10,8 +10,8 @@ What's in it:
 - `mod/` is the mod as it installs. It has `manifest.ini`, and a `main.lua` with one menu page, one hotkey (F12)
   and one saved value.
 - `tests/` has its tests, which run offline with stock Lua 5.4.
-- `tools/` has four files. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
-  can call. `test.lua` is the test runner. `package.ps1` makes the zip.
+- `tools/` has five files. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
+  can call. `vh.d.lua` is the API for editors. `test.lua` is the test runner. `package.ps1` makes the zip.
 
 The API is in ViceHook's [docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md), which is
 also in the ViceHook zip (at its root). ViceHook's
@@ -41,6 +41,9 @@ template.
 - The mod has no `io`, no `os.execute`, no `require` and no `debug`. So mods are safe to share. If you want several
   files, keep them in one `main.lua`, or `load` text you read with `vh.read_file`.
 - `tools/natives.lua` comes from ViceHook's `tools/luanatives.py`. Copy in a newer one when ViceHook adds natives.
+- `tools/vh.d.lua` gives editors with the Lua language server (LuaLS, as in VS Code's Lua extension) the whole `vh`
+  API and every native name, for completion and checks. Add `tools` to the server's library setting. It comes from
+  the same script.
 - The zip that `package.ps1` makes only has `scripts\<id>\` in it, and ViceHook isn't included. Say which ViceHook
   your mod needs (`min_vicehook` in `manifest.ini`) and link its releases. If you tag your repository `vicehook`, it
   gets listed on [github.com/topics/vicehook](https://github.com/topics/vicehook).

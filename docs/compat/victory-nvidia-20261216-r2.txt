@@ -1,0 +1,75 @@
+ViceHook a689481 (main after this push), the self-test's lua2 part (the 0.12.0 Lua API and plugin features, rows A1 to A15 and B1 to B9) under VIctory-NVIDIA, 2026-12-16, with vh-slow.asi, vh-fault.asi (tests/gameplug.cpp) and the C++ template's MyPlugin.asi beside it, and [pipe] on = 1. vicerpf_mods.dll: the released vicerpf-modloader v0.1.0.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[16:50:01.008] ViceHook 0.11.0 (dev da4977a-dirty) in <mods>
+[16:50:01.948] game image at <addr> (victory-image-b99f876b74d4a77f-p2f9ea84c.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[16:50:01.948] natives bound: 6820
+[16:50:01.962] pattern pin: game+0x381A110
+[16:50:01.978] pattern unpin: game+0x205D410
+[16:50:01.994] pattern script_call: game+0x3DE1F10
+[16:50:02.007] pattern newobj: game+0x7CD470
+[16:50:02.019] pattern young_space: game+0xABCE178
+[16:50:02.019] pattern old_space: game+0xABCE1E8
+[16:50:02.049] pattern autosave_job: game+0x78B2680
+[16:50:02.178] tick on PLAYER_PED_ID at game+0x4504480
+[16:50:02.813] plugin MyPlugin.asi loaded
+[16:50:02.861] plugin vh-fault.asi loaded
+[16:50:02.918] plugin vh-slow.asi loaded
+[16:50:02.970] plugin ViceHookConformance.asi loaded
+[16:50:03.142] plugin ViceMenu.asi loaded
+[16:50:31.252] selftest: waiting for the player ped
+[16:50:31.252] selftest: player ped found, checking in 15 s
+[16:50:31.268] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[16:50:46.344] selftest PASS: lua2: the test mod loads ()
+[16:50:47.880] selftest PASS: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"game":352,"frames":7,"ms":500})
+[16:50:48.510] selftest PASS: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 7 frames; a pad is not there here (vh.pad() nil))
+[16:50:48.510] selftest PASS: A1: a Lua mod draws a HUD with a picture from its folder (drew 147 frames, the picture loaded)
+[16:50:48.510] selftest: picture lua2-hud
+[16:50:50.094] selftest PASS: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"version":1,"got":7})
+[16:50:50.351] selftest PASS: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -2644 -5915: ViceMenu 0.30, Lua {"h":0.30000001192092896,"ok":true})
+[16:50:50.612] selftest PASS: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"marker":true,"flow":true,"mem":true,"weapon":true,"autosave":true,"hold":true,"moved":true,"removed":true})
+[16:50:53.116] selftest PASS: A15: a mod over 5 ms a frame is named (7.8 ms a frame on average, named 1)
+[16:50:56.766] selftest: lua2: wanted level after raising it to 2: 2
+[16:51:04.487] selftest: lua2: 0 ms after queueing: autosaveRunning 0; save_started yes, save_done yes
+[16:51:24.298] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed wanted_changed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: mission_started mission_ended 
+[16:51:24.298] selftest PASS: A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test) (seen by ViceMenu and the mod: menu_opened menu_closed wanted_changed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: mission_started mission_ended )
+[16:51:24.298] selftest PASS: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[16:51:24.309] selftest PASS: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[16:51:28.322] selftest PASS: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"got":2,"version":2}; after a syntax error {"got":3,"version":2})
+[16:51:28.616] selftest PASS: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[16:51:28.616] selftest PASS: B2: the C++ template's page shows under ViceMenu > Plugins (My plugin)
+[16:51:28.616] selftest PASS: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.4 ms a frame on average, 9.2 at most)
+[16:51:29.328] selftest PASS: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[16:51:30.138] selftest: done (part): 16 PASS, 0 FAIL; ViceHook 0.11.0 dev da4977a-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)
+[16:51:30.138] ViceMenu: ViceHook 0.11.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[16:51:44.927] selftest PASS: unload handler: natives work before the reload unloads ViceMenu (player ped valid 1 at -2558.8 -5932.2 3.4)
+[16:51:44.997] plugin MyPlugin.asi loaded
+[16:51:45.030] plugin vh-fault.asi loaded
+[16:51:45.059] plugin vh-slow.asi loaded
+[16:51:45.092] plugin ViceHookConformance.asi loaded
+[16:51:45.186] plugin ViceMenu.asi loaded
+[16:51:45.395] selftest: waiting for the player ped
+[16:51:45.395] selftest: player ped found, checking in 15 s
+[16:51:45.399] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+
+The control pipe, from outside the game after the self-test (pipe.txt):
+> GET_CLOCK_HOURS()
+{"ok":true,"lines":["$1 = 0"]}
+> reload
+{"ok":true,"lines":["reloading the plugins"]}

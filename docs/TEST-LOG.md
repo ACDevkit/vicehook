@@ -105,3 +105,16 @@ another program covered the game). The new `phone` part (a tile on the phone, op
 passed under VIctory, and the new `marker` part (markers placed, moved, following a ped that moved 30 m, named,
 removed) under both, 6 of 6 each. Not tried by us: a second monitor, a scaling other than 100%, Lossless Scaling or
 Magpie.
+
+## 0.11.0
+
+0.11.0 was run in game on 2026-12-16, in a window, on copies of a save. The full self-test passed under VIctory on
+the release commit's code (59 PASS, 0 FAIL). The files of the release draft, built and attested by the release
+workflow, then passed the full self-test under larp (59 of 59) and the new `draw` part under VIctory and larp (6 of 6
+each: `drawTextFont` in six fonts, `drawPoly`, `drawLine`, a mask, `drawImageAdd`, `preloadTextures` and
+`releaseTexture`). The evidence is in [compat/](compat/), the files dated 20261216.
+
+The loader was run under GIMZZY's build and under Nerr with its mods option off. Each time it loaded `ViceHook.dll`
+from the mods folder, which found the game, bound its natives and loaded ViceMenu. No full self-test ran there:
+GIMZZY's build ran out of memory in its own shader compiler on this PC, also with no ViceHook at all, and Nerr reached
+its menu only after the scripted presses that start the save had run out. `loadertest` checks the loader offline.

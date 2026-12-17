@@ -77,7 +77,9 @@ void record(const std::string& s) {
     fflush(g_log);
 }
 
+std::vector<std::pair<std::string, bool>>* g_capture;  // consoleRunCaptured: each line printed, and whether an error
 void print(const std::string& s, uint32_t rgba = kText) {
+    if (g_capture) g_capture->push_back({s, rgba == kErr});
     record(s);  // the screen and ViceConsole.log say the same
     g_lines.push_back({s, rgba});
     if (g_lines.size() > 400) g_lines.erase(g_lines.begin(), g_lines.begin() + 100);
@@ -240,8 +242,20 @@ void paste() {
 
 }  // namespace
 
+void copyUtf8(char* out, int cap, const char* s) {
+    if (!out || cap <= 0) return;
+    size_t n = strlen(s);
+    if (n >= static_cast<size_t>(cap)) {
+        n = static_cast<size_t>(cap) - 1;
+        while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) n--;  // s[n] continues a cut character
+    }
+    memcpy(out, s, n);
+    out[n] = 0;
+}
+
 VH_API int keyToText(DWORD vk, char* out, int cap) {
     if (out && cap > 0) *out = 0;
+    if (vk > 255) return 0;  // not a virtual-key code
     BYTE state[256] = {};
     for (int k : {VK_SHIFT, VK_CONTROL, VK_MENU, VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU})
         if (keyDownRaw(k)) state[k] = 0x80;
@@ -253,7 +267,7 @@ VH_API int keyToText(DWORD vk, char* out, int cap) {
     int m = WideCharToMultiByte(CP_UTF8, 0, w, n, b, sizeof(b) - 1, nullptr, nullptr);
     if (m <= 0 || static_cast<unsigned char>(b[0]) < 0x20) return 0;
     b[m] = 0;
-    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", b);
+    copyUtf8(out, cap, b);
     return m;
 }
 
@@ -503,6 +517,7 @@ void help() {
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
              "find TEXT             natives whose name contains TEXT",
+             "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
              "flow [active [N] | finished [N] | node NODE | guid NODE | post NODE PORT [KIND]]   story flow runner:",
@@ -565,6 +580,15 @@ void run(const std::string& line) {
     std::string cmd = upper(t[0]);
     if (cmd == "HELP" || cmd == "?") return help();
     if (cmd == "CLEAR") return g_lines.clear();
+    if (cmd == "PERF") {
+        const std::string s = pluginTimesText();
+        for (size_t a = 0, b; a < s.size(); a = b + 1) {
+            b = s.find('\n', a);
+            if (b == std::string::npos) b = s.size();
+            print(s.substr(a, b - a), kOk);
+        }
+        return;
+    }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
@@ -764,6 +788,15 @@ void consoleToggle() {
     g_open = !g_open;
     g_repeatVk = 0;
 }
+std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line) {
+    std::vector<std::pair<std::string, bool>> out;
+    g_capture = &out;
+    run(line);
+    g_capture = nullptr;
+    if (!out.empty() && out.front().first == "> " + line) out.erase(out.begin());  // the echo of the line itself
+    return out;
+}
+
 void consolePrint(const std::string& line) {
     print(line, kOk);
 }

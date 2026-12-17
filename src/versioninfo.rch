@@ -1,5 +1,6 @@
-// The version info Windows shows for a file (Properties > Details), shared by src/version.rc (ViceHook.dll) and
-// menu/version.rc (ViceMenu.asi), which define VH_FILE_DESCRIPTION, VH_INTERNAL_NAME and VH_ORIGINAL_FILENAME first.
+// The version info Windows shows for a file (Properties > Details), shared by src/version.rc (ViceHook.dll),
+// menu/version.rc (ViceMenu.asi) and loader/xinput1_4.rc (the loader), which define VH_FILE_DESCRIPTION,
+// VH_INTERNAL_NAME and VH_ORIGINAL_FILENAME first.
 // A DLL that names no publisher, product or version is one of the things antivirus engines count against it.
 // Plain ASCII only: the resource compiler reads the system's code page.
 #include <winver.h>

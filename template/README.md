@@ -5,13 +5,13 @@ script hook. On GitHub it's the template repo
 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template), and "Use this template" there
 makes your own copy. It gets copied from `template/` in ViceHook at each release, so send changes to ViceHook.
 
-The plugin opens its own small menu on F12 with one item, "Heal me". Enter picks it, and Backspace or F12 closes it.
-It shows what most plugins need. That's a script loop, a key handler, and drawing on ViceHook's overlay.
+The plugin adds a page, "My plugin", to ViceMenu > Plugins, with one item, "Heal me". It shows what most plugins
+need: a script loop, and a menu page through ViceHook's menu functions, so the plugin draws no menu of its own. Any
+menu that reads ViceHook's menu pages shows it too.
 
 For most mods a Lua mod is enough and you don't need a compiler. Use the Lua mod template for that,
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). A Lua mod can also add pages and items
-to ViceMenu. A C++ plugin is for what Lua can't get to. That's the overlay, raw engine access, and your own threads.
-ViceMenu doesn't have an API for C++ plugins, so this plugin draws its own menu.
+to ViceMenu. A C++ plugin is for what Lua can't get to. That's raw engine access, hooks and your own threads.
 
 ## What's here
 
@@ -31,25 +31,26 @@ The plugin ends up at `build\Release\MyPlugin.asi`.
 
 ## Install and try it
 
-1. Install ViceHook 0.9.0 or newer.
+1. Install ViceHook 0.12.0 or newer.
 2. Copy `MyPlugin.asi` into the same mods folder as `ViceHook.dll`.
 3. Start the game, or press Insert in game to reload every plugin.
-4. Press F12, then Enter. You get "My plugin: healed".
+4. Open ViceMenu (F4), then Plugins > My plugin > Heal me. You get "My plugin: healed".
 
 Insert reloads plugins from copies. So you can rebuild straight into the mods folder while the game is running.
 
 ## Changing it
 
 - To rename it, change the project and target in `CMakeLists.txt` (`MyPlugin`).
-- For the menu, change the items in `scriptMain` and the keys in `onKey`. Pad buttons arrive in `onKey` as
-  `VK_GAMEPAD_*`.
-- Only call natives from the script loop, never from `onKey`. Each native in `SDK/inc/natives.h` says how far its
+- For the menu, add items in `scriptMain` with `menuItemAdd`: actions, toggles, choices, sliders, links to more
+  pages and lines to read (`SDK/inc/main.h`, "Menu pages"). Their callbacks may call natives.
+- For keys of your own, register a handler with `keyboardHandlerRegister`. Only call natives from the script loop or
+  a menu callback, never from a key handler. Each native in `SDK/inc/natives.h` says how far its
   name has been checked. `verified-*` names were checked in game and the others weren't.
 - Spawning, cash, weapons and car parts are in `SDK/inc/main.h`. ViceHook's
   [docs/PLUGINS.md](https://github.com/0x000NULL/vicehook/blob/main/docs/PLUGINS.md) lists all the functions.
 - For a new ViceHook version, copy the `SDK/` folder from that release's zip over this one.
 
-Keys that are already taken:
+Keys that are already taken, if you add your own:
 
 - F1 to F3 and F7 to F9, by VIctory
 - F5 to F10, by larp and VODKA (larp's F10 is its Controls menu)

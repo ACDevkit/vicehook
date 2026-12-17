@@ -1,7 +1,8 @@
 # Lists every native in sdk/inc/natives.h with its argument and result types, for Lua mods (docs/lua-api.md: vh.native).
 #   python tools/luanatives.py
-# writes menu/luanatives.h (the plugin's table) and tools/natives.lua (the same list for fake-game.lua), and copies
-# that file into template-lua/tools and examples/garage/tools. Run it again when natives.h changes.
+# writes menu/luanatives.h (the plugin's table), tools/natives.lua (the same list for fake-game.lua) and tools/vh.d.lua
+# (type stubs for editors: tools/vh-api.d.lua plus every native name), and copies the last two into template-lua/tools
+# and examples/garage/tools. Run it again when natives.h changes.
 #
 # A signature is one letter per type, the result first: v void, E Entity, i int, f float, b BOOL, h Hash, a Any,
 # V Vector3. "VEb" is Vector3 GET_ENTITY_COORDS(Entity, BOOL).
@@ -49,10 +50,18 @@ def main():
         for n, _, s in natives:
             f.write(f'  ["{n}"] = "{s}",\n')
         f.write('}\n')
+    # vh.d.lua: tools/vh-api.d.lua (the vh functions, for editors) and every native name as an alias
+    stubs = os.path.join(ROOT, 'tools', 'vh.d.lua')
+    with open(stubs, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(open(os.path.join(ROOT, 'tools', 'vh-api.d.lua'), encoding='utf-8').read().rstrip('\n') + '\n')
+        f.write('---@alias vh.NativeName\n')
+        for n, _, s in natives:
+            f.write(f'---| "{n}" # {s}\n')
     for d in ('template-lua', os.path.join('examples', 'garage')):
         to = os.path.join(ROOT, d, 'tools')
         if os.path.isdir(to):
             shutil.copyfile(lua, os.path.join(to, 'natives.lua'))
+            shutil.copyfile(stubs, os.path.join(to, 'vh.d.lua'))
     print(f'{len(natives)} natives')
 
 

@@ -6,11 +6,12 @@
 // Script thread only.
 #pragma once
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "../sdk/inc/types.h"
+#include "../sdk/inc/main.h"  // VhPad, and types.h
 
 struct lua_State;
 
@@ -38,6 +39,43 @@ struct Game {
     virtual uint64_t session() = 0;  // the same for one run of the game, across mod reloads
     virtual uint64_t ticks() = 0;    // milliseconds
     virtual uint32_t version() = 0;  // ViceHook's, 0xMMmmpp
+    // vh.draw: ViceHook's overlay calls (sdk/inc/main.h), 0..1 of the window, rgba 0xRRGGBBAA. FONT 0 to 5 as
+    // drawTextFont. Script thread; what is drawn shows for one frame.
+    virtual void drawRect(float x, float y, float w, float h, uint32_t rgba) = 0;
+    virtual void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) = 0;
+    virtual void drawPoly(const float* xy, int n, uint32_t rgba) = 0;
+    virtual void drawText(const std::string& text, float x, float y, float size, uint32_t rgba, int align, int font) = 0;
+    virtual void drawImage(int texture, float x, float y, float w, float h, float opacity) = 0;
+    virtual float textWidth(const std::string& text, float size) = 0;
+    // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
+    virtual int texture(const std::wstring& path) = 0;
+    // vh.pad, vh.mouse, vh.block_input. PAD: getPadState's layout; false without a pad. MOUSE: the cursor in 0..1 of
+    // the game window (false when there is none), BUTTONS bit 0 left, 1 right, 2 middle. BLOCK: blockGameInput's
+    // WHAT (VH_BLOCK_*), or with WHAT 0 the one key VK, for this frame.
+    virtual bool pad(VhPad* out) = 0;
+    virtual bool mouse(float* x, float* y, bool* inside, int* buttons) = 0;
+    virtual void block(uint32_t what, int vk) = 0;
+    // vh.emit: onto ViceHook's event bus (eventEmit). 1 sent, 0 refused, -1 no bus in this ViceHook (the host then
+    // hands the event to its own mods). What the bus delivers comes back through Host::event.
+    virtual int emit(const std::string& name, const std::string& json) = 0;
+    // The game features of A10, each as ViceHook's export of the same name does it (sdk/inc/main.h). The defaults say
+    // "not here": a stand-in game overrides what it tests.
+    virtual int markerAdd(Vector3, uint32_t) { return 0; }
+    virtual int markerAddFor(Entity, uint32_t) { return 0; }
+    virtual bool markerMove(int, Vector3) { return false; }
+    virtual bool markerRemove(int) { return false; }
+    virtual bool markerName(int, uint32_t) { return false; }
+    virtual bool phoneAdd(uint32_t, uint64_t) { return false; }
+    virtual bool phoneRemove(uint32_t) { return false; }
+    virtual int phoneShown(uint32_t) { return -1; }
+    virtual bool flowState(VhFlow*) { return false; }
+    virtual int flowActive(std::vector<uint32_t>*) { return -1; }
+    virtual int flowRun(const std::string&, std::string* out) { return *out = "flow: not in this ViceHook", 0; }
+    virtual uint32_t holdSaves(uint32_t) { return 0xFFFFFFFF; }
+    virtual int autosaveRunning() { return -1; }
+    virtual bool giveWeapon(Entity, uint32_t) { return false; }
+    virtual bool memRead(uint64_t, void*, size_t) { return false; }
+    virtual uint64_t gameBase() { return 0; }
 };
 
 struct Item {
@@ -54,17 +92,46 @@ struct Page {
     std::string title;
     std::vector<Item> items;
     int menu = -1;  // the menu's index for it: the menu keeps this
+    bool settings = false;  // vh.page(title, "settings"): linked on the Lua mods page under the mod
 };
 
 struct Mod {
     std::string folder, name, version, author, minVersion;
+    std::string repo;  // manifest.ini repo: owner/name on GitHub, whose latest release the Mods page compares
+    bool switchedOff = false;  // switched off on the Mods page: listed, not run
+    int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
+    uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
+    std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
+    std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
+    bool trial = false;
+    double frameMs = 0;                     // its Lua time in the frame being counted
+    double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s
+    uint64_t maxAt = 0;
+    bool slowSaid = false;                  // the over-5-ms warning, once per load  // loading an edit while the last good version runs: a failure is not shown as "turned off"
     std::wstring dir;
+    // Built into ViceMenu (addBuiltin): its manifest.ini and main.lua come from these; its folder holds only what it
+    // saves (store.json), made on the first write.
+    const char* builtinManifest = nullptr;
+    const char* builtinMain = nullptr;
+    bool builtin() const { return builtinMain != nullptr; }
     lua_State* L = nullptr;
     bool on = false;
     std::string error;  // why it is off
     std::vector<Page> pages;
     std::vector<int> frameFns;
     std::vector<std::pair<int, int>> keys;  // virtual-key code, function
+    std::vector<int> keyFns;                // vh.on_key
+    struct Timer { int id; uint64_t due, every; int fn; };  // vh.after (every 0), vh.every
+    std::vector<Timer> timers;
+    int nextTimer = 1;
+    struct Wait { lua_State* co; int ref; uint64_t due; };   // a coroutine of the host in vh.wait
+    std::vector<Wait> waits;
+    std::vector<lua_State*> threads;        // the host's coroutines, running or waiting: vh.wait works in them
+    struct EventSub { int id; std::string name; int fn; };  // vh.on ("*": every event)
+    std::vector<EventSub> eventSubs;
+    int store = -2;                         // vh.store: its table in the registry, read from store.json on first use
+    int modules = -2;                       // require: what each module returned, by name (a table in the registry)
+    std::vector<std::pair<std::string, int>> exports;  // vh.exports.<name> = function
     size_t mem = 0;
     int64_t budget = 0;
     class Host* host = nullptr;
@@ -77,9 +144,25 @@ public:
     Host(const Host&) = delete;
     Host& operator=(const Host&) = delete;
 
-    // Loads every scripts\<mod>\main.lua under DIR, after closing the mods loaded before. Returns how many run.
+    // Loads every scripts\<mod>\main.lua under DIR, after closing the mods loaded before, and each mod built in with
+    // addBuiltin unless DIR has a folder of its name (one of your own replaces it). Returns how many run.
     int loadAll(const std::wstring& dir);
-    void frame();                         // every vh.on_frame function
+    // A mod built into ViceMenu: FOLDER (its name under scripts\), its manifest.ini and main.lua texts (kept, not copied).
+    void addBuiltin(const std::string& folder, const char* manifest, const char* main) { builtins_.push_back({folder, manifest, main}); }
+    // The mods (folder names) the player switched off: loadAll lists them, reads their manifest, and runs none of them.
+    void setOff(std::vector<std::string> folders) { off_ = std::move(folders); }
+    // Every key going down or up (a virtual-key code, pad buttons too), as ViceMenu's keyboard handler gets it.
+    // QUIET: the menu has the key (open, or typing), so vh.on_key is not told; key_down still sees it.
+    void key(int vk, bool down, bool quiet);
+    bool keyDown(int vk) const { return vk > 0 && vk < 256 && down_[vk]; }
+    bool keyPressed(int vk) const { return vk > 0 && vk < 256 && pressed_[vk]; }
+    // An event from the bus (or vh.emit without one), for vh.on handlers in the next frame.
+    void event(const std::string& name, const std::string& json);
+    void frame();                         // events and keys since the last frame, timers, then every vh.on_frame
+    // Reloads one mod from its files. While its last version runs, an edit that fails to load is dropped and that
+    // version keeps running (false). Called by frame() when a mod's .lua files change (checked twice a second).
+    bool reloadMod(size_t index);
+    std::map<std::string, std::map<std::string, std::string>>& kept() { return kept_; }  // vh.keep, per mod, as JSON
     bool bound(int vk) const;             // a mod has a hotkey on VK
     bool hotkey(int vk);                  // runs them; false when none
     // A menu item was used: ACTION ran, TOGGLE flipped, CHOICE moved. GEN is generation() when the menu was built.
@@ -88,17 +171,24 @@ public:
     void cancelAsk();
 
     std::vector<std::unique_ptr<Mod>>& mods() { return mods_; }
+    Mod* find(const std::string& folder);
+    const std::wstring& libDir() const { return libDir_; }  // scripts\lib: modules every mod can require
     Game& game() { return game_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
     bool takeOpen(size_t* mod, size_t* page);
     bool takeBack() { bool b = back_; back_ = false; return b; }
+    // ViceMenu.ini [lua] memory_mb: each mod's memory cap (8 to 1024 MB; 64 by default), from the next load.
+    void setMemoryCap(size_t bytes) { memCap_ = bytes; }
+    size_t memoryCap() const { return memCap_; }
+    static constexpr double kSlowMs = 5.0;  // a mod above this per frame is named in the log and a notification
     // vh.ask_text: the menu shows its name page when this is set.
     bool takeAsk(std::string* title, std::string* start);
 
     // For the Lua functions (luahost.cpp).
     bool run(Mod& m, int nargs);  // calls the function under its NARGS arguments; turns the mod off when it fails
+    void start(Mod& m, int fn);   // runs the function FN (a registry ref) in a coroutine of its own, where vh.wait works
     void markDirty() { dirty_ = true; }
     void requestOpen(Mod& m, size_t page);
     void requestBack() { back_ = true; }
@@ -107,10 +197,15 @@ public:
 private:
     void close();
     void fail(Mod& m, const std::string& why);
+    void resume(Mod& m, lua_State* co, int ref);
+    void dropGameThings(Mod& m);  // its map markers and phone tiles
     bool load(Mod& m);
 
     Game& game_;
     std::vector<std::unique_ptr<Mod>> mods_;
+    struct Builtin { std::string folder; const char* manifest; const char* main; };
+    std::vector<Builtin> builtins_;
+    std::vector<std::string> off_;
     uint32_t gen_ = 0;
     bool dirty_ = false, back_ = false;
     long openMod_ = -1, openPage_ = -1;
@@ -118,6 +213,13 @@ private:
     int askFn_ = -2;
     bool askNew_ = false;
     std::string askTitle_, askStart_;
+    bool down_[256] = {}, pressed_[256] = {};
+    std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
+    std::vector<std::pair<std::string, std::string>> eventQueue_;
+    std::wstring libDir_;
+    std::map<std::string, std::map<std::string, std::string>> kept_;
+    uint64_t watchedAt_ = 0;
+    size_t memCap_ = 64u << 20;
 };
 
 // "0.9.0" -> 0x000900; 0 when it isn't a version.

@@ -16,8 +16,12 @@ It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`ga
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
-it. I don't make or check copies posted anywhere else. I also don't check menus built on ViceHook. Problems with
-those go to whoever published them.
+it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check copies posted anywhere
+else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
+
+Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does, and it isn't
+code-signed yet. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
+what to do after that.
 
 ## Install
 
@@ -29,6 +33,8 @@ those go to whoever published them.
 
 To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
 `%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
+
+On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
 To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first.
 
@@ -75,25 +81,33 @@ A mod can:
 
 - call natives by name
 - add menu pages and items
-- bind hotkeys
-- run code every frame
-- keep files in its own folder
+- bind hotkeys, and read keys, the pad and the mouse (0.12.0)
+- run code every frame, after a delay or on a timer, and wait inside a step-by-step job (0.12.0)
+- react to game events (player died, got in a car, wanted level, mission started) and talk to other mods and
+  plugins through events (0.12.0)
+- keep files in its own folder, and settings in a store that lasts between sessions (0.12.0)
 - spawn things
 - read and change vehicle parts
+- draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 
-It's sandboxed. It can't reach files outside its folder. It has no `os.execute` and no `require`. If a mod fails,
+It's sandboxed. It can't reach files outside its folder. It has no `os.execute`, and `require` only loads modules
+from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
-Reload Lua mods loads them all again without restarting the game.
+A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
+`install.bat -RemoveMod <id>` removes. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
+Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
+save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
 To write one, start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
+[docs/cookbook.md](docs/cookbook.md) has 61 short mods to copy from.
 
-There are two examples. [examples/garage/](examples/garage/) is a full mod. It saves vehicles with every part they
-have. It has a favourite on F11 and "Keep my last car". [examples/position-recorder/](examples/position-recorder/)
-is a small one. It records your position to a file.
+[examples/](examples/) has 20 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
+saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".
+[examples/position-recorder/](examples/position-recorder/) is a small one. It records your position to a file.
 
 ## Writing plugins
 
@@ -128,6 +142,11 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
 SDK function. It also covers how GTA VI's script VM is different from GTA V's.
+
+Every export is listed in [sdk/abi/exports.txt](sdk/abi/exports.txt) with its first release. A listed export is never
+removed or changed, and CI checks that. `main.h` is plain C too, so Rust, Zig or C# bindings can read it.
+`getHookFeature(name)` says whether an export works in the running game, not only whether it is there. The conformance plugin checks any ViceHook.dll against that list in the game
+([sdk/conformance/README.md](sdk/conformance/README.md)).
 
 ## Hot reload
 
@@ -187,6 +206,7 @@ If you do ship it:
 3. Don't install over a newer one.
 
 [docs/SHIPPING.md](docs/SHIPPING.md) covers installers, modified builds and plugins. Lua mods don't need any of this.
+Launchers can use `vicehook-bundle.json` from each release. [docs/LAUNCHERS.md](docs/LAUNCHERS.md) says how.
 
 If you tag your repo `vicehook` on GitHub, it shows up on [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
@@ -242,6 +262,8 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 
 ## Also for GTA VI
 
+- [GTA 6 modding tools](https://projects.ethanaldrich.net/gta6-modding/) says which tool does what. It has an
+  install guide for each layer.
 - [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives. It can list,
   extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
 - The [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/) edits GTA VI story saves in your
@@ -258,7 +280,7 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
   `getHookKey`, `setHookKey`, `requestPluginReload`, `setPerfLog` and the `ViceHook.ini` format, ported from
   Kerosene's ViceHook build for 0.9.1; the overlay work from the same build (no owner window, the game in plain view,
   per-monitor DPI, out of scalers' capture, partial repaints), the XInput retry spread and the version info (#51 to
-  #54, 0.10.0).
+  #54, 0.10.0); the optional `xinput1_4.dll` loader (0.11.0).
 - XandarNull: the overlay above a borderless-fullscreen game under Wine's X11 driver (#60, 0.10.1).
 - DeVerino-DVR: found why the game greyed out as "not responding" under the menu (Kerosene issue #47).
 - NicolaiVdS: `getFlowState`, `setFlowRunning`, `getFlowActiveNodes`, `keyToText`, `unloadHandlerRegister`,
@@ -285,5 +307,6 @@ of the code myself and review the rest. I test releases in the game before they 
 ## Licence
 
 MIT for ViceHook's code ([LICENSE](LICENSE)). The native database and `natives.h` are CC BY
-4.0. See [NOTICE.md](NOTICE.md). Not affiliated with Rockstar Games, Take-Two, VIctory or
+4.0. The preview reader comes from [Kerosene](https://github.com/ACDevkit/Kerosene) and uses
+[bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [NOTICE.md](NOTICE.md). Not affiliated with Rockstar Games, Take-Two, VIctory or
 Script Hook V.

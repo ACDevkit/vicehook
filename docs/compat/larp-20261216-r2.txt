@@ -1,0 +1,78 @@
+ViceHook built at 6593dd7 plus the lua2 part and the event fixes, before they were committed (main da4977a adds a log line to ViceHook.dll and longer waits to the part; a689481 starts the part earlier), the self-test's lua2 part under larp, 2026-12-16, with the same test plugins and [pipe] on = 1. vicerpf_mods.dll: a local build of vicerpf-modloader 790840f (the v0.1.0 source).
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[16:12:06.383] ViceHook 0.11.0 (dev 6593dd7-dirty) in <mods>
+[16:12:08.636] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[16:12:08.636] natives bound: 6820
+[16:12:08.650] pattern pin: game+0x381A110
+[16:12:08.666] pattern unpin: game+0x205D410
+[16:12:08.682] pattern script_call: game+0x3DE1F10
+[16:12:08.696] pattern newobj: game+0x7CD470
+[16:12:08.707] pattern young_space: game+0xABCE178
+[16:12:08.707] pattern old_space: game+0xABCE1E8
+[16:12:08.738] pattern autosave_job: game+0x78B2680
+[16:12:08.848] tick on PLAYER_PED_ID at game+0x4504480
+[16:12:09.390] plugin MyPlugin.asi loaded
+[16:12:09.448] plugin vh-fault.asi loaded
+[16:12:09.505] plugin vh-slow.asi loaded
+[16:12:09.567] plugin ViceHookConformance.asi loaded
+[16:12:09.734] plugin ViceMenu.asi loaded
+[16:13:00.227] selftest: waiting for the player ped
+[16:13:00.227] selftest: player ped found, checking in 15 s
+[16:13:00.237] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[16:13:15.339] selftest PASS: lua2: the test mod loads ()
+[16:13:16.835] selftest PASS: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"game":467,"frames":12,"ms":516})
+[16:13:17.395] selftest PASS: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 11 frames; a pad is not there here (vh.pad() nil))
+[16:13:17.395] selftest PASS: A1: a Lua mod draws a HUD with a picture from its folder (drew 46 frames, the picture loaded)
+[16:13:17.395] selftest: picture lua2-hud
+[16:13:18.970] selftest PASS: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"version":1,"got":7})
+[16:13:19.037] selftest PASS: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -256 -687: ViceMenu 0.30, Lua {"h":0.30000001192092896,"ok":true})
+[16:13:19.391] selftest PASS: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"flow":true,"autosave":true,"mem":true,"removed":true,"weapon":true,"hold":true,"moved":true,"marker":true})
+[16:13:21.968] selftest PASS: A15: a mod over 5 ms a frame is named (8.2 ms a frame on average, named 1)
+[16:13:25.146] selftest: lua2: wanted level after raising it to 2: 0
+[16:13:59.308] selftest: lua2: autosaveRunning 0, savegame status 0/0
+[16:14:04.428] selftest: lua2: autosaveRunning 0, savegame status 0/0
+[16:14:09.489] selftest: lua2: autosaveRunning 0, savegame status 0/0
+[16:14:14.629] selftest: lua2: autosaveRunning 0, savegame status 0/0
+[16:14:29.547] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed mission_started mission_ended 
+[16:14:29.547] selftest PASS: A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test; the game kept the wanted level at 0 here) (seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed mission_started mission_ended )
+[16:14:29.547] selftest PASS: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[16:14:29.553] selftest PASS: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[16:14:33.479] selftest PASS: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"version":2,"got":2}; after a syntax error {"version":2,"got":3})
+[16:14:33.654] selftest PASS: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[16:14:33.654] selftest PASS: B2: the C++ template's page shows under ViceMenu > Plugins (My plugin)
+[16:14:33.654] selftest PASS: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.5 ms a frame on average, 9.6 at most)
+[16:14:34.420] selftest PASS: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[16:14:35.122] selftest: done (part): 16 PASS, 0 FAIL; ViceHook 0.11.0 dev 6593dd7-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[16:14:35.122] ViceMenu: ViceHook 0.11.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[16:14:41.788] selftest PASS: unload handler: natives work before the reload unloads ViceMenu (player ped valid 1 at -18.4 -897.6 184.4)
+[16:14:41.829] plugin MyPlugin.asi loaded
+[16:14:41.861] plugin vh-fault.asi loaded
+[16:14:41.891] plugin vh-slow.asi loaded
+[16:14:41.924] plugin ViceHookConformance.asi loaded
+[16:14:42.010] plugin ViceMenu.asi loaded
+[16:14:42.057] selftest: waiting for the player ped
+[16:14:42.057] selftest: player ped found, checking in 15 s
+[16:14:42.059] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+
+The control pipe, from outside the game after the self-test (pipe.txt):
+> GET_CLOCK_HOURS()
+{"ok":true,"lines":["$1 = 0"]}
+> reload
+{"ok":true,"lines":["reloading the plugins"]}

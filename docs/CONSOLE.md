@@ -29,6 +29,7 @@ Tab completes a name. The native's parameter types and confidence show as you ty
 Other commands:
 
 - `find TEXT`, `info NAME`, `# note` and `help`
+- `perf`: each plugin's time per frame, its average and the most in one frame (since 0.12.0)
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.
@@ -146,3 +147,30 @@ console:
   once per native, up to 6,000 lines, to `ViceTrace.log`. `@FILE` reads whitespace-separated values from a file
   next to `ViceHook.dll`. It replaces a trace that's already running.
 - `untrace` stops tracing.
+
+## Control pipe
+
+Since 0.12.0. Other programs on your PC can type into the console: an editor, a macro pad, a script. It's off until
+you add this to ViceHook.ini and start the game again:
+
+```ini
+[pipe]
+on = 1
+```
+
+Then `\\.\pipe\ViceHook` takes console lines, one per line, and answers each with one line of JSON:
+
+```
+> find PLAYER_PED_ID
+{"ok":true,"lines":["PLAYER_PED_ID() -> entity  [verified-medium]","1 found"]}
+```
+
+`ok` is false when a line the command printed was an error. Each line runs on the script thread, as if typed into
+the console, so `reload`, native calls and `flow` all work. Only programs of your own Windows user on this PC can
+connect; the pipe refuses other users and other computers. From PowerShell:
+
+```powershell
+$p = New-Object IO.Pipes.NamedPipeClientStream '.', 'ViceHook', 'InOut'
+$p.Connect(2000); $w = New-Object IO.StreamWriter $p; $r = New-Object IO.StreamReader $p
+$w.WriteLine('reload'); $w.Flush(); $r.ReadLine()
+```

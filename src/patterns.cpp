@@ -163,6 +163,27 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
 }
 
 // "7 of 7 engine patterns resolved", or "5 of 7 engine patterns resolved; not found: young_space, old_space".
+VH_API void* patternFind(const char* pattern, int* count) {
+    if (count) *count = 0;
+    uint8_t* base = gameBase();
+    if (!pattern || !base) return nullptr;
+    // Bytes as two hex digits, "?" or "??" for any byte, spaces between: checked here, as matches() trusts its input
+    std::string norm;
+    size_t fixed = 0;
+    for (const char* s = pattern; *s;) {
+        if (*s == ' ') { s++; continue; }
+        if (*s == '?') { norm += "? "; s += s[1] == '?' ? 2 : 1; continue; }
+        if (!isxdigit(static_cast<unsigned char>(s[0])) || !isxdigit(static_cast<unsigned char>(s[1]))) return nullptr;
+        norm += std::string(s, 2) + " ";
+        s += 2;
+        fixed++;
+    }
+    if (fixed < 4 || norm.size() > 3 * 256) return nullptr;  // at least 4 fixed bytes, at most 256 in all
+    std::vector<uint8_t*> m = matches(base, norm.c_str());
+    if (count) *count = static_cast<int>(m.size());
+    return m.empty() ? nullptr : m.front();
+}
+
 VH_API int getPatterns(char* out, int cap) {
     int n = 0;
     std::string missing;

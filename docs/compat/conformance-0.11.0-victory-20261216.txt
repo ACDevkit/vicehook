@@ -1,0 +1,18 @@
+# Conformance plugin (sdk/conformance, commit 35cfdd9) under the official ViceHook 0.11.0 release zip (attested),
+# VIctory-NVIDIA c71899d, a copy of story saves, 2026-12-16 10:36. ViceHook-conformance.txt as written:
+# ViceHook.dll SHA-256 c586a3315f80a2dfc5789ca1ea329fdd1f96e6852af6744dad48ea8e5dee64a1, the official 0.11.0 hash in installer/install.ps1.
+
+ViceHook conformance: the host reports 0.11.0 (0.11.0 release 5e6be39)
+PASS 72 of 72 exports present
+PASS nativeExists: PLAYER_PED_ID is there, a made-up id is not
+PASS getNativeCount: over 1,000 natives bound
+PASS getGameVersion: the game's PE timestamp
+PASS createTexture: -1 for a missing file
+PASS getTextWidth: 0 for no text, more for some
+PASS getPluginCount: at least this plugin
+PASS keyToText: F1 types nothing
+PASS gameInView is callable
+RESULT: PASS
+
+# ViceHook.log, the run's summary:
+[10:37:20.595] selftest: done (part): 6 PASS, 0 FAIL; ViceHook 0.11.0 release 5e6be39; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)

@@ -34,9 +34,24 @@ Run these from a command prompt:
 
 - `install.bat -DryRun` says what it would do and changes nothing
 - `install.bat -ModsFolder D:\x\mods` adds a folder
+- `install.bat -Mod my-mod.zip` installs a Lua mod or a mod package, and `install.bat -RemoveMod <id>` removes a
+  package ([PACKAGE.md](PACKAGE.md))
 - `-SearchRoot D:\Games` looks there instead
 - `-Depth 7` looks deeper
 - `install.bat -Replace` installs over the cases below that it normally leaves alone, and over a newer ViceHook
+- `install.bat -Update` downloads the latest release from GitHub. It checks the zip's SHA-256 against the release's
+  `.sha256` file first, and installs nothing when they differ. Since 0.12.0
+- `install.bat -Doctor` checks each mods folder and says what's wrong: a missing or foreign `ViceHook.dll`, a
+  `ViceMenu.asi` from another release, a second ViceHook, the loader in a mods folder, files turned off. It changes
+  nothing. Since 0.12.0
+- `install.bat -Toggle Kerosene.asi` turns that file off in each mods folder (it becomes `Kerosene.asi.off`, as
+  VODKA's launcher does it), or back on. Since 0.12.0
+- `install.bat -Uninstall` removes what the installer put in each folder (below). Since 0.12.0
+
+Since 0.12.0 an install writes `ViceHook-installed.json` in each mods folder, with what it put there and each file's
+SHA-256. When a file can't be copied after another one was, say the game still holds `ViceMenu.asi`, the files
+already copied are put back as they were. So a folder never ends up with a new `ViceHook.dll` and an old
+`ViceMenu.asi`.
 
 ### When there's already a ViceHook.dll
 
@@ -63,9 +78,65 @@ that folder when it starts. Then ViceHook loads the `.asi` files next to it.
 
 ## Uninstalling
 
-Delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
+Run `install.bat -Uninstall`. It removes the files listed in each folder's `ViceHook-installed.json`. A file that
+changed since then is kept, and so are `ViceMenu.ini`, `ViceHook.ini` and `scripts\`. A folder installed before
+0.12.0 has no list, so it removes the official builds it finds there.
+
+By hand: delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
 
 ViceHook writes `ViceHook.log` in the same folder. Look there first if something doesn't work.
+
+## Verify your download
+
+Every release zip has a `.sha256` file next to it. In PowerShell, `Get-FileHash ViceHook-X.Y.Z-windows-x64.zip` has to
+print the same hash (`certutil -hashfile <zip> SHA256` works too). The release page also lists the SHA-256 of
+`bin\ViceHook.dll` and `bin\ViceMenu.asi`.
+
+Releases after 0.10.0 are built by GitHub Actions from the release's tag, and every file is attested. With the
+[GitHub CLI](https://cli.github.com/) you can check that:
+
+```
+gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
+```
+
+It passes only for a file that this repository's release workflow built. It also works on a `ViceHook.dll`, a
+`ViceMenu.asi` or the loader's `xinput1_4.dll` alone, which helps when another mod ships them.
+
+## Why does my antivirus complain
+
+ViceHook does things that malware also does, so a scanner can flag it even when the file is the real one:
+
+- It changes code in the running game. It hooks some of the game's functions and the key and pad reads
+  (`GetAsyncKeyState`, XInput) so plugins and the menu get them.
+- It loads other DLLs into the game: every `.asi` in the mods folder.
+- Its files are not code-signed yet.
+- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`, because Windows blocks unsigned scripts otherwise.
+
+What to do:
+
+1. Check the file first, as in [Verify your download](#verify-your-download). If the SHA-256 or the attestation
+   doesn't match, delete it. That copy isn't mine.
+2. If it matches, it is a false positive. Add an exclusion for that one file or the mods folder, not for the whole
+   drive, and don't turn the antivirus off.
+3. Please report it to your antivirus as a false positive. For Microsoft Defender that is
+   <https://www.microsoft.com/wdsi/filesubmission>. Then open an issue here with the detection's name, so others
+   can find it.
+
+## Linux (Wine and Proton)
+
+Since 0.12.0 the release zip has `install.sh` for Linux. It finds the Wine and Proton prefixes the layers run in and
+installs into the mods folders there, by the same rules as install.bat.
+
+1. Unzip the release.
+2. Run `sh install.sh --dry-run` to see which folders it found.
+3. Run `sh install.sh`.
+
+It looks in `$WINEPREFIX`, `~/.wine`, Steam's Proton prefixes (also the Flatpak's), Lutris's (`~/Games` and each
+game's `prefix` in `~/.config/lutris/games`), Heroic's, Bottles' and umu's. In each prefix it takes VIctory's,
+darner's and larp's mods folders under `AppData/Local`, and the mods folder beside a `larp.exe` or `vodka.exe`.
+`--prefix <dir>` adds a prefix and `--mods-folder <dir>` adds a mods folder. A different `ViceHook.dll` is backed up
+to `ViceHook-backup` first, and a file turned off (`.off` or `.disabled`) stays off. It only copies the two files:
+mod packages and the other options need install.bat.
 
 ## Other layers
 
@@ -80,8 +151,13 @@ found. [COMPAT.md](COMPAT.md) has what was run under each layer, and when.
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
 | larp (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
-| GIMZZY's larp build and Nerr (builds of larp) | the same as larp |
+| GIMZZY's larp build | `<larp folder>\mods` or `<larp.exe folder>\mods`, with the ViceHook loader beside `larp.exe`: this build has no mods loader of its own |
+| Nerr (a build of larp) | the same as larp, but only while Nerr's **Load local DLL and ASI mods** is on (`LARP_LOAD_MODS=1`, off by default; its Mods page turns it on while an ASI or DLL mod is ticked) |
 | [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
+
+The optional ViceHook loader (`xinput1_4.dll`, a zip of its own on the release page) is only for a layer with no
+mods loader of its own. Today that's GIMZZY's larp build. [loader/LOADER.md](../loader/LOADER.md) says how to place
+it and how to remove it.
 
 larp loads every `.dll` and `.asi` in its mods folders itself. But it leaves the `.asi` files next to
 `ViceHook.dll` for ViceHook, so they only load once. Builds of larp from before that change load them twice.

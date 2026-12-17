@@ -16,7 +16,8 @@ constexpr uint32_t joaat(const char* t) {
 constexpr uint32_t kApp = joaat("examplephoneapp");   // our app id: any value no game app has
 constexpr uint64_t kIcon = 0x7F76BAFA77B67264ull;     // name64 of APP_ICON_DEFAULT, the game's grey placeholder
 constexpr uint64_t kPeek = 0x0D8086C86FDC8EFCull;     // EVENTS_UI_PEEK_MESSAGE(channel, out)
-constexpr uint32_t kCellphone = joaat("cellphone"), kItemFocused = 0x984750E7;
+constexpr uint32_t kCellphone = joaat("cellphone"), kItemFocused = joaat("item_focused");
+constexpr uint32_t kItemSelected = joaat("item_selected"), kTempExitScreen = joaat("temp_exit_screen");
 
 static std::atomic<uint32_t> g_focused{0};  // the id of the phone item that has focus, from the game's own events
 
@@ -30,7 +31,10 @@ static void onPeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return;
     }
-    if (static_cast<uint32_t>(cell[0]) == kItemFocused) g_focused = static_cast<uint32_t>(cell[1]);
+    const uint32_t event = static_cast<uint32_t>(cell[0]), param = static_cast<uint32_t>(cell[1]);
+    if (event == kItemFocused) g_focused = param;
+    // Sent when the phone closes and when going back from an app; going back is followed by a new ITEM_FOCUSED.
+    else if (event == kItemSelected && param == kTempExitScreen) g_focused = 0;
 }
 
 static void scriptMain() {

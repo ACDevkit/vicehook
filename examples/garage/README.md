@@ -13,9 +13,9 @@ The Garage page (ViceMenu > Lua mods > Garage) lists them. Pick one to spawn it 
 comes back exactly as you saved it. You can also rename it, make it the favourite, or delete it.
 
 F11 spawns the favourite (it's marked with `*`). F1 to F3 and F5 to F10 are the layers' own keys (VIctory, larp,
-VODKA).
+VODKA). Garage's settings page (ViceMenu > Lua mods > Garage: settings) has the other keys you can pick.
 
-Turn on "Keep my last car" and the vehicle you last got out of comes back when the game starts again. It's where
+Turn on "Keep my last car" on the settings page and the vehicle you last got out of comes back when the game starts again. It's where
 you left it, facing the same way.
 
 - It comes back once you're within 80 m of it and the world around you has loaded. If you start far away, it waits

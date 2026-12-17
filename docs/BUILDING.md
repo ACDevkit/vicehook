@@ -33,6 +33,12 @@ None of these need the game.
 - `powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release` runs the installer the
   way `install.bat` does, on Windows PowerShell 5.1. It runs against made-up mods folders, with stand-ins for other
   projects' `ViceHook.dll`.
+- `build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll` runs the optional
+  loader (`xinput1_4.dll`) under a host that imports it. XInput is passed on and the ordinals are the system's.
+  `ViceHook.dll` is loaded from `mods` when there is one, and nothing is loaded when there is none. It also checks
+  that no `xinput1_4.dll` is in `build\Release`.
+- `build\Release\crashtest.exe build\Release\testplugin.asi` lets a child process die in `testplugin.asi` and
+  checks the crash report it leaves names the plugin, the exception and ViceHook's own lines.
 - `build\Release\oldhost.exe` runs ViceMenu under a stand-in for ViceHook 0.2.0. ViceMenu loads and logs what that
   DLL is missing. It shows its notice in place of the menu and leaves `ViceMenu.ini` alone. Under a DLL that isn't
   ViceHook, ViceMenu refuses to load and nothing crashes. The same goes for no `ViceHook.dll` at all. Last, the
@@ -45,20 +51,36 @@ None of these need the game.
 CI is GitHub Actions (`.github/workflows/build.yml`). It builds and runs all of these on every push and pull
 request. It also builds `template/`.
 
-`pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release. Every run also:
+Releases are built by GitHub Actions too (`.github/workflows/release.yml`), from the tag `vX.Y.Z`. The workflow runs
+`tools/release.ps1 X.Y.Z`, which builds, tests and packs the release. Then it attests every file, and also `bin`'s two
+files and the loader's `xinput1_4.dll` on their own, and makes a draft release. On a PC, `pwsh tools/release.ps1 X.Y.Z`
+does the same build as a dry run, and its files are never shipped.
 
-- checks that every older release zip in the repository's root has the SHA-256 of its two `bin` files in the table
-  in `installer/install.ps1`
+`gh workflow run release.yml -f version=X.Y.Z` runs the whole workflow from main with no tag. It makes the draft
+`dryrun-vX.Y.Z`, titled "DRY RUN vX.Y.Z (delete me)", after it deletes an earlier draft of that name. The workflow
+never publishes it. Delete it after a look.
+
+Every run also:
+
+- checks that the table in `installer/install.ps1` has the two `bin` files of every published release (the SHA-256
+  on its release page, since 0.9.1)
 - checks that the templates' copies match ViceHook's (`template/SDK/inc` and `sdk/inc`;
   `template/SDK/LICENSE-nativedb` and `data/LICENSE-nativedb`; `natives.lua` and `fake-game.lua` in `template-lua/`
   and `examples/garage/`)
 - checks that `template/SDK/lib/ViceHook.lib` has every export of `main.h`
 - builds `template/`
 - runs the Lua template's and Garage's tests
+- runs `build\Release\loadertest.exe` on the loader before it packs the loader zip
+- runs `tests\releasetest.ps1`, which runs a copy of `tools/release.ps1` with stand-ins for `git` and `gh` and checks
+  that `-Publish` and `-Finish` stop where they should
 
-`-Publish` also tags it and makes the GitHub release. It pushes each template to its template repo as one commit,
-"From ViceHook X.Y.Z". The repos are made on first use. The originals live here. So change the templates in ViceHook
-and never in their repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
+`-Publish` runs on main only. It fetches main and checks that HEAD is `origin/main` and that `build.yml` passed on
+it. A tag `vX.Y.Z` that already exists, here or on origin, must be on HEAD. Then it makes the tag and pushes it. It
+waits for the workflow, downloads the draft's files and checks each one's attestation and `.sha256`. Those files
+then get tested in game. After that, `-Finish` publishes the draft and adds the two SHA-256 to
+`installer/install.ps1` on main. It pushes each template to its template repo as one commit, "From ViceHook X.Y.Z".
+The repos are made on first use. The originals live here, so change the templates in ViceHook and never in their
+repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
 ## Generators
 
@@ -102,3 +124,4 @@ A word in the file runs only part of it:
 - `model`: only Change model, and what dying as the other model does
 - `phone`: only a tile of `phoneAppAdd` on the phone, which it opens itself
 - `marker`: only the map markers of `mapMarkerAdd`, which stay for 20 s so you can look at them
+- `draw`: only the drawing calls added in 0.11.0, each drawn for 2 s

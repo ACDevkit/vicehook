@@ -15,13 +15,21 @@
 
 #include <algorithm>
 #include <atomic>
+#include <shlobj.h>
+#include <shellapi.h>
+#include <bcrypt.h>
+
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <deque>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -29,30 +37,40 @@
 #include "../sdk/inc/natives.h"
 #include "landmarks.h"
 #include "luahost.h"
-#include "lang_zh.h"
+#include "modlist.h"
 #include "perflist.h"
 #include "places.h"
+#include "profiles.h"
 #include "settings.h"
+#include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
+#include "help.h"
+#include "theme.h"
+#include "vh_builtins.h"
+#include "vh_langs.h"
 #include "weaponlist.h"
 
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "bcrypt.lib")
+#pragma comment(lib, "ole32.lib")
 
 namespace {
 
 // ---------------------------------------------------------------------------
-// Language: English, or zh-CN from lang_zh.h (keyed by the English text; a missing entry stays English). Log lines
-// and the self-test stay English, so logs stay searchable.
+// Languages: English, and each language file: lang/*.txt, built in (vh_langs.h), and ViceMenu-lang\*.txt beside
+// ViceMenu.asi, read at start (a file there adds a language, or replaces a built-in one with its code). Keyed by the
+// English text; a missing entry stays English. Log lines and the self-test stay English, so logs stay searchable.
 // ---------------------------------------------------------------------------
-int g_langChoice;  // 0 auto (the Windows display language), 1 English, 2 Chinese
-bool g_zh;
+std::vector<vm::Language> g_langs;
+int g_langChoice;               // 0 auto (the Windows display language), 1 English, then g_langs[choice - 2]
+const vm::Language* g_lang;     // the language in use; null for English
 
 const char* tr(const char* en) {
-    static const std::map<std::string, const char*> table(std::begin(kZh), std::end(kZh));
-    if (!g_zh) return en;
-    auto it = table.find(en);
-    return it == table.end() ? en : it->second;
+    if (!g_lang) return en;
+    auto it = g_lang->text.find(en);
+    return it == g_lang->text.end() ? en : it->second.c_str();
 }
 
 // printf with a translated format: one whole sentence per message, so word order can change with the language.
@@ -65,8 +83,29 @@ std::string trf(const char* fmt, ...) {
     return b;
 }
 
+// Automatic: the language whose code is Windows' display language (de-DE), else its first part (de); Chinese in
+// Taiwan, Hong Kong and Macau is zh-TW.
 void pickLanguage() {
-    g_zh = g_langChoice == 2 || (g_langChoice == 0 && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE);
+    g_lang = nullptr;
+    if (g_langChoice >= 2) {
+        if (g_langChoice - 2 < static_cast<int>(g_langs.size())) g_lang = &g_langs[g_langChoice - 2];
+        return;
+    }
+    if (g_langChoice != 0) return;
+    wchar_t w[LOCALE_NAME_MAX_LENGTH] = L"";
+    if (!LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), w, LOCALE_NAME_MAX_LENGTH, 0)) return;
+    std::string want;
+    for (const wchar_t* p = w; *p; p++) want += static_cast<char>(*p < 128 ? *p : '?');
+    const std::string primary = want.substr(0, want.find('-'));
+    if (primary == "zh")
+        want = want.find("TW") != std::string::npos || want.find("HK") != std::string::npos ||
+                       want.find("MO") != std::string::npos || want.find("Hant") != std::string::npos
+                   ? "zh-TW"
+                   : "zh-CN";
+    for (auto& l : g_langs)
+        if (_stricmp(l.code.c_str(), want.c_str()) == 0) return void(g_lang = &l);
+    for (auto& l : g_langs)
+        if (_stricmp(l.code.substr(0, l.code.find('-')).c_str(), primary.c_str()) == 0) return void(g_lang = &l);
 }
 
 // ---------------------------------------------------------------------------
@@ -168,13 +207,12 @@ struct {
     bool infAmmo;
     bool vehGod, vehAutoRepair, seatbelt, vehInvisible;
     bool noclip;
-    bool clockFrozen, clockSync;
-    int timeScale;  // index into kScales
     int weather;
     bool holdWeather;
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
+    int accent = 0, layout = 0;  // Misc: the accent preset and the layout (theme.h); ViceMenu.theme wins over both
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
@@ -187,7 +225,6 @@ struct {
 } S;
 
 const float kRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
-const float kScales[] = {1.0f, 0.75f, 0.5f, 0.25f};
 const float kDensity[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
 const float kPower[] = {1.0f, 2.0f, 5.0f, 10.0f, 25.0f, 50.0f};
 const char* kGravity[] = {"Normal", "Low", "Very low", "None"};
@@ -214,8 +251,9 @@ int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kep
 
 // Spawn favourites and the last spawned (model keys), and the garage: vehicles with the looks set on them here.
 std::vector<uint64_t> g_favs, g_recent;
+std::vector<std::string> g_favItems;  // favourite options, by their English names (the ids hotkeys use)
 bool g_dirtyPages;  // search, favourites, recent, garage: built again at the next input pass
-constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10;
+constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10, kMaxFavItems = 50;
 constexpr int kLookSlots = static_cast<int>(std::size(kLooks));
 struct GarageCar {
     uint64_t key;
@@ -589,7 +627,13 @@ bool changeModel(const SpawnModel& m) {
     return true;
 }
 
+uint64_t g_modelAgain;                 // #72: the model a save took the player out of (modelAfterSave)
+Ped g_againOwn;                        // the own ped that Back gave: another one (a load, a mission) cancels it
+ULONGLONG g_againSince, g_quietSince;  // when no save was held any more; when the game last stopped saving
+bool g_againSaw;                       // a save was seen running since none was held
+
 bool backToOwn() {
+    g_modelAgain = 0;  // Back by hand: they stay themselves (guardSaves sets it again after its own Back)
     if (!g_ownPed.valid() || forgetIfReplaced()) return notify("You are already your own character"), false;
     Ped own = g_ownPed, cur = me();
     if (!ENTITY::DOES_ENTITY_EXIST(own)) {
@@ -633,8 +677,48 @@ uint32_t guardSaves() {
     if (!changed || !waiting || waiting == 0xFFFFFFFFu || myVehicle().valid()) return waiting;
     if (gameSaving()) return waiting;  // not while a save is being written, as the game's own lead switch checks
     logLine("ViceMenu: the game asked to save while the player is another model: back to the own character first");
-    if (backToOwn()) notify("The game is saving: you are your own character again");
+    uint64_t key = modelKey(g_modelPed);
+    if (backToOwn()) {
+        notify("The game is saving: you are your own character until it's done");
+        g_modelAgain = key;
+        g_againOwn = me();
+        g_againSince = g_quietSince = 0;
+        g_againSaw = false;
+    }
     return waiting;
+}
+
+// #72: once the save guardSaves went Back for is written, the same model again. Waits until no save is held, then for
+// one seen running to end (2 s quiet), or 15 s with none seen (the game refused it, and ViceHook dropped it).
+// shortcut: forgotten on a plugin reload (Insert) in between; keep it in VICEMENU_CHANGED_MODEL if that matters.
+void modelAfterSave() {
+    if (!g_modelAgain) return;
+    if (g_ownPed.valid() || !sameEntity(me(), g_againOwn)) {  // a model chosen by hand, or the game gave another ped
+        g_modelAgain = 0;
+        return;
+    }
+    // Still ViceMenu's hold (Change model is in use until this ends), so releasing it here takes no plugin's hold.
+    uint32_t held = holdGameSaves(0);
+    ULONGLONG now = GetTickCount64();
+    if (held && held != 0xFFFFFFFFu) {
+        g_againSince = g_quietSince = 0;
+        g_againSaw = false;
+        return;
+    }
+    if (!g_againSince) g_againSince = now;
+    if (gameSaving()) {
+        g_againSaw = true;
+        g_quietSince = 0;
+        return;
+    }
+    if (!g_quietSince) g_quietSince = now;
+    if (!(g_againSaw ? now - g_quietSince >= 2000 : now - g_againSince >= 15000)) return;
+    if (myVehicle().valid() || PED::IS_PED_DEAD_OR_DYING(me(), TRUE)) return;  // Change model wants them on foot
+    int kind = -1;
+    const SpawnModel* m = findByKey(g_modelAgain, &kind);
+    g_modelAgain = 0;
+    logLine("ViceMenu: the save is done: the model again");
+    if (m && kind == SPAWN_PED) changeModel(*m);
 }
 
 void saveVehicle() {
@@ -674,12 +758,6 @@ int64_t cashBalance() {
 
 void setWeather(int i) {
     MISC::SET_WEATHER_TYPE(joaat(kWeathers[i]), TRUE, FALSE, TRUE, 0.0f, FALSE, FALSE);
-}
-
-void addHours(int h) {
-    int hour = ((CLOCK::GET_CLOCK_HOURS() + h) % 24 + 24) % 24;
-    CLOCK::SET_CLOCK_TIME(hour, CLOCK::GET_CLOCK_MINUTES(), 0, FALSE);
-    notifyf("Time %02d:%02d", hour, CLOCK::GET_CLOCK_MINUTES());
 }
 
 // ---------------------------------------------------------------------------
@@ -877,7 +955,6 @@ void tickHeld() {
         PED::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[S.peds]);
         PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[S.peds]);
     }
-    if (S.timeScale) MISC::SET_TIME_SCALE(kScales[S.timeScale]);
     if (S.neverWanted) {
         PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
         PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, TRUE);
@@ -918,11 +995,6 @@ void tickHeld() {
         if (S.vehAutoRepair) repairVehicle();
         if (S.vehInvisible) ENTITY::SET_ENTITY_VISIBLE(v, FALSE);
     }
-    if (S.clockSync) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        CLOCK::SET_CLOCK_TIME(t.wHour, t.wMinute, t.wSecond, FALSE);
-    }
     if (S.holdWeather) setWeather(S.weather);
     if (S.noCops) PED::SET_CREATE_RANDOM_COPS(FALSE);
     if (S.noTrains) VEHICLE::SET_RANDOM_TRAINS(FALSE);
@@ -937,6 +1009,17 @@ lh::ModelKind kindOf(int spawnKind) {
 }
 
 std::vector<Entity> g_luaSpawned;  // what Lua mods spawned, in order (the self-test's Garage checks)
+std::string narrow(const std::wstring& w);
+
+// An export newer than ViceHook 0.10.0, from the ViceHook.dll ViceMenu bound to, or null. Imported, one a
+// ViceHook.dll lacks would turn the whole menu off (DllMain).
+template <class F>
+F* hookProc(const char* name) {
+    HMODULE host = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+    return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+}
 
 struct MenuGame : lh::Game {
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
@@ -1039,8 +1122,82 @@ struct MenuGame : lh::Game {
     }
     uint64_t ticks() override { return GetTickCount64(); }
     uint32_t version() override { return getHookVersion(); }
+    // vh.draw. Line, polygon and fonts are ViceHook 0.11.0's: under an older ViceHook.dll they draw nothing.
+    void drawRect(float x, float y, float w, float h, uint32_t rgba) override { ::drawRect(x, y, w, h, rgba); }
+    void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) override {
+        static auto fn = hookProc<decltype(::drawLine)>("drawLine");
+        if (fn) fn(x1, y1, x2, y2, width, rgba);
+    }
+    void drawPoly(const float* xy, int n, uint32_t rgba) override {
+        static auto fn = hookProc<decltype(::drawPoly)>("drawPoly");
+        if (fn) fn(xy, n, rgba);
+    }
+    void drawText(const std::string& s, float x, float y, float size, uint32_t rgba, int align, int font) override {
+        static auto fn = hookProc<decltype(::drawTextFont)>("drawTextFont");
+        if (font == 0) ::drawText(s.c_str(), x, y, size, rgba, align);
+        else if (fn) fn(s.c_str(), x, y, size, rgba, align, font);
+    }
+    void drawImage(int id, float x, float y, float w, float h, float opacity) override {
+        ::drawImage(id, x, y, w, h, opacity);
+    }
+    float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
+    int texture(const std::wstring& path) override {
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
+        return createTexture(narrow(path).c_str());
+    }
+    bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
+    // The cursor over the game's window, while it is in front.
+    bool mouse(float* x, float* y, bool* inside, int* buttons) override {
+        VhMouse m{};
+        m.size = sizeof(m);
+        if (!getMouseState(&m)) return false;  // its buttons count clicks kept from the game too
+        *x = m.x, *y = m.y, *inside = m.inside != FALSE, *buttons = static_cast<int>(m.buttons);
+        return true;
+    }
+    void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
+    int markerAdd(Vector3 p, uint32_t s) override { return mapMarkerAdd(p, s); }
+    int markerAddFor(Entity e, uint32_t s) override { return mapMarkerAddForEntity(e, s); }
+    bool markerMove(int id, Vector3 p) override { return mapMarkerMove(id, p) != FALSE; }
+    bool markerRemove(int id) override { return mapMarkerRemove(id) != FALSE; }
+    bool markerName(int id, uint32_t label) override { return mapMarkerName(id, label) != FALSE; }
+    bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
+    bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
+    int phoneShown(uint32_t id) override { return phoneAppShown(id); }
+    bool flowState(VhFlow* f) override { return getFlowState(f) != FALSE; }
+    int flowActive(std::vector<uint32_t>* ids) override {
+        ids->resize(512);
+        const int n = getFlowActiveNodes(ids->data(), 512);
+        ids->resize(static_cast<size_t>(std::clamp(n, 0, 512)));
+        return n;
+    }
+    int flowRun(const std::string& line, std::string* out) override {
+        std::string buf(8192, '\0');
+        const int ok = ::flowRun(line.c_str(), buf.data(), static_cast<int>(buf.size()));
+        buf.resize(strlen(buf.c_str()));
+        *out = buf;
+        return ok;
+    }
+    uint32_t holdSaves(uint32_t ms) override { return holdGameSaves(ms); }
+    int autosaveRunning() override { return ::autosaveRunning(); }
+    bool giveWeapon(Entity ped, uint32_t key) override { return ::giveWeapon(ped, key) != FALSE; }
+    bool memRead(uint64_t at, void* out, size_t n) override {
+        static auto fn = hookProc<decltype(::memRead)>("memRead");
+        return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;
+    }
+    uint64_t gameBase() override { return reinterpret_cast<uint64_t>(getGameBase()); }
+    int emit(const std::string& name, const std::string& json) override {
+        static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
+        return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
+    }
 } g_luaGame;
 lh::Host g_lua(g_luaGame);
+// The Lua mods built into ViceMenu (menu/mods/): each loads unless scripts\ has a folder of its name.
+const bool g_builtinsAdded = [] {
+    for (auto& b : kBuiltinMods) g_lua.addBuiltin(b.id, b.manifest, b.main);
+    return true;
+}();
+// The fixed page a built-in mod's first page is: Main > Time is the time mod's. -1 for a mod of your own.
+int builtinPage(const lh::Mod& m);
 bool g_luaReload;  // "Reload Lua mods": done at the top of the next frame, never inside a mod's own callback
 
 // ---------------------------------------------------------------------------
@@ -1059,6 +1216,7 @@ struct Item {
     uint64_t model = 0;                     // a spawn list entry: its model key (for favourites)
     vm::Preview preview;                    // independent of actions, hotkeys and favourites
     std::string id;                         // the English label: hotkeys name the item by it ("" = no hotkey)
+    std::string en;                         // the English label as built, kept when id is cleared: help.h finds it by it
 };
 
 struct Page {
@@ -1078,10 +1236,10 @@ HMODULE g_module;
 
 // Builders translate their label; a label that is not in the table (a model name, a number) stays as it is.
 Item action(const std::string& l, std::function<void()> f) {
-    Item i; i.label = tr(l.c_str()); i.id = l; i.action = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.action = std::move(f); return i;
 }
 Item toggle(const std::string& l, bool* b, std::function<void(bool)> f = nullptr) {
-    Item i; i.label = tr(l.c_str()); i.id = l; i.flag = b; i.onToggle = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.flag = b; i.onToggle = std::move(f); return i;
 }
 // A hotkey id other than the label: "" for items that can't have a hotkey (they open a page, or their page is built
 // again with other items), or the English text of a translated label.
@@ -1094,14 +1252,18 @@ std::string en(const char* fmt, ...) {
     va_end(a);
     return b;
 }
-bool hotkeyable(const Item& it) { return !it.id.empty() && it.page < 0 && (it.flag || it.action); }
+// Any row that does something: a toggle, an action, a choice (the next option), a stepper (one step) or a page link
+// (opens the menu there). A spawn model has a spawn action.
+bool hotkeyable(const Item& it) { return !it.id.empty() && (it.flag || it.action || it.value || it.onStep || it.page >= 0); }
+bool favouritable(const Item& it) { return !it.model && !it.id.empty() && it.page < 0 && (it.flag || it.action || it.value); }
 Item choice(const std::string& l, int* v, std::vector<std::string> o, std::function<void(int)> f = nullptr) {
-    Item i; i.label = tr(l.c_str()); i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
 }
 Item stepper(const std::string& l, std::function<void(int)> f) {
-    Item i; i.label = tr(l.c_str()); i.onStep = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.onStep = std::move(f); return i;
 }
-Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.page = page; return i; }
+// A link's id says it is a page: "Weather (page)", apart from the Weather choice.
+Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.id = l + " (page)"; i.en = l; i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
     Item i; i.label = i.id = m->name; i.model = m->key;
@@ -1124,7 +1286,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1164,587 +1326,16 @@ int modelPage() {
     return addPage(std::move(shelf));
 }
 
-// ---------------------------------------------------------------------------
-// Saved positions, the prop editor and its sets, performance parts (0.8.0)
-// ---------------------------------------------------------------------------
-std::wstring besideMe(const wchar_t* file);
+#include "pages/places.cpp"
 
-void savePlace(const std::string& name, Vector3 at, float heading) {
-    g_places.push_back({name, at.x, at.y, at.z, heading});
-    notifyf("Saved position: %s", name.c_str());
-    g_dirtyPages = true;
-}
+#include "pages/dynamic.cpp"
 
-void savePlaceHere(const std::string& name) {
-    Entity e = mover();
-    savePlace(name, ENTITY::GET_ENTITY_COORDS(e, FALSE), ENTITY::GET_ENTITY_HEADING(e));
-}
+#include "pages/keys.cpp"
 
-void goToPlace(size_t i) {
-    if (i >= g_places.size()) return;
-    const vm::Place& p = g_places[i];
-    Entity e = mover();
-    teleport(e, vec(p.x, p.y, p.z));
-    ENTITY::SET_ENTITY_HEADING(e, p.heading);
-}
-
-// A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
-enum { NAME_PLACE, NAME_SET, NAME_LUA };
-int g_nameFor;
-std::string g_name;
-std::string g_nameTitle;  // NAME_LUA: the title a mod gave (vh.ask_text)
-Vector3 g_namePos;
-float g_nameHeading;
-int g_propShelf;  // Spawn > Props
-int g_modelShelf;  // Player > Change model
-
-void startNaming(int what, const std::string& start) {
-    g_nameFor = what;
-    g_name = start;
-    if (what == NAME_PLACE) {
-        Entity e = mover();
-        g_namePos = ENTITY::GET_ENTITY_COORDS(e, FALSE);
-        g_nameHeading = ENTITY::GET_ENTITY_HEADING(e);
-    }
-    g_dirtyPages = true;
-    g_stack.push_back(NAME_P);
-    if (g_cursor.size() > NAME_P) g_cursor[NAME_P] = 1;  // on "Save"
-}
-
-void pruneProps() {
-    for (size_t i = g_props.size(); i-- > 0;)
-        if (!ENTITY::DOES_ENTITY_EXIST(g_props[i].e)) {
-            g_props.erase(g_props.begin() + static_cast<ptrdiff_t>(i));
-            if (g_sel == static_cast<int>(i)) g_sel = -1;
-            else if (g_sel > static_cast<int>(i)) g_sel--;
-        }
-}
-
-LiveProp* selectedProp() {
-    if (g_sel >= 0 && g_sel < static_cast<int>(g_props.size()) && ENTITY::DOES_ENTITY_EXIST(g_props[g_sel].e)) return &g_props[g_sel];
-    notify("That prop is gone");
-    g_dirtyPages = true;
-    return nullptr;
-}
-
-// World axes: 0 x (east), 1 y (north), 2 z (up). The prop is frozen, so it stays where it is put.
-void moveProp(int axis, int dir) {
-    LiveProp* p = selectedProp();
-    if (!p) return;
-    Vector3 c = ENTITY::GET_ENTITY_COORDS(p->e, FALSE);
-    float d = kMoveSteps[g_moveStep] * static_cast<float>(dir);
-    (axis == 0 ? c.x : axis == 1 ? c.y : c.z) += d;
-    ENTITY::FREEZE_ENTITY_POSITION(p->e, TRUE);
-    teleport(p->e, c);
-}
-
-// Rotation order 2, as flipVehicle uses it: 0 pitch, 1 roll, 2 yaw (heading); radians.
-void turnProp(int axis, int dir) {
-    LiveProp* p = selectedProp();
-    if (!p) return;
-    Vector3 r = ENTITY::GET_ENTITY_ROTATION(p->e, 2);
-    float d = kTurnSteps[g_turnStep] * kRad * static_cast<float>(dir);
-    (axis == 0 ? r.x : axis == 1 ? r.y : r.z) += d;
-    ENTITY::FREEZE_ENTITY_POSITION(p->e, TRUE);
-    ENTITY::SET_ENTITY_ROTATION(p->e, r, 2, TRUE);
-}
-
-// DELETE_ENTITY's one cell is a pointer to the 16-byte entity (its handler passes [cell 0] on), as in GTA V.
-void deleteProp(size_t i) {
-    if (i >= g_props.size()) return;
-    Entity e = g_props[i].e;
-    if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
-    g_props.erase(g_props.begin() + static_cast<ptrdiff_t>(i));
-    if (g_sel == static_cast<int>(i)) g_sel = -1;
-    else if (g_sel > static_cast<int>(i)) g_sel--;
-    g_dirtyPages = true;
-}
-
-std::wstring setsDir() { return besideMe(L"ViceMenu props"); }
-
-std::string readFileText(const std::wstring& path, bool* ok) {
-    std::string text;
-    *ok = false;
-    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
-        char b[4096];
-        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
-        fclose(f);
-        *ok = true;
-    }
-    return text;
-}
-
-// Every prop in the editor, where it is now, to "ViceMenu props\<name>.txt" (replaced if it exists).
-bool saveSet(const std::string& name) {
-    std::string file = vm::setFileName(name);
-    if (file.empty()) { notify("Name the set with letters or digits"); return false; }
-    pruneProps();
-    if (g_props.empty()) { notify("No props to save: spawn some first"); return false; }
-    std::vector<vm::PropRec> recs;
-    for (auto& p : g_props) {
-        Vector3 c = ENTITY::GET_ENTITY_COORDS(p.e, FALSE), r = ENTITY::GET_ENTITY_ROTATION(p.e, 2);
-        recs.push_back({p.key, c.x, c.y, c.z, r.x / kRad, r.y / kRad, r.z / kRad});
-    }
-    CreateDirectoryW(setsDir().c_str(), nullptr);
-    std::wstring path = setsDir() + L"\\" + std::wstring(file.begin(), file.end());  // ASCII only (setFileName)
-    std::string t = vm::propSetText(recs);
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    bool ok = f && fwrite(t.data(), 1, t.size(), f) == t.size();
-    if (f) ok = fclose(f) == 0 && ok;
-    if (ok) notifyf("Saved %d props as %s", static_cast<int>(recs.size()), file.c_str());
-    else notifyf("%s could not be written", file.c_str());
-    g_dirtyPages = true;
-    return ok;
-}
-
-// Spawns a set's props where they were saved, frozen there; only props in the spawn list's props are made.
-int loadSet(const std::wstring& path, const std::string& label) {
-    bool read = false;
-    std::string text = readFileText(path, &read);
-    if (!read) { notifyf("%s could not be read", label.c_str()); return 0; }
-    int bad = 0, made = 0, unknown = 0;
-    std::vector<vm::PropRec> recs = vm::parsePropSet(text, &bad);
-    for (auto& r : recs) {
-        int kind = -1;
-        const SpawnModel* m = findByKey(r.model, &kind);
-        if (!m || kind != SPAWN_OBJECT) { unknown++; continue; }
-        Entity e{};
-        if (!spawnObject(m->key, vec(r.x, r.y, r.z), &e)) continue;
-        ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
-        teleport(e, vec(r.x, r.y, r.z));
-        ENTITY::SET_ENTITY_ROTATION(e, vec(r.pitch * kRad, r.roll * kRad, r.yaw * kRad), 2, TRUE);
-        g_props.push_back({e, m->key, m->name});
-        made++;
-    }
-    notifyf("Loaded %s: %d of %d props", label.c_str(), made, static_cast<int>(recs.size()));
-    if (bad || unknown)
-        notifyf("%d lines not read, %d props not in the prop list", bad, unknown);
-    g_dirtyPages = true;
-    return made;
-}
-
-void commitName() {
-    std::string n = vm::cleanName(g_name);
-    if (g_nameFor == NAME_LUA) {
-        if (g_stack.back() == NAME_P) g_stack.pop_back();
-        return g_lua.answer(n);
-    }
-    if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
-    else if (!saveSet(n)) return;  // stays on the page to fix the name
-    if (g_stack.back() == NAME_P) g_stack.pop_back();
-}
-
-// Performance parts go on like looks: adding one replaces the slot's current part.
-void applyPerf(int slot, int option) {
-    Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Get in a vehicle first");
-    _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(kPerf[slot].ids[option]));
-    noteVehicle(v);
-    g_perfSet[slot] = option;
-}
-
-// ---------------------------------------------------------------------------
-// Pages built again while the menu runs: search, favourites, recent, garage, story
-// ---------------------------------------------------------------------------
-constexpr int kMaxResults = 200;
-
-void buildSearch() {
-    Page& p = g_pages[SEARCH_P];
-    p.title = tr("Search");
-    p.items.clear();
-    p.items.push_back(info(trf("Type a name: %s_", g_query.c_str())));
-    if (g_query.empty()) {
-        p.items.push_back(info("Letters, digits and - (for _); Backspace deletes"));
-        return;
-    }
-    int found = 0;
-    forEachModel([&](const SpawnModel& m, int kind) {
-        if (vm::matchesQuery(m.name, g_query) && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
-    });
-    if (!found) p.items.push_back(info("Nothing found"));
-    else if (found > kMaxResults) p.items.push_back(info(trf("%d more: type more of the name", found - kMaxResults)));
-}
-
-void buildKeyPage(int page, const char* title, const std::vector<uint64_t>& keys, const char* empty) {
-    Page& p = g_pages[page];
-    p.title = tr(title);
-    p.items.clear();
-    for (uint64_t k : keys) {
-        int kind = 0;
-        if (const SpawnModel* m = findByKey(k, &kind)) p.items.push_back(spawnItem(m, kind));
-    }
-    if (p.items.empty()) p.items.push_back(info(empty));
-}
-
-std::string garageLabel(const GarageCar& c, vm::Preview* preview = nullptr) {
-    int kind = 0, looks = 0;
-    const SpawnModel* m = findByKey(c.key, &kind);
-    if (preview && m && kind == SPAWN_VEHICLE) *preview = {vm::Preview::Vehicle, m->key, m->name};
-    for (int l : c.look) looks += l >= 0;
-    return trf("%s (%d looks)", m ? m->name : vm::hex64(c.key).c_str(), looks);
-}
-
-void buildGarage() {
-    Page& p = g_pages[GARAGE_P];
-    p.title = tr("Garage (saved vehicles)");
-    p.items.clear();
-    p.items.push_back(action("Save this vehicle (with the looks set here)", [] { saveVehicle(); g_dirtyPages = true; }));
-    for (size_t i = 0; i < g_garage.size(); i++) {
-        vm::Preview preview;
-        const std::string label = garageLabel(g_garage[i], &preview);
-        p.items.push_back(action(label, [i] { if (i < g_garage.size()) spawnSaved(g_garage[i]); }));
-        p.items.back().preview = preview;
-    }
-    if (!g_garage.empty()) p.items.push_back(link("Forget a saved vehicle", FORGET_P));
-    Page& f = g_pages[FORGET_P];
-    f.title = tr("Forget a saved vehicle");
-    f.items.clear();
-    for (size_t i = 0; i < g_garage.size(); i++)
-        f.items.push_back(action(garageLabel(g_garage[i]), [i] {
-            if (i >= g_garage.size()) return;
-            g_garage.erase(g_garage.begin() + static_cast<ptrdiff_t>(i));
-            notify("Forgotten");
-            g_dirtyPages = true;
-        }));
-    if (f.items.empty()) f.items.push_back(info("The garage is empty"));
-    for (Page* pg : {&p, &f})
-        for (auto& it : pg->items) it.id.clear();  // built again as the garage changes: no hotkeys here
-}
-
-
-std::string flowText(const char* line, bool* ok = nullptr) {
-    static char out[65536];
-    int r = flowRun(line, out, sizeof(out));
-    if (ok) *ok = r != 0;
-    return out;
-}
-
-// The flow's answer, as the console prints it (English): its first lines as notifications, all of it in the log.
-void notifyLines(const std::string& text, int max) {
-    size_t at = 0;
-    for (int n = 0; at < text.size(); n++) {
-        size_t nl = text.find('\n', at);
-        std::string line = text.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
-        at = nl == std::string::npos ? text.size() : nl + 1;
-        if (n < max) notifyText(line, line);
-        else logLine(("ViceMenu: " + line).c_str());
-    }
-}
-
-void flowNode(const char* verb, uint32_t node, int lines) {
-    char l[40];
-    snprintf(l, sizeof(l), "%s 0x%08X", verb, node);
-    notifyLines(flowText(l), lines);
-}
-
-void buildStory() {
-    Page& p = g_pages[STORY_P];
-    p.title = tr("Story");
-    p.items.clear();
-    Page& a = g_pages[ARM_P];
-    a.title = tr("Arm a mission that starts by itself");
-    a.items.clear();
-    if (!gameStoryKnown()) {
-        p.items.push_back(info("The story tools know game build 1.0.2.1 only"));
-        a.items.push_back(info("The story tools know game build 1.0.2.1 only"));
-        return;
-    }
-    p.items.push_back(action("Flow status", [] { notifyLines(flowText(""), 3); }));
-    p.items.push_back(named(action("Missions on offer: pass one", [] { g_offersDirty = true; g_stack.push_back(OFFER_P); }), ""));
-    p.items.push_back(link("Arm a mission that starts by itself", ARM_P));
-    p.items.push_back(action("Show armed missions", [] { notifyLines(flowText("arm"), 3); }));
-    p.items.push_back(action("Clear armed missions", [] { notifyLines(flowText("arm clear"), 1); }));
-    p.items.push_back(info("Save first: a pass can't be undone"));
-    p.items.push_back(info("Pass only missions on offer, never one in progress"));
-    for (const StoryMission& m : kStory)
-        if (m.selfStart && *m.title)
-            a.items.push_back(named(action(trf("Chapter %d: %s", m.chapter, m.title), [&m] { flowNode("arm", m.node, 2); }),
-                                    en("Chapter %d: %s", m.chapter, m.title)));
-}
-
-// Missions whose node is active now, to pass with `flow pass` (an idle offer only).
-void buildOffers() {
-    Page& p = g_pages[OFFER_P];
-    p.title = tr("Missions on offer");
-    p.items.clear();
-    static uint32_t ids[5000];
-    int n = getFlowActiveNodes(ids, static_cast<int>(std::size(ids)));
-    bool ok = n >= 0;
-    std::set<uint32_t> active(ids, ids + std::clamp(n, 0, static_cast<int>(std::size(ids))));
-    for (const StoryMission& m : kStory)
-        if (*m.title && active.count(m.node))
-            p.items.push_back(action(trf("Pass: %s (chapter %d)", m.title, m.chapter), [&m] {
-                flowNode("pass", m.node, 3);
-                g_offersDirty = true;
-            }));
-    if (p.items.empty()) p.items.push_back(info(ok ? "No named mission is on offer" : "The flow did not answer (ViceHook.log says why)"));
-    for (auto& it : p.items) it.id.clear();  // what is on offer changes: no hotkeys here
-}
-
-// ---------------------------------------------------------------------------
-// Keys, hotkeys, About, and the update question asked once
-// ---------------------------------------------------------------------------
-// Waiting for a key: for menu key K (its first or second key: SLOT), or for the hotkey of the item ID.
-struct Capture { bool active; int k, slot; std::string id, label; };
-Capture g_capture;
-
-std::string keyName(int vk) { return vk ? vkLabel(vk) : tr("none"); }
-std::string keyLabel(Key k) { return vkLabel(g_bind.key[k][0]); }
-
-// ViceHook's console and reload keys never reach the menu, and a plugin can move them at any time (Kerosene's Hotkeys
-// page does), so they are read again every frame: no binding takes one, and an open key that became one is said once.
-int g_openTaken;  // the open key ViceHook has, as last said; 0 for none
-void readHookKeys() {
-    g_bind.hookKey[0] = getHookKey(VH_KEY_CONSOLE);
-    g_bind.hookKey[1] = getHookKey(VH_KEY_RELOAD);
-    int taken = 0;
-    for (int vk : g_bind.key[K_OPEN])
-        if (vk && (vk == g_bind.hookKey[0] || vk == g_bind.hookKey[1])) taken = vk;
-    if (taken && taken != g_openTaken) {  // two short toasts: a toast's box is 0.30 of the window wide
-        notifyf("%s is ViceHook's key now: RB + d-pad right opens ViceMenu", vkLabel(taken).c_str());
-        notify("Pick another key for Open / close on the Keys page");
-    }
-    g_openTaken = taken;
-}
-
-// A menu key's keys for the screen: "Num 5, Enter".
-std::string keysText(Key k) {
-    std::string s = keyName(g_bind.key[k][0]);
-    if (g_bind.key[k][1] && g_bind.key[k][1] != g_bind.key[k][0]) s += ", " + vkLabel(g_bind.key[k][1]);
-    return s;
-}
-
-// Two menu keys for the footer: "Num 8/2, Up/Down".
-std::string pairText(Key a, Key b) {
-    auto pair = [](int x, int y) {
-        std::string p = vkLabel(x), q = vkLabel(y);
-        return p.rfind("Num ", 0) == 0 && q.rfind("Num ", 0) == 0 ? p + "/" + q.substr(4) : p + "/" + q;
-    };
-    std::string s = pair(g_bind.key[a][0], g_bind.key[b][0]);
-    if (g_bind.key[a][1] && g_bind.key[b][1]) s += ", " + pair(g_bind.key[a][1], g_bind.key[b][1]);
-    return s;
-}
-
-// The item a hotkey runs: a toggle or action with that id.
-Item* findItem(const std::string& id) {
-    for (auto& pg : g_pages)
-        for (auto& it : pg.items)
-            if (hotkeyable(it) && it.id == id) return &it;
-    return nullptr;
-}
-
-void buildKeys() {
-    Page& p = g_pages[KEYS_P];
-    p.title = tr("Keys");
-    p.items.clear();
-    p.items.push_back(info("Select one, then press the new key"));
-    for (int k = K_OPEN; k < K_COUNT; k++)
-        for (int s = 0; s < 2; s++) {
-            std::string name = keyName(g_bind.key[k][s]);
-            std::string label = s ? trf("%s, second key: %s", tr(kKeyTitle[k]), name.c_str())
-                                  : trf("%s: %s", tr(kKeyTitle[k]), name.c_str());
-            p.items.push_back(action(label, [k, s] { g_capture = {true, k, s, "", tr(kKeyTitle[k])}; }));
-        }
-    p.items.push_back(action("Put the menu keys back to the defaults", [] {
-        g_bind.resetKeys();
-        notify("Menu keys back to the defaults");
-        g_dirtyPages = true;
-    }));
-    p.items.push_back(link("Hotkeys", HOTKEYS_P));
-    p.items.push_back(info(trf("On a toggle or action, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
-    p.items.push_back(info("The pad's buttons are fixed"));
-    for (auto& it : p.items) it.id.clear();
-}
-
-void buildHotkeys() {
-    Page& p = g_pages[HOTKEYS_P];
-    p.title = tr("Hotkeys");
-    p.items.clear();
-    for (auto& h : g_bind.hot) {
-        int vk = h.vk;
-        std::string id = h.id;
-        Item* target = findItem(id);
-        p.items.push_back(action(vkLabel(vk) + ": " + (target ? target->label : id), [vk, id] {
-            g_bind.setHotkey(id, 0, nullptr);
-            notifyf("Hotkey %s removed", vkLabel(vk).c_str());
-            g_dirtyPages = true;
-        }));
-    }
-    if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on a toggle or action, %s sets one", keysText(K_HOTKEY).c_str())));
-    else p.items.push_back(info("Select one to remove it"));
-    for (auto& it : p.items) it.id.clear();
-}
-
-// ViceHook's build, "0.9.1 release 1a2b3c4": About, Copy for bug report and the self-test's last line.
-std::string hookBuild() {
-    char b[128] = "";
-    getHookBuild(b, sizeof(b));
-    return b;
-}
-
-// For the About page and a bug report: English, so a report reads the same whatever the menu's language.
-std::vector<std::string> aboutLines() {
-    uint32_t game = getGameVersion();
-    char layer[512] = "", log[1024] = "", pats[256] = "", build[128] = "";
-    getLayerName(layer, sizeof(layer));
-    getGameBuildName(build, sizeof(build));
-    getLogPath(log, sizeof(log));
-    getPatterns(pats, sizeof(pats));
-    return {"ViceHook " + hookBuild(),
-            en("Game build: %u (%s)", game, build[0] ? build : game ? "a build ViceHook does not know" : "no game found"),
-            std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Patterns: ") + pats,
-            std::string("Log: ") + log};
-}
-
-
-void buildAbout() {
-    Page& p = g_pages[ABOUT_P];
-    p.title = tr("About");
-    p.items.clear();
-    for (auto& l : aboutLines())
-        for (auto& row : wrapRows(l, 40)) {  // the layer and the log's path are wider than the panel
-            Item i;
-            i.label = row;
-            p.items.push_back(i);
-        }
-    p.items.push_back(info("Like ViceMenu? Star ViceHook on GitHub"));  // not in aboutLines: not in bug reports
-    p.items.push_back(action("Copy for bug report", [] {
-        std::string text;
-        for (auto& l : aboutLines()) text += l + "\r\n";
-        if (copyText(text)) notify("Copied: paste it into the bug report, with ViceHook.log");
-        else notify("The clipboard could not be opened");
-    }));
-}
-
-void startUpdateCheck();
-
-void answerUpdates(bool yes) {
-    g_updateAnswer = yes;
-    g_checkUpdates = yes;
-    if (yes) {
-        startUpdateCheck();
-        notify("Update check on: once per start (Misc turns it off)");
-    } else {
-        notify("No update check (Misc turns it on)");
-    }
-    if (g_stack.back() == ASK_P) g_stack.pop_back();
-}
-
-void buildAsk() {
-    g_pages[ASK_P] = {tr("Check for new versions at start?"), {
-        named(action("Yes", [] { answerUpdates(true); }), ""),
-        named(action("No", [] { answerUpdates(false); }), ""),
-        info("Yes: at each start, ViceMenu asks GitHub"),
-        info("for the latest release; nothing else is sent"),
-    }};
-}
-
-void buildPlaces() {
-    Page& p = g_pages[PLACES_P];
-    p.title = tr("Saved positions");
-    p.items.clear();
-    p.items.push_back(named(action("Save this position (type a name)", [] { startNaming(NAME_PLACE, ""); }), ""));
-    p.items.push_back(action("Save this position now", [] { savePlaceHere(vm::nextPlaceName(g_places)); }));
-    for (size_t i = 0; i < g_places.size(); i++)  // a hotkey names a position by its name: "Go to Home"
-        p.items.push_back(named(action(g_places[i].name, [i] { goToPlace(i); }), "Go to " + g_places[i].name));
-    if (!g_places.empty()) p.items.push_back(link("Forget a saved position", PLACES_FORGET_P));
-    Page& f = g_pages[PLACES_FORGET_P];
-    f.title = tr("Forget a saved position");
-    f.items.clear();
-    for (size_t i = 0; i < g_places.size(); i++)
-        f.items.push_back(named(action(g_places[i].name, [i] {
-            if (i >= g_places.size()) return;
-            notifyf("Forgot %s", g_places[i].name.c_str());
-            g_places.erase(g_places.begin() + static_cast<ptrdiff_t>(i));
-            g_dirtyPages = true;
-        }), ""));
-    if (f.items.empty()) f.items.push_back(info("No saved positions"));
-}
-
-void buildName() {
-    Page& p = g_pages[NAME_P];
-    p.title = g_nameFor == NAME_LUA ? g_nameTitle : g_nameFor == NAME_SET ? tr("Name the prop set") : tr("Name this position");
-    p.items.clear();
-    p.items.push_back(info(trf("Name: %s_", g_name.c_str())));
-    p.items.push_back(named(action("Save", [] { commitName(); }), ""));
-    p.items.push_back(info("Letters, digits, space, - and _ (Shift: capitals)"));
-    p.items.push_back(info("Backspace deletes a letter"));
-}
-
-void buildProps() {
-    pruneProps();
-    Page& p = g_pages[PROPS_P];
-    p.title = tr("Prop editor");
-    p.items.clear();
-    p.items.push_back(link("Spawn a prop", g_propShelf));
-    for (size_t i = 0; i < g_props.size(); i++)
-        p.items.push_back(named(action(trf("Edit: %s", g_props[i].name), [i] {
-            g_sel = static_cast<int>(i);
-            g_dirtyPages = true;
-            g_stack.push_back(PROPEDIT_P);
-        }), ""));
-    p.items.push_back(named(action("Save these props as a set", [] { startNaming(NAME_SET, ""); }), ""));
-    p.items.push_back(link("Load a set", SETS_P));
-    if (!g_props.empty())
-        p.items.push_back(action("Delete all these props", [] {
-            int n = static_cast<int>(g_props.size());
-            while (!g_props.empty()) deleteProp(g_props.size() - 1);
-            notifyf("Deleted %d props", n);
-        }));
-    else p.items.push_back(info("No props yet: spawn one first"));
-
-    Page& e = g_pages[PROPEDIT_P];
-    e.title = g_sel >= 0 && g_sel < static_cast<int>(g_props.size()) ? trf("Edit: %s", g_props[g_sel].name) : tr("Edit a prop");
-    e.items.clear();
-    e.items.push_back(choice("Move step", &g_moveStep, floats(kMoveSteps, "%.2f m")));
-    e.items.push_back(stepper("Move east / west", [](int d) { moveProp(0, d); }));
-    e.items.push_back(stepper("Move north / south", [](int d) { moveProp(1, d); }));
-    e.items.push_back(stepper("Move up / down", [](int d) { moveProp(2, d); }));
-    e.items.push_back(choice("Turn step", &g_turnStep, floats(kTurnSteps, "%.0f deg")));
-    e.items.push_back(stepper("Turn (heading)", [](int d) { turnProp(2, d); }));
-    e.items.push_back(stepper("Tilt forward / back", [](int d) { turnProp(0, d); }));
-    e.items.push_back(stepper("Roll left / right", [](int d) { turnProp(1, d); }));
-    e.items.push_back(action("Level it (no tilt or roll)", [] {
-        if (LiveProp* lp = selectedProp()) {
-            Vector3 r = ENTITY::GET_ENTITY_ROTATION(lp->e, 2);
-            ENTITY::SET_ENTITY_ROTATION(lp->e, vec(0, 0, r.z), 2, TRUE);
-        }
-    }));
-    e.items.push_back(action("Delete this prop", [] {
-        if (selectedProp()) {
-            deleteProp(static_cast<size_t>(g_sel));
-            notify("Prop deleted");
-            if (g_stack.back() == PROPEDIT_P) g_stack.pop_back();
-        }
-    }));
-}
-
-std::string narrow(const std::wstring& w) {
-    std::string s(w.size() * 3 + 1, '\0');
-    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), &s[0], static_cast<int>(s.size()), nullptr, nullptr);
-    s.resize(static_cast<size_t>(std::max(0, n)));
-    return s;
-}
-
-void buildSets() {
-    Page& p = g_pages[SETS_P];
-    p.title = tr("Load a prop set");
-    p.items.clear();
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((setsDir() + L"\\*.txt").c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            std::wstring file = fd.cFileName;
-            std::string label = narrow(file.substr(0, file.size() - 4));
-            p.items.push_back(named(action(label, [file, label] { loadSet(setsDir() + L"\\" + file, label); }), ""));
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
-    if (p.items.empty()) p.items.push_back(info("No sets yet: save one from the prop editor"));
-}
+#include "pages/profiles.cpp"
 
 void buildDynamic() {
+    buildProfiles();
     buildPlaces();
     buildName();
     buildProps();
@@ -1752,87 +1343,34 @@ void buildDynamic() {
     buildKeys();
     buildHotkeys();
     buildSearch();
-    buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on a spawn list entry adds one");
+    buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
+    // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
+    std::vector<Item> opts;
+    for (auto& id : g_favItems)
+        for (size_t pi = 0; pi < g_pages.size() && opts.size() < kMaxFavItems; pi++) {
+            if (pi == FAV_P || pi == SEARCH_P) continue;
+            auto& items = g_pages[pi].items;
+            auto it = std::find_if(items.begin(), items.end(), [&](const Item& x) { return favouritable(x) && x.id == id; });
+            if (it == items.end()) continue;
+            opts.push_back(*it);
+            opts.back().label = it->label + "  (" + g_pages[pi].title + ")";
+            break;
+        }
+    Page& fav = g_pages[FAV_P];
+    if (!opts.empty() && g_favs.empty()) fav.items.clear();  // not "No favourites yet"
+    fav.items.insert(fav.items.begin(), opts.begin(), opts.end());
     buildKeyPage(RECENT_P, "Recently spawned", g_recent, "Nothing spawned yet");
     buildGarage();
 }
 
-// Lua mods' pages: the Lua mods page lists the mods, each links to its first page. Menu indexes for mod pages come from
-// g_modSlots (pages added since build()); a page given up (a reload, a mod turned off) frees its slot.
-std::vector<int> g_modSlots;
-
-Item modItem(uint32_t gen, size_t mi, size_t pi, size_t ii, const lh::Mod& m) {
-    const lh::Item& h = m.pages[pi].items[ii];
-    Item it;
-    it.label = h.label;
-    auto use = [gen, mi, pi, ii] { g_lua.select(gen, mi, pi, ii); };
-    switch (h.kind) {
-    case lh::Item::ACTION: it.id = m.name + ": " + h.label; it.action = use; break;
-    case lh::Item::TOGGLE:
-        it.id = m.name + ": " + h.label;
-        it.flag = h.on.get();
-        it.onToggle = [use, keep = h.on](bool) { use(); };
-        break;
-    case lh::Item::CHOICE:
-        it.value = h.value.get();
-        it.options = h.options;
-        it.onChoice = [use, keep = h.value](int) { use(); };
-        break;
-    case lh::Item::LINK: it.page = m.pages[h.page].menu; break;
-    default: break;
-    }
-    return it;
-}
-
-void buildMods() {
-    auto& mods = g_lua.mods();
-    std::set<int> used;
-    for (auto& m : mods)
-        for (auto& p : m->pages)
-            if (p.menu >= 0) used.insert(p.menu);
-    std::vector<int> spare;
-    for (int s : g_modSlots)
-        if (!used.count(s)) spare.push_back(s), g_pages[s] = {tr("Lua mods"), {info("This page is gone (the mod was reloaded or turned off)")}};
-    for (auto& m : mods)
-        for (auto& p : m->pages)
-            if (p.menu < 0) {
-                if (spare.empty()) g_modSlots.push_back(p.menu = addPage(Page{}));
-                else p.menu = spare.back(), spare.pop_back();
-            }
-    Page& list = g_pages[MODS_P];
-    list = {tr("Lua mods"), {}};
-    uint32_t gen = g_lua.generation();
-    for (size_t mi = 0; mi < mods.size(); mi++) {
-        lh::Mod& m = *mods[mi];
-        for (size_t pi = 0; pi < m.pages.size(); pi++) {
-            Page p{m.pages[pi].title, {}};
-            for (size_t ii = 0; ii < m.pages[pi].items.size(); ii++) p.items.push_back(modItem(gen, mi, pi, ii, m));
-            if (p.items.empty()) p.items.push_back(info("(empty)"));
-            g_pages[m.pages[pi].menu] = std::move(p);
-        }
-        std::string label = m.version.empty() ? m.name : m.name + " " + m.version;
-        if (!m.on) {
-            std::string why = m.error.substr(0, m.error.find('\n'));
-            if (why.size() > 70) why = why.substr(0, 67) + "...";
-            list.items.push_back(info(trf("%s: off (%s)", label.c_str(), why.c_str())));
-        } else if (m.pages.empty()) {
-            list.items.push_back(info(trf("%s: running, no page", label.c_str())));
-        } else {
-            Item l;
-            l.label = label;
-            l.page = m.pages[0].menu;
-            list.items.push_back(std::move(l));
-        }
-    }
-    if (mods.empty()) list.items.push_back(info("No Lua mods: each goes in scripts\\<name>\\main.lua beside ViceMenu.asi"));
-    list.items.push_back(action("Reload Lua mods", [] { g_luaReload = true; }));
-    g_cursor.resize(g_pages.size(), 0);
-}
+#include "pages/mods.cpp"
+#include "pages/modlist.cpp"
 
 void reloadLua() {
     int running = g_lua.loadAll(besideMe(L"scripts"));
     notifyf("Lua mods: %d of %d running", running, static_cast<int>(g_lua.mods().size()));
-    g_stack = g_open ? std::vector<int>{MAIN, MODS_P} : std::vector<int>{MAIN};
+    g_stack = g_open ? std::vector<int>{MAIN, g_keepModsPage ? MODLIST_P : MODS_P} : std::vector<int>{MAIN};
+    g_keepModsPage = false;
 }
 
 void clampCursors() {
@@ -1843,246 +1381,32 @@ void clampCursors() {
 
 void startUpdateCheck();
 
+// The pages, one file each (menu/pages/), in the order build() calls them.
+#include "pages/main.cpp"
+#include "pages/player.cpp"
+#include "pages/weapons.cpp"
+#include "pages/vehicle.cpp"
+#include "pages/teleport.cpp"
+#include "pages/weather.cpp"
+#include "pages/world.cpp"
+#include "pages/misc.cpp"
+#include "pages/spawn.cpp"
+
 void build() {
     g_pages.assign(kFixedPages, Page{});
-    g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
-                                  link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
-                                  link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
-                                  link("Lua mods", MODS_P), link("Keys", KEYS_P), link("About", ABOUT_P)}};
-    g_pages[PLAYER_P] = {tr("Player"), {
-        toggle("God mode", &S.god, [](bool on) {
-            if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
-        }),
-        action("Heal and restore vitals", [] { heal(); notify("Healed"); }),
-        toggle("Never wanted", &S.neverWanted, [](bool on) {
-            if (on) { S.savedWanted = PLAYER::GET_MAX_WANTED_LEVEL(); PLAYER::SET_MAX_WANTED_LEVEL(0); clearWanted(); }
-            else {
-                PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(me(), FALSE);
-                PLAYER::SET_MAX_WANTED_LEVEL(S.savedWanted > 0 ? S.savedWanted : 5);
-            }
-        }),
-        action("Clear wanted level", [] { clearWanted(); notify("Wanted level cleared"); }),
-        choice("Wanted level to set", &S.wanted, {"0", "1", "2", "3", "4", "5"}),
-        action("Set wanted level", [] {
-            setWanted(S.wanted);
-            notifyf("Wanted level %d", PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
-        }),
-        toggle("Police ignore you", &S.policeIgnore, [](bool on) { if (!on) PLAYER::SET_POLICE_IGNORE_PLAYER(me(), FALSE); }),
-        toggle("Everyone ignores you", &S.everyoneIgnore, [](bool on) { if (!on) PLAYER::SET_EVERYONE_IGNORE_PLAYER(me(), FALSE); }),
-        toggle("No ragdoll", &S.noRagdoll, [](bool on) { if (!on) PED::SET_PED_CAN_RAGDOLL(me(), TRUE); }),
-        toggle("Invisible", &S.invisible, [](bool on) { if (!on) ENTITY::SET_ENTITY_VISIBLE(me(), TRUE); }),
-        toggle("Unlimited stamina", &S.stamina),
-        toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); }),
-        choice("Run speed", &S.runRate, floats(kRates, "x%.2f")),
-        toggle("Freeze in place", &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
-        toggle("Super jump", &S.superJump),
-        toggle("Walk on water (on foot)", &S.walkOnWater),
-        action("Launch up", [] { launch(me(), 0.f, 25.f); }),
-        action("Bring the other character here", [] { bringOtherCharacter(); }),
-        link("Change model", g_modelShelf = modelPage()),
-        action("Show cash", [] { notifyf("Cash: $%lld", static_cast<long long>(cashBalance())); }),
-        action("Add cash (story cheat, +$250,000)", [] {
-            int64_t before = cashBalance();
-            if (!addStoryCash()) return notify("The cash cheat did not run (ViceHook.log says why)");
-            for (int i = 0; i < 40 && cashBalance() == before; i++) WAIT(50);  // it lands a few frames later
-            notifyf("Cash: $%lld -> $%lld", static_cast<long long>(before), static_cast<long long>(cashBalance()));
-        }),
-    }};
-    g_pages[WEAPONS_P] = {tr("Weapons"), {
-        toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
-        toggle("One-shot kills (aimed target)", &S.oneShot),
-        toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons), true); }),
-    }};
-    {
-        Page give{tr("Give weapons"), {}};
-        for (size_t gi = 0; gi < std::size(kWeapons); gi++) {
-            auto& g = kWeapons[gi];
-            Page group{tr(g.title), {named(action("Give all of these", [gi] { giveGroups(gi, gi + 1); }),
-                                           std::string("Give all ") + g.title)}};
-            for (int i = 0; i < g.count; i++) {
-                const GiveWeapon* w = &g.weapons[i];
-                group.items.push_back(action(w->name, [w] {
-                    if (giveWeapon(me(), w->key)) notifyf("Gave %s", w->name);
-                    else notifyf("The game refused %s (ViceHook.log says why)", w->name);
-                }));
-                group.items.back().preview = {vm::Preview::Weapon, w->key};
-            }
-            give.items.push_back(link(g.title, addPage(std::move(group))));
-        }
-        g_pages[WEAPONS_P].items.push_back(link("Give weapons", addPage(std::move(give))));
-    }
-    g_pages[VEHICLE_P] = {tr("Vehicle"), {
-        link("Looks", LOOKS_P),
-        link("Performance parts", PERF_P),
-        link("Garage (saved vehicles)", GARAGE_P),
-        action("Repair and clean", [] { repairVehicle(); if (myVehicle().valid()) notify("Vehicle repaired"); }),
-        toggle("Indestructible", &S.vehGod, [](bool on) {
-            Vehicle v = myVehicle();
-            if (!on && v.valid()) {
-                ENTITY::SET_ENTITY_INVINCIBLE(v, FALSE);
-                VEHICLE::SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(v, TRUE);
-                VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(v, TRUE);
-            }
-        }),
-        toggle("Auto repair", &S.vehAutoRepair),
-        choice("Engine power", &S.power, floats(kPower, "x%.0f"), [](int i) {
-            Vehicle v = myVehicle();
-            if (i == 0 && v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, 1.0f);
-        }),
-        action("Speed boost", [] { boost(15.f); }),
-        action("Jump", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) launch(v, ENTITY::GET_ENTITY_SPEED(v), 9.f);
-        }),
-        action("Fix tyres", [] { fixTyres(); }),
-        action("Open all doors", [] { vehicleDoors(true); }),
-        action("Close all doors", [] { vehicleDoors(false); }),
-        action("Lock doors", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 2); notify("Doors locked"); }
-        }),
-        action("Unlock doors", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 1); notify("Doors unlocked"); }
-        }),
-        action("Lights on", [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 3); }),
-        action("Lights normal", [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 0); }),
-        action("Stop", [] { boost(0.f); }),
-        action("Flip upright", [] { flipVehicle(); }),
-        action("Engine on", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
-        }),
-        toggle("Seatbelt (never fall off)", &S.seatbelt, [](bool on) { if (!on) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(me(), 0); }),
-        toggle("Invisible vehicle", &S.vehInvisible, [](bool on) {
-            Vehicle v = myVehicle();
-            if (!on && v.valid()) ENTITY::SET_ENTITY_VISIBLE(v, TRUE);
-        }),
-        action("Explode", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) VEHICLE::EXPLODE_VEHICLE(v, TRUE, FALSE, Entity{});
-        }),
-    }};
-    g_pages[TELEPORT_P] = {tr("Teleport"), {
-        action("To map waypoint", [] { startWaypointTeleport(); }),
-        link("Saved positions", PLACES_P),
-        link("Landmarks (mission starts)", LANDMARKS_P),
-        action("Into the nearest vehicle", [] { enterNearestVehicle(); }),
-        action("To the other character", [] { goToOtherCharacter(); }),
-        action("Forward 5 m", [] { step(5, 0); }),
-        action("Up 5 m", [] { step(0, 5); }),
-        action("Down 5 m", [] { step(0, -5); }),
-        toggle("No-clip (W/S, Space/Ctrl, Shift)", &S.noclip, [](bool on) { if (!on) stopNoclip(); }),
-    }};
-    g_pages[LANDMARKS_P].title = tr("Landmarks (mission starts)");
-    for (const Landmark& l : kLandmarks)  // held above, then lowered onto the ground once it loads, as the waypoint
-        g_pages[LANDMARKS_P].items.push_back(action(l.name, [&l] { teleportToward(vec(l.x, l.y, l.z), l.name); }));
-    g_pages[PERF_P].title = tr("Performance parts");
-    for (int i = 0; i < static_cast<int>(std::size(kPerf)); i++) {
-        std::vector<std::string> o;
-        for (int k = 1; k <= kPerf[i].count; k++) o.push_back(std::to_string(k));
-        g_pages[PERF_P].items.push_back(choice(kPerf[i].title, &g_perf[i], o, [i](int k) { applyPerf(i, k); }));
-    }
-    g_pages[PERF_P].items.push_back(info("Not tried in game yet: what each part"));
-    g_pages[PERF_P].items.push_back(info("does is not known (README)"));
-    g_pages[TIME_P] = {tr("Time"), {
-        action("Hour +1", [] { addHours(1); }),
-        action("Hour -1", [] { addHours(-1); }),
-        action("Morning (07:00)", [] { CLOCK::SET_CLOCK_TIME(7, 0, 0, FALSE); }),
-        action("Noon (12:00)", [] { CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE); }),
-        action("Evening (19:00)", [] { CLOCK::SET_CLOCK_TIME(19, 0, 0, FALSE); }),
-        action("Midnight (00:00)", [] { CLOCK::SET_CLOCK_TIME(0, 0, 0, FALSE); }),
-        toggle("Freeze clock", &S.clockFrozen, [](bool on) { CLOCK::PAUSE_CLOCK(on ? TRUE : FALSE, FALSE); }),
-        toggle("Follow PC clock", &S.clockSync),
-        choice("Game speed", &S.timeScale, floats(kScales, "x%.2f"), [](int i) { if (i == 0) MISC::SET_TIME_SCALE(1.0f); }),
-    }};
-    g_pages[WEATHER_P] = {tr("Weather"), {
-        choice("Weather", &S.weather, names(kWeatherNames, 11)),
-        action("Apply", [] { setWeather(S.weather); notifyf("Weather: %s", tr(kWeatherNames[S.weather])); }),
-        toggle("Keep this weather", &S.holdWeather),
-        action("Back to normal weather", [] { S.holdWeather = false; MISC::CLEAR_WEATHER_TYPE_PERSIST(); }),
-        choice("Rain", &g_rain, floats(kRain, "%.2f"), [](int i) { MISC::SET_RAIN(kRain[i]); }),
-        choice("Wind speed", &g_wind, floats(kWind, "%.0f m/s"), [](int i) { MISC::SET_WIND_SPEED(kWind[i]); }),
-    }};
-    g_pages[WORLD_P] = {tr("World"), {
-        choice("Traffic", &S.traffic, floats(kDensity, "x%.2f")),
-        choice("Pedestrians", &S.peds, floats(kDensity, "x%.2f")),
-        toggle("No random police", &S.noCops, [](bool on) { if (!on) PED::SET_CREATE_RANDOM_COPS(TRUE); }),
-        toggle("No random trains", &S.noTrains, [](bool on) { if (!on) VEHICLE::SET_RANDOM_TRAINS(TRUE); }),
-        toggle("No random boats", &S.noBoats, [](bool on) { if (!on) VEHICLE::SET_RANDOM_BOATS(TRUE); }),
-        toggle("Pedestrians flee", &S.fleePeds),
-        choice("Gravity", &S.gravity, names(kGravity, 4), [](int i) { MISC::SET_GRAVITY_LEVEL(i); }),
-        action("Clear the area (50 m)", [] { MISC::CLEAR_AREA(ENTITY::GET_ENTITY_COORDS(me(), FALSE), 50.f, 0); }),
-        action("Explosion ahead", [] {
-            Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 12, 0));
-            FIRE::ADD_EXPLOSION(p, 2, 1.0f, TRUE, FALSE, 1.0f);
-        }),
-    }};
-    g_pages[MISC_P] = {tr("Misc"), {
-        toggle("Show position", &S.showCoords),
-        toggle("Speedometer", &S.showSpeed),
-        action("Clear screen effects", [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
-        action("Next radio track", [] { AUDIO::SKIP_RADIO_FORWARD(); }),
-        action("Stop camera shake", [] { CAM::STOP_GAMEPLAY_CAM_SHAKING(TRUE); }),
-        action("Log position", [] {
-            Vector3 p = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-            notifyf("Position %.2f %.2f %.2f", p.x, p.y, p.z);
-        }),
-        choice("Language", &g_langChoice, {tr("Automatic"), "English", "中文 (简体)"}, [](int) { g_rebuildAll = true; }),
-        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
-            g_updateAnswer = on;
-            if (on) startUpdateCheck();
-        }),
-    }};
-    g_pages[SPAWN_P] = {tr("Spawn"), {
-        named(action("Search", [] { g_query.clear(); g_dirtyPages = true; g_stack.push_back(SEARCH_P); }), ""),
-        link("Favourites", FAV_P),
-        link("Recently spawned", RECENT_P),
-        link("Prop editor", PROPS_P),
-        toggle("Put me in spawned vehicles", &S.enterSpawned),
-        link("Vehicles", shelfPage(kVehicles, SPAWN_VEHICLE)),
-        link("Peds", shelfPage(kPeds, SPAWN_PED)),
-    }};
-    {
-        Page props{tr("Props"), {}};
-        for (auto& s : kProps) props.items.push_back(link(s.title, shelfPage(s, SPAWN_OBJECT)));
-        g_propShelf = addPage(std::move(props));
-        g_pages[SPAWN_P].items.push_back(link("Props", g_propShelf));
-    }
-    for (int i = 0; i < static_cast<int>(std::size(kLooks)); i++) {
-        std::vector<std::string> o;
-        for (int k = 1; k <= kLooks[i].count; k++)   // the colour's name where the game's data gives one, else its number
-            o.push_back(kLooks[i].names && kLooks[i].names[k - 1] ? kLooks[i].names[k - 1] : std::to_string(k));
-        if (o.size() <= 30) {
-            g_pages[LOOKS_P].items.push_back(choice(kLooks[i].title, &S.look[i], o, [i](int k) { applyLook(i, k); }));
-            continue;
-        }
-        // Rims (475): a page per first letter, as stepping through them one by one would take too long.
-        std::map<std::string, Page> byLetter;
-        for (int k = 0; k < static_cast<int>(o.size()); k++) {
-            unsigned char c = o[k][0];
-            std::string letter = isdigit(c) ? "0-9" : std::string(1, static_cast<char>(toupper(c)));
-            Page& p = byLetter[letter];
-            if (p.title.empty()) p.title = std::string(tr(kLooks[i].title)) + ": " + letter;
-            Item it;
-            it.label = o[k];
-            it.id = std::string(kLooks[i].title) + ": " + o[k];
-            it.action = [i, k] { if (applyLook(i, k)) S.look[i] = k; };
-            p.items.push_back(std::move(it));
-        }
-        Page slot{tr(kLooks[i].title), {}};
-        for (auto& [letter, p] : byLetter) {
-            std::string label = letter + " (" + std::to_string(p.items.size()) + ")";
-            int at = addPage(std::move(p));
-            Item l;
-            l.label = label;
-            l.page = at;
-            slot.items.push_back(std::move(l));
-        }
-        g_pages[LOOKS_P].items.push_back(link(kLooks[i].title, addPage(std::move(slot))));
-    }
-    g_pages[LOOKS_P].title = tr("Looks");
+    g_modListSlots.clear();
+    buildMainPage();
+    buildPlayerPage();
+    buildWeaponsPage();
+    buildVehiclePage();
+    buildTeleportPage();
+    buildPerfPage();
+    // TIME_P: the built-in time mod's page (menu/mods/time), filled by buildMods
+    buildWeatherPage();
+    buildWorldPage();
+    buildMiscPage();
+    buildSpawnPage();
+    buildLooksPage();
     if (!g_pages[OFFER_P].items.size()) g_pages[OFFER_P] = {tr("Missions on offer"), {info("Open it from the Story page")}};
     buildStory();
     buildAbout();
@@ -2092,6 +1416,9 @@ void build() {
     for (auto& m : g_lua.mods())
         for (auto& p : m->pages) p.menu = -1;
     buildMods();
+    buildModList();
+    g_pluginSlot.clear(), g_pluginSlotsFree.clear();
+    buildPlugins();
     g_cursor.assign(g_pages.size(), 0);
 }
 
@@ -2125,16 +1452,58 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
-        {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
         {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather},
         {"rain", nullptr, &g_rain, int(std::size(kRain))}, {"wind", nullptr, &g_wind, int(std::size(kWind))},
+        {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
         {"noCops", &S.noCops}, {"noTrains", &S.noTrains}, {"noBoats", &S.noBoats}, {"fleePeds", &S.fleePeds},
         {"gravity", nullptr, &S.gravity, int(std::size(kGravity))},
         {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed},
     };
 }
-const char* const kLangIni[] = {"auto", "en", "zh-CN"};
+// The built-in languages, then ViceMenu-lang\*.txt beside ViceMenu.asi (one with a built-in code replaces it). Once:
+// tr's answers point into these, so they stay put while ViceMenu runs (AGAIN for the self-test, which then picks again).
+void loadLanguages(bool again = false) {
+    static bool done;
+    if (done && !again) return;
+    done = true;
+    g_lang = nullptr;
+    g_langs.clear();
+    auto add = [](vm::Language&& l) {
+        for (auto& had : g_langs)
+            if (_stricmp(had.code.c_str(), l.code.c_str()) == 0) return void(had = std::move(l));
+        g_langs.push_back(std::move(l));
+    };
+    for (const char* const* f = kShippedLangs; *f; f++) {
+        vm::Language l;
+        if (vm::parseLanguage(*f, l)) add(std::move(l));
+    }
+    WIN32_FIND_DATAW fd;
+    const std::wstring dir = besideMe(L"ViceMenu-lang");
+    HANDLE h = FindFirstFileW((dir + L"\\*.txt").c_str(), &fd);
+    for (BOOL more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd)) {
+        std::string text;
+        if (FILE* f = _wfopen((dir + L"\\" + fd.cFileName).c_str(), L"rb")) {
+            char b[4096];
+            for (size_t got; (got = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, got);
+            fclose(f);
+        }
+        vm::Language l;
+        int bad = 0;
+        char d[300];
+        if (vm::parseLanguage(text, l, &bad)) {
+            snprintf(d, sizeof(d), "ViceMenu: language %s (%s) from ViceMenu-lang\\%s, %zu texts, %d bad lines", l.name.c_str(),
+                     l.code.c_str(), narrow(fd.cFileName).c_str(), l.text.size(), bad);
+            add(std::move(l));
+        } else {
+            snprintf(d, sizeof(d), "ViceMenu: ViceMenu-lang\\%s has no \"# language:\" or \"# code:\" line: not read",
+                     narrow(fd.cFileName).c_str());
+        }
+        logLine(d);
+    }
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+}
+std::string languageIni() { return g_langChoice == 0 ? "auto" : g_langChoice == 1 ? "en" : g_langs[g_langChoice - 2].code; }
 
 std::string joinKeys(const std::vector<uint64_t>& keys) {
     std::string s;
@@ -2144,13 +1513,16 @@ std::string joinKeys(const std::vector<uint64_t>& keys) {
 
 std::string settingsText() {
     vm::Ini ini;
-    ini.set("menu", "language", kLangIni[g_langChoice]);
+    ini.set("menu", "language", languageIni());
     if (g_updateAnswer >= 0) ini.set("menu", "checkUpdates", g_updateAnswer ? "1" : "0");  // none yet: asked again
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
     vm::writePlaces(ini, g_places);
     g_bind.write(ini);
     ini.set("spawn", "favourites", joinKeys(g_favs));
+    if (!g_favItems.empty()) ini.set("favourites", "items", vm::joinNames(g_favItems));
     ini.set("spawn", "recent", joinKeys(g_recent));
+    vm::writeProfiles(ini, g_profiles);
+    if (!g_luaOff.empty()) ini.set("mods", "off", vm::joinNames(g_luaOff));
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
         for (int l : g_garage[i].look) v += " " + std::to_string(l);
@@ -2178,12 +1550,18 @@ void applySettings(const std::string& text) {
     vm::Ini ini = vm::Ini::parse(text);
     int bad = ini.bad;
     auto badIf = [&](const std::string* v, bool ok) { if (v && !ok) bad++; };
+    loadLanguages();
     if (const std::string* v = ini.get("menu", "language")) {
-        int found = -1;
-        for (int i = 0; i < 3; i++)
-            if (_stricmp(v->c_str(), kLangIni[i]) == 0) found = i;
+        int found = _stricmp(v->c_str(), "auto") == 0 ? 0 : _stricmp(v->c_str(), "en") == 0 ? 1 : -1;
+        for (size_t i = 0; i < g_langs.size(); i++)
+            if (_stricmp(v->c_str(), g_langs[i].code.c_str()) == 0) found = static_cast<int>(i) + 2;
         badIf(v, found >= 0);
         if (found >= 0) g_langChoice = found;
+    }
+    if (const std::string* v = ini.get("lua", "memory_mb")) {
+        long long mb = 0;
+        badIf(v, vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024);
+        if (vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024) g_lua.setMemoryCap(static_cast<size_t>(mb) << 20);
     }
     const std::string* up = ini.get("menu", "checkUpdates");
     g_updateAnswer = vm::updateAnswer(up);
@@ -2203,7 +1581,26 @@ void applySettings(const std::string& text) {
     g_bind.read(ini, &bad);
     for (auto& h : g_bind.hot) h.id = vm::upgradeHotkeyId(h.id);  // 0.7's "Go to position 1" is now Position 1's
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
+    g_favItems = vm::splitNames(ini.get("favourites", "items"), kMaxFavItems);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
+    g_profiles = vm::readProfiles(ini, &bad);
+    g_luaOff = vm::splitNames(ini.get("mods", "off"), 64);
+    g_lua.setOff(g_luaOff);
+    // Up to 0.11 the Time page's three settings were [menu] lines; the time mod keeps them in its store.json now.
+    // Moved once, while that file doesn't exist yet: the next save leaves the old lines out.
+    const std::string *frozen = ini.get("menu", "clockFrozen"), *sync = ini.get("menu", "clockSync"),
+                      *scale = ini.get("menu", "timeScale");
+    const std::wstring timeStore = besideMe(L"scripts\\time\\store.json");
+    if ((frozen || sync || scale) && GetFileAttributesW(timeStore.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        CreateDirectoryW(besideMe(L"scripts").c_str(), nullptr);
+        CreateDirectoryW(besideMe(L"scripts\\time").c_str(), nullptr);
+        const int speed = vm::choiceOr(scale, 4, 0) + 1;  // the mod counts its options from 1
+        if (FILE* f = _wfopen(timeStore.c_str(), L"wb")) {
+            fprintf(f, "{\"frozen\":%s,\"sync\":%s,\"speed\":%d}", vm::boolOr(frozen, false) ? "true" : "false",
+                    vm::boolOr(sync, false) ? "true" : "false", speed);
+            fclose(f);
+        }
+    }
     std::vector<GarageCar> garage;  // the file's whole list replaces the one in memory
     for (size_t i = 1; i <= kMaxGarage; i++) {
         const std::string* v = ini.get("garage", "car" + std::to_string(i));
@@ -2254,6 +1651,60 @@ void saveSettings(bool now) {
     g_saveFailed = true;
 }
 
+// Runs CHANGE, then acts on every toggle and choice it changed as if it had been set in the menu (onToggle, onChoice):
+// the file read again, or a profile used.
+void actOnChanges(const std::function<void()>& change) {
+    std::vector<std::pair<const Item*, int>> before;
+    for (const Page& p : g_pages)
+        for (const Item& it : p.items) {
+            if (it.flag && it.onToggle) before.emplace_back(&it, *it.flag ? 1 : 0);
+            else if (it.value && it.onChoice) before.emplace_back(&it, *it.value);
+        }
+    change();
+    for (auto& [it, was] : before) {
+        if (it->flag && (*it->flag ? 1 : 0) != was) it->onToggle(*it->flag);
+        else if (it->value && *it->value != was) it->onChoice(*it->value);
+    }
+    g_dirtyPages = true;
+}
+
+// Every saved setting as [menu] writes it, and back (a key not in VALUES keeps its value), acted on at once.
+std::map<std::string, std::string> fieldValues() {
+    std::map<std::string, std::string> v;
+    for (auto& f : savedFields()) v[f.key] = f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i);
+    return v;
+}
+void setFields(const std::map<std::string, std::string>& values) {
+    actOnChanges([&] {
+        for (auto& f : savedFields()) {
+            auto it = values.find(f.key);
+            if (it == values.end()) continue;
+            if (f.b) *f.b = vm::boolOr(&it->second, *f.b);
+            else *f.i = vm::choiceOr(&it->second, f.n, *f.i);
+        }
+    });
+}
+void useProfile(const std::string& name) {
+    for (const vm::Profile& p : g_profiles)
+        if (p.name == name) return setFields(p.values), notifyf("Profile %s in use", name.c_str());
+    notifyf("No profile %s", name.c_str());
+}
+void settingsOff() {  // every saved toggle off; choices stay
+    actOnChanges([] {
+        for (auto& f : savedFields())
+            if (f.b) *f.b = false;
+    });
+}
+void settingsReset() {  // every saved setting as a first start has it
+    const auto keep = S;
+    const int rain = g_rain, wind = g_wind;
+    S = decltype(S){};
+    g_rain = g_wind = 0;
+    const auto defaults = fieldValues();
+    S = keep, g_rain = rain, g_wind = wind;
+    setFields(defaults);
+}
+
 // ViceMenu.ini changed by something else while the game runs (a mod manager, or by hand): read it again and act on
 // what changed, as if it had been set in the menu. Looked at twice a second; a file ViceMenu wrote itself is skipped.
 ULONGLONG g_nextWatch;
@@ -2272,21 +1723,10 @@ void watchSettings() {
         return;
     }
     if (!vm::FileWatch::changed(text, g_lastSaved)) return;
-    // What every toggle and choice holds now, to act on the ones the file changes.
-    std::vector<std::pair<const Item*, int>> before;
-    for (const Page& p : g_pages)
-        for (const Item& it : p.items) {
-            if (it.flag && it.onToggle) before.emplace_back(&it, *it.flag ? 1 : 0);
-            else if (it.value && it.onChoice) before.emplace_back(&it, *it.value);
-        }
     const int lang = g_langChoice;
     // shortcut: an outside write wins over a menu change made in the 2 s before it that isn't saved yet; a key-by-key
     // merge with g_lastSaved would keep both.
-    applySettings(text);
-    for (auto& [it, was] : before) {
-        if (it->flag && (*it->flag ? 1 : 0) != was) it->onToggle(*it->flag);
-        else if (it->value && *it->value != was) it->onChoice(*it->value);
-    }
+    actOnChanges([&] { applySettings(text); });
     if (g_langChoice != lang) g_rebuildAll = true;
     g_dirtyPages = true;
     logLine("ViceMenu: ViceMenu.ini changed on disk, read again");
@@ -2294,7 +1734,7 @@ void watchSettings() {
 
 // Restored toggles and choices that act when set (clock freeze, gravity, rain, wind, ...): once the player exists.
 void applyRestored() {
-    for (int pg : {PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P})
+    for (int pg : {PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, WEATHER_P, WORLD_P})  // the time mod restores its own
         for (auto& it : g_pages[pg].items) {
             if (it.flag && *it.flag && it.onToggle) it.onToggle(true);
             if (it.value && *it.value && it.onChoice) it.onChoice(*it.value);
@@ -2356,8 +1796,23 @@ void tickUpdate() {
 // Input
 // ---------------------------------------------------------------------------
 volatile LONG g_pressed[K_COUNT];
+
+// What Enter does on a row: open its page, switch its toggle, run its action, or tell its choice again.
+void useItem(Item& it) {
+    if (it.page >= 0) g_stack.push_back(it.page);
+    else if (it.flag) {
+        *it.flag = !*it.flag;
+        if (it.onToggle) it.onToggle(*it.flag);
+    } else if (it.action) {
+        it.action();
+        // Presses made while it ran (a long one hides the menu and frees the pad) don't count: they re-ran it (#18).
+        for (auto& p : g_pressed) InterlockedExchange(&p, 0);
+    } else if (it.value && it.onChoice) it.onChoice(*it.value);
+}
 volatile LONG g_held[K_COUNT];
-std::vector<int> g_hotPressed;  // hotkeys pressed while the menu was closed: run at the next input pass
+std::vector<vm::Hotkey> g_hotPressed;  // keys pressed while the menu was closed (vk, mods, pad): run at the next input pass
+int g_mods;     // Ctrl, Shift and Alt held (vm::CH_)
+int g_padHeld;  // pad buttons held (vm::padBit)
 std::set<int> g_menuDown;       // keys the menu kept from the game, still down: kept until let go, menu closed or not
 bool g_numLock = true;          // read at start, then followed from the keys seen (Num 5 with NumLock off is VK_CLEAR)
 bool g_asked;                   // the update question was put this run
@@ -2389,27 +1844,44 @@ void noteNumLock(DWORD vk) {
 
 // A key down while a menu key or hotkey is being set.
 void captureKey(DWORD vk) {
-    if (vk == VK_ESCAPE || vk == VK_GAMEPAD_B) {
+    // A hotkey takes a pad combo: two or more buttons held (B alone cancels, as Esc).
+    const bool combo = !g_capture.id.empty() && vm::bitCount(g_padHeld) >= 2 && vm::padBit(static_cast<int>(vk));
+    if (vk == VK_ESCAPE || (vk == VK_GAMEPAD_B && g_padHeld == vm::padBit(VK_GAMEPAD_B))) {
         g_capture.active = false;
         return notify("Not changed");
     }
-    if (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT)) return;  // mouse, pad
-    int set = vk == VK_DELETE ? 0 : static_cast<int>(vk);  // Delete clears a second key or removes a hotkey
+    if (!combo && (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT))) return;  // mouse, pad
+    switch (vk) {  // Ctrl, Shift and Alt: held for the key that comes next
+        case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LSHIFT: case VK_RSHIFT: case VK_LCONTROL: case VK_RCONTROL:
+        case VK_LMENU: case VK_RMENU:
+            return;
+    }
+    int set = combo || vk == VK_DELETE ? 0 : static_cast<int>(vk);  // Delete clears a second key or removes a hotkey
+    const int mods = g_capture.id.empty() || combo ? 0 : g_mods, pad = combo ? g_padHeld : 0;
+    const vm::Hotkey keys{set, "", mods, pad};
     std::string why;
     bool ok = g_capture.id.empty() ? g_bind.setMenuKey(g_capture.k, g_capture.slot, set, &why)
-                                   : g_bind.setHotkey(g_capture.id, set, &why);
-    if (!ok) return notifyf("%s: %s; press another key (Esc cancels)", vkLabel(static_cast<int>(vk)).c_str(), why.c_str());
+                                   : g_bind.setHotkey(g_capture.id, set, &why, mods, pad);
+    if (!ok) return notifyf("%s: %s; press another key (Esc cancels)", vm::chordName(keys, true).c_str(), why.c_str());
     g_capture.active = false;
     g_dirtyPages = true;
     if (g_capture.id.empty()) notifyf("%s: %s", g_capture.label.c_str(), keyName(set).c_str());
-    else if (set) notifyf("Hotkey %s: %s", vkLabel(set).c_str(), g_capture.label.c_str());
+    else if (set || pad) notifyf("Hotkey %s: %s", vm::chordName(keys, true).c_str(), g_capture.label.c_str());
     else notifyf("%s: hotkey removed", g_capture.label.c_str());
 }
 
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    // Lua mods see every key (vh.key_down); vh.on_key only those the menu isn't using.
+    g_lua.key(static_cast<int>(vk), !isUpNow, g_open || g_capture.active || searching() || naming());
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
     if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) g_shift = !isUpNow;
     int v = static_cast<int>(vk);
+    const int mod = vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL ? vm::CH_CTRL
+                    : vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT    ? vm::CH_SHIFT
+                    : vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU       ? vm::CH_ALT
+                                                                              : 0;
+    g_mods = isUpNow ? g_mods & ~mod : g_mods | mod;
+    g_padHeld = isUpNow ? g_padHeld & ~vm::padBit(v) : g_padHeld | vm::padBit(v);
     if (isUpNow) {
         g_menuDown.erase(v);
         if (Key k = g_bind.menuKey(v) ? g_bind.menuKey(v) : padKey(vk)) g_held[k] = 0;
@@ -2441,10 +1913,12 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
             return;
         }
     }
-    Route r = route(g_bind, v, g_open);
+    if (!g_open && vm::padBit(v) && vm::bitCount(g_padHeld) >= 2 && g_bind.hotkey(0, 0, g_padHeld))  // a pad combo
+        return g_hotPressed.push_back({0, "", 0, g_padHeld});
+    Route r = route(g_bind, v, g_open, g_mods);
     if (r.keepFromGame) g_menuDown.insert(v);
-    if (r.hot) return g_hotPressed.push_back(v);
-    if (!g_open && r.menuKey == K_NONE && g_lua.bound(v)) return g_hotPressed.push_back(v);  // a Lua mod's key
+    if (r.hot) return g_hotPressed.push_back({v, "", g_mods});
+    if (!g_open && r.menuKey == K_NONE && g_lua.bound(v)) return g_hotPressed.push_back({v, ""});  // a Lua mod's key
     Key k = r.menuKey ? r.menuKey : padKey(vk);
     if (k == K_RIGHT && vk == VK_GAMEPAD_DPAD_RIGHT && g_rbHeld) k = K_OPEN;  // RB + d-pad right
     if (k == K_NONE) return;
@@ -2452,14 +1926,28 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     InterlockedIncrement(&g_pressed[k]);
 }
 
-void runHotkey(int vk) {
-    const Hotkey* h = g_bind.hotkey(vk);
-    if (!h) {
-        g_lua.hotkey(vk);
+void stepItem(Item& it, int dir);
+// Keys pressed with the menu closed: the hotkey on them that works now (on foot or in a vehicle), else a Lua mod's.
+void runHotkey(const vm::Hotkey& keys) {
+    if (!g_bind.match(keys.vk, keys.mods, keys.pad, -1)) {
+        if (!keys.pad) g_lua.hotkey(keys.vk);
         return;
     }
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    const Hotkey* h = g_bind.match(keys.vk, keys.mods, keys.pad, PED::IS_PED_IN_ANY_VEHICLE(me, FALSE, FALSE, FALSE) ? 2 : 1);
+    if (!h) return;  // it works only in a vehicle, or only on foot
     Item* it = findItem(h->id);
-    if (!it) return notifyf("Hotkey %s: no menu item \"%s\"", vkLabel(vk).c_str(), h->id.c_str());
+    if (!it) return notifyf("Hotkey %s: no menu item \"%s\"", vm::chordName(*h, true).c_str(), h->id.c_str());
+    if (it->page >= 0) {  // a page: the menu opens on it
+        g_open = true;
+        g_stack = {0, it->page};
+        return;
+    }
+    if (it->value || it->onStep) {  // a choice: its next option; a stepper: one step
+        stepItem(*it, 1);
+        if (it->value) notifyText(it->label + ": " + it->options[*it->value], h->id + ": " + std::to_string(*it->value));
+        return;
+    }
     if (!it->flag) return it->action();
     *it->flag = !*it->flag;
     if (it->onToggle) it->onToggle(*it->flag);
@@ -2502,6 +1990,29 @@ void refreshPages() {
         buildMods();
         clampCursors();
     }
+    {   // Mods and its pages: built again each second while one is shown (time per frame, new zips, plugins)
+        static ULONGLONG next;
+        const int top = g_stack.back();
+        const bool here = g_open && (top == MODLIST_P || top == MODZIP_P ||
+                                     std::find(g_modListSlots.begin(), g_modListSlots.end(), top) != g_modListSlots.end());
+        if (here && GetTickCount64() >= next) {
+            next = GetTickCount64() + 1000;
+            buildModList();
+            clampCursors();
+        }
+    }
+    static auto registryVersion = hookProc<decltype(::menuRegistryVersion)>("menuRegistryVersion");
+    static auto takeOpen = hookProc<decltype(::menuTakeOpen)>("menuTakeOpen");
+    if (registryVersion && registryVersion() != g_pluginVersion) {
+        g_pluginVersion = registryVersion();
+        buildPlugins();
+        g_cursor.resize(g_pages.size(), 0);
+        clampCursors();
+    }
+    if (const int asked = takeOpen ? takeOpen() : 0; asked && g_pluginSlot.count(asked)) {
+        if (g_stack.back() != g_pluginSlot[asked]) g_stack.push_back(g_pluginSlot[asked]);
+        g_open = true;
+    }
     size_t mi, pi;
     if (g_lua.takeOpen(&mi, &pi) && mi < g_lua.mods().size() && pi < g_lua.mods()[mi]->pages.size()) {
         int at = g_lua.mods()[mi]->pages[pi].menu;
@@ -2517,12 +2028,28 @@ void refreshPages() {
     }
 }
 
+// Left and Right on a row: a stepper's step, a choice's next or last option
+void stepItem(Item& it, int dir) {
+    if (dir && it.onStep) it.onStep(dir);
+    if (dir && it.value) {
+        int m = static_cast<int>(it.options.size());
+        *it.value = ((*it.value + dir) % m + m) % m;
+        if (it.onChoice) it.onChoice(*it.value);
+    }
+}
+void goBack() {
+    if (g_stack.size() > 1) g_stack.pop_back();
+    else g_open = false, saveSettings(true);
+}
+std::map<int, int> g_firstRow;  // page -> the row the mouse scrolled to show first (none: the cursor centred)
+void mouseMenu();  // below, with the menu's layout
+
 void handleInput() {
     refreshPages();
-    std::vector<int> hot;
+    std::vector<vm::Hotkey> hot;
     hot.swap(g_hotPressed);
     if (!g_open)
-        for (int vk : hot) runHotkey(vk);
+        for (const vm::Hotkey& keys : hot) runHotkey(keys);
     if (take(K_OPEN)) {
         g_open = !g_open;
         if (!g_open) saveSettings(true);
@@ -2539,108 +2066,269 @@ void handleInput() {
     Page& page = g_pages[g_stack.back()];
     int& cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
-    if (take(K_UP)) cur = (cur + n - 1) % n;
-    if (take(K_DOWN)) cur = (cur + 1) % n;
+    mouseMenu();
+    if (take(K_UP)) cur = (cur + n - 1) % n, g_firstRow.erase(g_stack.back());
+    if (take(K_DOWN)) cur = (cur + 1) % n, g_firstRow.erase(g_stack.back());
     Item& it = page.items[cur];
-    int dir = take(K_RIGHT) ? 1 : take(K_LEFT) ? -1 : 0;
-    if (dir && it.onStep) it.onStep(dir);
-    if (dir && it.value) {
-        int m = static_cast<int>(it.options.size());
-        *it.value = (*it.value + dir + m) % m;
-        if (it.onChoice) it.onChoice(*it.value);
-    }
-    if (take(K_FAV) && it.model) {
+    stepItem(it, take(K_RIGHT) ? 1 : take(K_LEFT) ? -1 : 0);
+    if (it.model && take(K_FAV)) {
         bool had = isFav(it.model);
         if (had) g_favs.erase(std::remove(g_favs.begin(), g_favs.end(), it.model), g_favs.end());
         else if (g_favs.size() < kMaxFavs) g_favs.push_back(it.model);
         notifyf(had ? "Removed %s from favourites" : "Added %s to favourites", it.label.c_str());
         g_dirtyPages = true;
+    } else if (favouritable(it) && take(K_FAV)) {
+        auto at = std::find(g_favItems.begin(), g_favItems.end(), it.id);
+        const bool had = at != g_favItems.end();
+        if (had) g_favItems.erase(at);
+        else if (g_favItems.size() < kMaxFavItems) g_favItems.push_back(it.id);
+        notifyf(had ? "Removed %s from favourites" : "Added %s to favourites", tr(it.id.c_str()));
+        g_dirtyPages = true;
     }
     if (take(K_HOTKEY) && hotkeyable(it)) g_capture = {true, K_NONE, 0, it.id, it.label};
-    if (take(K_SELECT)) {
-        if (it.page >= 0) g_stack.push_back(it.page);
-        else if (it.flag) {
-            *it.flag = !*it.flag;
-            if (it.onToggle) it.onToggle(*it.flag);
-        } else if (it.action) {
-            it.action();
-            // Presses made while it ran (a long one hides the menu and frees the pad) don't count: they re-ran it (#18).
-            for (auto& p : g_pressed) InterlockedExchange(&p, 0);
-        } else if (it.value && it.onChoice) it.onChoice(*it.value);
-    }
-    if (take(K_BACK)) {
-        if (g_stack.size() > 1) g_stack.pop_back();
-        else g_open = false, saveSettings(true);
-    }
+    if (take(K_SELECT)) useItem(it);
+    if (take(K_BACK)) goBack();
 }
 
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
-constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kText = 0xF2F2F7FF,
-                   kDim = 0x9AA0B4FF, kOn = 0x2EE6D6FF, kHeader = 0x1A1030F5;
-constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
-constexpr int kRows = 14;
+// The look (theme.h): Misc's accent and layout, unless ViceMenu.theme beside ViceMenu.asi says otherwise. That file is
+// read again when it changes, so a theme is tried without a restart. applyTheme sets these each frame.
+vm::Theme g_theme;
+uint32_t kSel, kText, kDim, kOn;     // the theme's accent, text, dim and ON colours, for the other drawing here
+float X, Y, W, HEAD, ROW, TS;        // the layout: top left, width, header and row height, text size
+int kRows;
+int g_banner = -1;                   // the theme's banner picture, -1: none
+struct ThemeFile {
+    vm::FileWatch watch;
+    bool have = false;
+    vm::Theme theme;
+    int layout = -1;
+    std::string banner;
+} g_themeFile;
+ULONGLONG g_themeLook;
+void applyTheme() {
+    if (GetTickCount64() - g_themeLook >= 1000) {  // the file, once a second
+        g_themeLook = GetTickCount64();
+        const std::wstring path = besideMe(L"ViceMenu.theme");
+        WIN32_FILE_ATTRIBUTE_DATA a{};
+        if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a)) {
+            g_themeFile.have = false, g_themeFile.watch = {};  // no file (any more): Misc's accent and layout
+        } else if (g_themeFile.watch.moved(uint64_t(a.ftLastWriteTime.dwHighDateTime) << 32 | a.ftLastWriteTime.dwLowDateTime)) {
+            std::string text;
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                char b[4096];
+                for (size_t got; (got = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, got);
+                fclose(f);
+            }
+            int bad = 0, layout = -1;
+            g_themeFile.theme = vm::readTheme(text, &layout, &bad);
+            g_themeFile.layout = layout, g_themeFile.have = true;
+            char d[96];
+            snprintf(d, sizeof(d), "ViceMenu: ViceMenu.theme read (%d lines skipped: not known or not valid)", bad);
+            logLine(d);
+        }
+    }
+    if (g_themeFile.have) {
+        g_theme = g_themeFile.theme;
+    } else {
+        g_theme = vm::Theme{};
+        const vm::Preset& p = vm::kPresets[std::clamp(S.accent, 0, vm::kPresetCount - 1)];
+        g_theme.accent = p.accent, g_theme.header = p.header;
+    }
+    if (g_theme.banner != g_themeFile.banner) {
+        g_themeFile.banner = g_theme.banner;
+        g_banner = g_theme.banner.empty() ? -1 : createTexture(narrow(besideMe(std::wstring(g_theme.banner.begin(), g_theme.banner.end()).c_str())).c_str());
+    }
+    const vm::Layout& l = vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)];
+    X = l.x, Y = l.y, W = l.w, HEAD = l.head, ROW = l.row, TS = l.ts, kRows = l.rows;
+    kSel = g_theme.accent, kText = g_theme.text, kDim = g_theme.dim, kOn = g_theme.on;
+}
 
-void drawPreview(const Item& row) {
-    if (row.preview.kind == vm::Preview::None) return;
+// The mouse on the open menu: the row under it is highlighted, a click uses it (on a choice or stepper: the next option,
+// or drag left and right through them), the wheel scrolls, a right click goes back. Clicks and the wheel over the menu
+// are kept from the game.
+struct MouseMenu {
+    uint32_t buttons = 0;
+    int32_t wheel = 0;
+    float x = -1, y = -1, dragX = 0;
+    int dragRow = -1, dragPage = -1;
+    bool dragged = false;
+} g_mm;
+void mouseMenu() {
+    applyTheme();
+    VhMouse m{};
+    m.size = sizeof(m);
+    const bool have = getMouseState(&m) != FALSE;
+    const uint32_t pressed = m.buttons & ~g_mm.buttons, released = g_mm.buttons & ~m.buttons;
+    const int notches = (m.wheel - g_mm.wheel) / WHEEL_DELTA;
+    g_mm.wheel += notches * WHEEL_DELTA;  // a part of a notch waits for the rest
+    const bool moved = m.x != g_mm.x || m.y != g_mm.y;
+    g_mm.buttons = m.buttons, g_mm.x = m.x, g_mm.y = m.y;
+    if (!have || !m.inside) return void(g_mm.dragRow = -1);
+    const int pg = g_stack.back();
+    Page& page = g_pages[pg];
+    const int n = static_cast<int>(page.items.size());
+    int& cur = g_cursor[pg];
+    auto wanted = g_firstRow.find(pg);
+    const int first = vm::menuFirstRow(wanted == g_firstRow.end() ? -1 : wanted->second, cur, n, kRows);
+    const int shown = std::min(n, kRows);
+    const float top = Y + HEAD + ROW;
+    const bool over = m.x >= X && m.x <= X + W && m.y >= Y && m.y < top + ROW * shown;
+    if (over || g_mm.dragRow >= 0) blockGameInput(VH_BLOCK_MOUSE);
+    if (over && notches) {
+        const int f = std::max(0, std::min(first - notches * 3, std::max(0, n - kRows)));
+        g_firstRow[pg] = f;
+        cur = std::max(f, std::min(cur, f + kRows - 1));  // the cursor stays in view
+        return;
+    }
+    const int row = over ? vm::menuRowAt(m.y, top, ROW, first, shown) : -1;
+    if (row >= 0 && moved && g_mm.dragRow < 0) g_firstRow[pg] = first, cur = row;
+    if ((pressed & 1) && row >= 0) {
+        g_firstRow[pg] = first, cur = row;
+        Item& it = page.items[row];
+        if (it.value || it.onStep) g_mm = {g_mm.buttons, g_mm.wheel, g_mm.x, g_mm.y, m.x, row, pg, false};
+        else useItem(it);
+        return;
+    }
+    if (g_mm.dragRow >= 0 && g_mm.dragPage == pg && g_mm.dragRow < n) {
+        Item& it = page.items[g_mm.dragRow];
+        const int steps = static_cast<int>((m.x - g_mm.dragX) / 0.015f);
+        for (int i = 0; i < std::abs(steps); i++) stepItem(it, steps > 0 ? 1 : -1);
+        if (steps) g_mm.dragX += steps * 0.015f, g_mm.dragged = true;
+        if (released & 1) {
+            if (!g_mm.dragged) stepItem(it, 1);
+            g_mm.dragRow = -1;
+        }
+    } else if (released & 1) {
+        g_mm.dragRow = -1;
+    }
+    if ((pressed & 2) && over) goBack();
+}
+
+int previewTexture(const vm::Preview& preview) {
+    static vm::native::Requests requests;
+    const int native = requests.get(preview, [](const char* path) { return createTexture(path); });
+    if (native != -1) return native;  // -2 while the overlay opens the store
+    // Continue to support the existing optional files on unmapped rows,
+    // a missing store, an unsupported codec or a previous ViceHook build.
     static const DWORD attr = GetFileAttributesW(besideMe(L"VicePreviews").c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return -1;
 
     static vm::PreviewCache cache;
-    const int id = cache.texture(row.preview, [](const std::string& path) {
+    return cache.texture(preview, [](const std::string& path) {
         const std::wstring local(path.begin(), path.end());
         const DWORD file = GetFileAttributesW(besideMe(local.c_str()).c_str());
         // A missing optional file is normal. Avoid createTexture's missing-file log.
         if (file == INVALID_FILE_ATTRIBUTES || (file & FILE_ATTRIBUTE_DIRECTORY)) return -1;
         return createTexture(path.c_str());
     });
+}
+
+void drawPreview(const Item& row) {
+    if (row.preview.kind == vm::Preview::None) return;
+    const int id = previewTexture(row.preview);
     if (id < 0) return;
 
-    constexpr float left = X + W + 0.008f;
+    const float left = X + W * 2 + 0.008f <= 1 ? X + W + 0.008f : X - W - 0.008f;  // beside the menu, on the side with room
     const std::string label = row.preview.model ? row.preview.model : row.label;
     const float font = TS * (label.size() > 34 ? 0.65f : label.size() > 26 ? 0.80f : 1.f);
-    drawRect(left, Y, W, ROW, kHeader);
+    drawRect(left, Y, W, ROW, g_theme.header);
     drawText(label.c_str(), left + 0.008f, Y + 0.005f, font, kOn, 0);
     drawRect(left, Y + ROW, W, 0.003f, kSel);
     drawImage(id, left, Y + ROW + 0.003f, W, 0.f, 1.f);
 }
 
+// The pad's names for its buttons in the key hints: PlayStation's shapes while that pad is the one in use.
+const char* padButton(char b) {
+    const bool ps = getPadKind() == VH_PAD_PLAYSTATION;
+    switch (b) {
+        case 'A': return ps ? "\xE2\x9C\x95" : "A";       // a cross
+        case 'B': return ps ? "\xE2\x97\x8B" : "B";       // a circle
+        case 'Y': return ps ? "\xE2\x96\xB3" : "Y";       // a triangle
+        default: return "d-pad";
+    }
+}
+
+// The highlighted row's help (help.h, by its English name), else a line for its kind; null for a line to read.
+// help.h names a row by its English label: a link's id without " (page)".
+std::string helpKey(const Item& it) {
+    if (!it.en.empty()) return it.en;  // a builder's row, its id kept or cleared
+    const size_t n = it.id.size();
+    return it.page >= 0 && n > 7 && it.id.compare(n - 7, 7, " (page)") == 0 ? it.id.substr(0, n - 7) : it.id;
+}
+std::string helpOf(const Item& it) {
+    static const std::map<std::string, const char*> table(std::begin(kHelp), std::end(kHelp));
+    auto f = table.find(helpKey(it));
+    if (f != table.end() && *f->second) return tr(f->second);
+    if (it.model) return trf("Enter spawns it. Num * or %s adds it to Favourites.", padButton('Y'));
+    if (it.page >= 0) return tr("Enter opens this page.");
+    if (it.flag) return tr("Enter turns it on or off.");
+    if (it.value || it.onStep) return tr("Left and Right change it.");
+    if (it.action) return tr("Enter runs it.");
+    return "";
+}
+int markOf(const Item& it) {
+    static const std::map<std::string, int> table(std::begin(kMarks), std::end(kMarks));
+    auto f = table.find(helpKey(it));
+    return f == table.end() ? 0 : f->second;
+}
+// TEXT in lines no wider than WIDTH (a fraction of the window) at SIZE, broken after a space, or between two
+// characters for a language without spaces; at most three lines. Whole when the window's width isn't known yet.
+std::vector<std::string> fitLines(const std::string& text, float width, float size) {
+    std::vector<std::string> lines;
+    std::string line;
+    size_t space = std::string::npos;  // in LINE: where it can break
+    for (size_t i = 0; i < text.size();) {
+        size_t n = 1;
+        while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xC0) == 0x80) n++;  // one character
+        std::string next = line + text.substr(i, n);
+        if (!line.empty() && getTextWidth(next.c_str(), size) > width && lines.size() < 2) {
+            if (space != std::string::npos && text[i] != ' ') {
+                lines.push_back(line.substr(0, space));
+                line = line.substr(space + 1) + text.substr(i, n);
+            } else {
+                lines.push_back(line);
+                line = text[i] == ' ' ? "" : text.substr(i, n);
+            }
+            space = std::string::npos;
+        } else {
+            line = std::move(next);
+        }
+        if (text[i] == ' ') space = line.size() - 1;
+        i += n;
+    }
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
 void draw() {
+    applyTheme();
     Page& page = g_pages[g_stack.back()];
     int cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
-    int first = std::max(0, std::min(cur - kRows / 2, n - kRows));
+    auto wanted = g_firstRow.find(g_stack.back());
+    int first = vm::menuFirstRow(wanted == g_firstRow.end() ? -1 : wanted->second, cur, n, kRows);
     int shown = std::min(n, kRows);
     if (cur >= 0 && cur < n) drawPreview(page.items[cur]);
 
-    drawRect(X, Y, W, HEAD, kHeader);
-    drawRect(X, Y + HEAD - 0.004f, W, 0.004f, kSel);
-    drawText("VICEMENU", X + W / 2, Y + 0.006f, 0.030f, kSel, 1);
-    char count[32];
-    snprintf(count, sizeof(count), "%d / %d", cur + 1, n);
-    drawRect(X, Y + HEAD, W, ROW, 0x07080CF0);
-    drawText(page.title.c_str(), X + 0.008f, Y + HEAD + 0.005f, TS, kOn, 0);
-    drawText(count, X + W - 0.008f, Y + HEAD + 0.005f, TS, kDim, 2);
-
-    float y = Y + HEAD + ROW;
-    drawRect(X, y, W, ROW * shown, kPanel);
-    for (int i = first; i < first + shown; i++, y += ROW) {
+    vm::MenuView view;
+    view.title = page.title;
+    view.count = std::to_string(cur + 1) + " / " + std::to_string(n);
+    for (int i = first; i < first + shown; i++) {
         Item& it = page.items[i];
-        bool sel = i == cur;
-        if (sel) drawRect(X, y, W, ROW, kSel);
-        uint32_t tc = sel ? 0x0E1118FF : kText;
-        drawText(it.label.c_str(), X + 0.008f, y + 0.005f, TS, tc, 0);
-        std::string right;
-        uint32_t rc = sel ? 0x0E1118FF : kDim;
-        if (it.page >= 0) right = ">";
-        else if (it.flag) { right = *it.flag ? tr("ON") : tr("OFF"); if (*it.flag && !sel) rc = kOn; }
-        else if (it.value) right = "< " + it.options[*it.value] + " >";
-        else if (it.onStep) right = "< >";
-        else if (it.model && isFav(it.model)) { right = "*"; if (!sel) rc = kOn; }
+        vm::MenuRow r;
+        r.label = it.label, r.selected = i == cur;
+        if (it.page >= 0) r.right = ">";
+        else if (it.flag) r.right = *it.flag ? tr("ON") : tr("OFF"), r.on = *it.flag;
+        else if (it.value) r.right = "< " + it.options[*it.value] + " >";
+        else if (it.onStep) r.right = "< >";
+        else if (it.model && isFav(it.model)) r.right = "*", r.on = true;
         if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
-            right = "[" + vkLabel(hk->vk) + "]" + (right.empty() ? "" : "  " + right);
-        if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
+            r.right = "[" + vm::chordName(*hk, true) + "]" + (r.right.empty() ? "" : "  " + r.right);
+        if (const int mark = markOf(it)) r.badge = mark == kMarkNew ? tr("NEW") : tr("EXPERIMENTAL");
+        view.rows.push_back(std::move(r));
     }
     // Lines in kOn first (a key to press now, NumLock), then the keys.
     std::vector<std::string> note, foot;
@@ -2653,19 +2341,17 @@ void draw() {
         note.push_back(tr("NumLock is off: the Num keys act as arrows"));
         note.push_back(tr("Turn it on, or use arrows, Enter, Backspace"));
     }
-    foot.push_back(trf("%s or d-pad: move", pairText(K_UP, K_DOWN).c_str()));
-    foot.push_back(trf("%s or d-pad: change", pairText(K_LEFT, K_RIGHT).c_str()));
-    foot.push_back(trf("%s or A: select", keysText(K_SELECT).c_str()));
-    foot.push_back(trf("%s or B: back", keysText(K_BACK).c_str()));
-    if (n && page.items[cur].model) foot.push_back(trf("%s or Y: favourite", keysText(K_FAV).c_str()));
+    foot.push_back(trf("%s or %s: move", pairText(K_UP, K_DOWN).c_str(), padButton('D')));
+    foot.push_back(trf("%s or %s: change", pairText(K_LEFT, K_RIGHT).c_str(), padButton('D')));
+    foot.push_back(trf("%s or %s: select", keysText(K_SELECT).c_str(), padButton('A')));
+    foot.push_back(trf("%s or %s: back", keysText(K_BACK).c_str(), padButton('B')));
+    if (n && (page.items[cur].model || favouritable(page.items[cur])))
+        foot.push_back(trf("%s or %s: favourite", keysText(K_FAV).c_str(), padButton('Y')));
+    if (cur >= 0 && cur < n) view.help = fitLines(helpOf(page.items[cur]), W - 0.016f, TS * 0.74f);
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
-    size_t lines = note.size() + foot.size();
-    drawRect(X, y, W, 0.006f + 0.02f * lines, 0x07080CF0);
-    for (size_t i = 0; i < lines; i++) {
-        bool isNote = i < note.size();
-        drawText((isNote ? note[i] : foot[i - note.size()]).c_str(), X + W / 2, y + 0.004f + 0.02f * i, 0.014f,
-                 isNote ? kOn : kDim, 1);
-    }
+    view.notes = std::move(note), view.hints = std::move(foot);
+    vm::drawMenu(g_theme, vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)],
+                 g_banner, view);
 }
 
 void drawHud() {
@@ -2693,7 +2379,9 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
 // then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
 // phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile; "marker" the map
-// markers of mapMarkerAdd, which stay 20 s for the tester to look at.
+// markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s;
+// "lua2" the 0.12.0 Lua API and plugin features with a test mod and the test plugins (tests/gameplug.cpp), and with
+// "crash" after it, vh-crash.asi crashing the game for its crash report.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3357,6 +3045,474 @@ void selftestMarker() {
           !mapMarkerRemove(north), d);
 }
 
+// The drawing calls of 0.11.0, each drawn for 2 s for a tester's eyes. PASS when a
+// call returned without a fault: what they draw is checked offline (tests/overlaytest.cpp, on both paint paths).
+bool drawsCleanly(void (*fn)()) {
+    __try {
+        fn();
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The 0.11.0 drawing calls, bound by name in selftestDraw. Imported, any one a ViceHook.dll lacks would turn the whole
+// menu off (DllMain), for a test a player never runs.
+namespace st {
+decltype(&::drawTextFont) drawTextFont;
+decltype(&::drawPoly) drawPoly;
+decltype(&::drawLine) drawLine;
+decltype(&::beginMask) beginMask;
+decltype(&::endMask) endMask;
+decltype(&::drawImageAdd) drawImageAdd;
+decltype(&::preloadTextures) preloadTextures;
+decltype(&::releaseTexture) releaseTexture;
+}  // namespace st
+
+template <class F>
+void bindDrawCall(HMODULE host, F*& fn, const char* name, std::string& missing) {
+    fn = host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+    if (!fn) missing += (missing.empty() ? "" : ", ") + std::string(name);
+}
+
+int g_stDrawTexture = -1;
+void selftestDraw() {
+    HMODULE host = nullptr;  // the ViceHook.dll ViceMenu bound to, as logLacks finds it
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+    std::string missing;
+    bindDrawCall(host, st::drawTextFont, "drawTextFont", missing);
+    bindDrawCall(host, st::drawPoly, "drawPoly", missing);
+    bindDrawCall(host, st::drawLine, "drawLine", missing);
+    bindDrawCall(host, st::beginMask, "beginMask", missing);
+    bindDrawCall(host, st::endMask, "endMask", missing);
+    bindDrawCall(host, st::drawImageAdd, "drawImageAdd", missing);
+    bindDrawCall(host, st::preloadTextures, "preloadTextures", missing);
+    bindDrawCall(host, st::releaseTexture, "releaseTexture", missing);
+    if (!missing.empty()) return check("draw: this ViceHook has the 0.11.0 drawing calls", false, missing.c_str());
+    // drawImageAdd's picture: an 8 x 8 white BMP beside ViceMenu.
+    const std::wstring white = besideMe(L"ViceMenu-selftest.bmp");
+    if (FILE* f = _wfopen(white.c_str(), L"wb")) {
+        const BITMAPFILEHEADER fh{0x4D42, 54 + 8 * 8 * 3, 0, 0, 54};
+        const BITMAPINFOHEADER ih{sizeof(BITMAPINFOHEADER), 8, 8, 1, 24, BI_RGB, 8 * 8 * 3, 0, 0, 0, 0};
+        const std::vector<BYTE> px(8 * 8 * 3, 0xFF);
+        fwrite(&fh, sizeof fh, 1, f);
+        fwrite(&ih, sizeof ih, 1, f);
+        fwrite(px.data(), 1, px.size(), f);
+        fclose(f);
+    }
+    g_stDrawTexture = createTexture(narrow(white).c_str());
+    struct Step {
+        const char* what;
+        void (*fn)();
+    };
+    static const Step kSteps[] = {
+        {"drawTextFont, fonts 0 to 5", [] {
+             for (int f = 0; f < 6; f++)
+                 st::drawTextFont("ViceHook drawTextFont 0123", 0.30f, 0.20f + f * 0.06f, 0.04f, 0xFFFFFFFF, 0, f);
+         }},
+        {"drawPoly, a blue star", [] {
+             static const float star[] = {0.5f, 0.25f, 0.62f, 0.68f, 0.31f, 0.40f, 0.69f, 0.40f, 0.38f, 0.68f};
+             st::drawPoly(star, 5, 0x3E9AFFFF);
+         }},
+        {"drawLine, an orange X and a white hairline", [] {
+             st::drawLine(0.35f, 0.3f, 0.65f, 0.7f, 0.01f, 0xFF8000FF);
+             st::drawLine(0.65f, 0.3f, 0.35f, 0.7f, 0.01f, 0xFF8000FF);
+             st::drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF);
+         }},
+        {"beginMask and endMask, a white panel fading in from the left", [] {
+             static const uint8_t ramp[2] = {0, 255};
+             st::beginMask(ramp, 2, 1);
+             drawRect(0.25f, 0.3f, 0.5f, 0.4f, 0xFFFFFFFF);
+             st::endMask();
+         }},
+        {"drawImageAdd, a red glow on a dark panel", [] {
+             drawRect(0.3f, 0.3f, 0.4f, 0.4f, 0x101418FF);
+             st::drawImageAdd(g_stDrawTexture, 0.35f, 0.35f, 0.3f, 0.3f, 0xFF2000C0);
+         }},
+        {"preloadTextures and releaseTexture, the white picture", [] {
+             st::preloadTextures(&g_stDrawTexture, 1);
+             st::releaseTexture(g_stDrawTexture);
+             st::preloadTextures(&g_stDrawTexture, 1);
+             drawImage(g_stDrawTexture, 0.45f, 0.4f, 0.1f, 0, 1.f);
+         }},
+    };
+    for (size_t i = 0; i < std::size(kSteps); i++) {
+        bool ok = true, pictured = false;
+        const ULONGLONG start = GetTickCount64();
+        for (ULONGLONG now = start; now < start + 2000; now = GetTickCount64()) {
+            drawText(kSteps[i].what, 0.30f, 0.12f, 0.025f, 0xFFFFFFFF, 0);
+            ok = drawsCleanly(kSteps[i].fn) && ok;
+            if (!pictured && now >= start + 1000) {
+                logLine(("selftest: picture draw-" + std::to_string(i + 1)).c_str());
+                pictured = true;
+            }
+            WAIT(0);
+        }
+        check((std::string("draw: ") + kSteps[i].what).c_str(), ok,
+              g_stDrawTexture >= 0 ? "drawn for 2 s" : "drawn for 2 s, no picture for drawImageAdd");
+    }
+    DeleteFileW(white.c_str());  // the texture keeps its decoded copy until it is released
+}
+
+// menu_opened and menu_closed, when the menu opened or closed since the last call
+void tickMenuEvents() {
+    if (static bool wasOpen; g_open != wasOpen) {
+        wasOpen = g_open;
+        g_luaGame.emit(g_open ? "menu_opened" : "menu_closed", "{}");
+    }
+}
+
+// ---- part "lua2": the 0.12.0 Lua API and plugin features in the game (the R2 rows), with a Lua mod this part writes
+// into scripts\vh-lua2\, and ViceMenu as the C++ plugin on the event bus. The test plugins vh-slow.asi, vh-fault.asi
+// and the template's MyPlugin.asi are checked when they are beside ViceMenu (rt11 copies them in). ----
+std::vector<std::string> g_l2Seen;  // events ViceMenu got on the bus: "name json"
+void l2Handler(const char* name, const char* json, void*) {
+    if (g_l2Seen.size() < 4000) g_l2Seen.push_back(std::string(name) + " " + (json ? json : ""));
+}
+// The JSON of the last event NAME ViceMenu got, or "".
+std::string l2Last(const std::string& name) {
+    for (size_t i = g_l2Seen.size(); i-- > 0;)
+        if (g_l2Seen[i].rfind(name + " ", 0) == 0) return g_l2Seen[i].substr(name.size() + 1);
+    return "";
+}
+// A number or true/false of a flat JSON object (as vh.json writes one); NAN when it isn't there.
+double l2Num(const std::string& json, const std::string& key) {
+    size_t at = json.find("\"" + key + "\"");
+    if (at == std::string::npos || (at = json.find(':', at)) == std::string::npos) return NAN;
+    while (++at < json.size() && json[at] == ' ') {}
+    if (json.compare(at, 4, "true") == 0) return 1;
+    if (json.compare(at, 5, "false") == 0) return 0;
+    return atof(json.c_str() + at);
+}
+// Sends NAME to the bus and pumps frames until the event REPLY comes back (or MS pass); its JSON, or "".
+std::string l2Ask(const char* name, const char* json, const std::string& reply, int ms = 3000) {
+    const size_t before = g_l2Seen.size();
+    eventEmit(name, json);
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        gt::pump(50);
+        for (size_t i = before; i < g_l2Seen.size(); i++)
+            if (g_l2Seen[i].rfind(reply + " ", 0) == 0) return g_l2Seen[i].substr(reply.size() + 1);
+    }
+    return "";
+}
+
+const char* const kLua2Main = R"LUA(-- ViceMenu's self-test (part lua2). It answers the self-test's events with its own, "lua2.*".
+local VERSION = 1
+local tex = vh.texture("pic.bmp")
+local drew, held = 0, 0
+local seen = {}
+local loads = (vh.store.get("loads", 0) or 0) + 1
+vh.store.set("loads", loads)
+vh.page("Lua2 test")
+local cfg = vh.settings({{key = "loud", label = "Loud", default = false}})
+vh.on("*", function(name) if not name:find("^lua2%.") and not name:find("^gameplug%.") then seen[#seen + 1] = name end end)
+vh.on_frame(function()
+  vh.draw.rect(0.02, 0.62, 0.24, 0.07, 0x202020C0)
+  vh.draw.text("Lua HUD (self-test)", 0.03, 0.635, 0.025, 0xFFFFFFFF)
+  if tex then vh.draw.image(tex, 0.22, 0.627, 0.03, 0) end
+  drew = drew + 1
+  if vh.key_down("F15") then held = held + 1 end
+end)
+vh.after(0, function()
+  local t0, g0, f0 = vh.ticks(), vh.game_time(), drew
+  vh.wait(500)
+  vh.emit("lua2.waited", {ms = vh.ticks() - t0, game = vh.game_time() - g0, frames = drew - f0})
+end)
+vh.on("lua2.ping", function(_, v) vh.emit("lua2.pong", {got = v and v.n or -1, version = VERSION}) end)
+vh.on("lua2.report", function()
+  vh.emit("lua2.state", {drew = drew, tex = tex ~= nil, held = held, loads = loads, pad = vh.pad() ~= nil, loud = cfg.loud,
+    seen = "," .. table.concat(seen, ",") .. ",", version = VERSION})
+end)
+vh.on("lua2.water", function(_, v)
+  local h = vh.buffer(16)
+  local ok = vh.native(0x5D9D3FC0230C96F5, {x = v.x, y = v.y, z = v.z}, h)  -- WATER::GET_WATER_HEIGHT_NO_WAVES
+  vh.emit("lua2.waterh", {ok = ok, h = h:f32(0)})
+end)
+vh.on("lua2.features", function()
+  local r = {}
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_ENTITY_COORDS", me, false)
+  local ok, id = pcall(vh.marker_add, at, "objective")
+  r.marker = ok and id ~= nil
+  if r.marker then
+    r.moved = pcall(vh.marker_move, id, {x = at.x + 5, y = at.y, z = at.z})
+    r.removed = pcall(vh.marker_remove, id)
+  end
+  local okf, fs = pcall(vh.flow_state)
+  r.flow = okf and fs ~= nil
+  local okh, bits = pcall(vh.hold_saves, 0)
+  r.hold = okh and bits ~= nil
+  local oka, auto = pcall(vh.autosave_running)
+  r.autosave = oka and auto ~= nil
+  r.weapon = pcall(vh.give_weapon, me, "weapon_pistol")
+  local okm, bytes = pcall(vh.mem_read, vh.game_base(), 2)
+  r.mem = okm and bytes == "MZ"
+  vh.emit("lua2.featured", r)
+end)
+)LUA";
+
+// Writes the test mod's main.lua (VERSION, or a syntax error when VERSION is 0).
+void l2WriteMain(int version) {
+    std::string text = version ? kLua2Main : "local VERSION = = 3\n";
+    if (version > 1) text.replace(text.find("local VERSION = 1"), 17, "local VERSION = " + std::to_string(version) + " ");
+    if (FILE* f = _wfopen(besideMe(L"scripts\\vh-lua2\\main.lua").c_str(), L"wb")) fputs(text.c_str(), f), fclose(f);
+}
+
+std::atomic<int> g_l2Hooked;
+uint64_t (*g_l2Original)(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t l2Detour(uint64_t a, uint64_t b, uint64_t c, uint64_t d) { g_l2Hooked++; return g_l2Original(a, b, c, d); }
+
+int g_l2Sub;
+// Before the world settles: VIctory autosaves about 4 s after the player is there, and the test mod and ViceMenu's
+// subscription see that save's two events.
+void selftestLua2Prepare() {
+    const std::wstring dir = besideMe(L"scripts\\vh-lua2"), slow = besideMe(L"scripts\\vh-lua2slow");
+    toRecycleBin(dir, false), toRecycleBin(slow, false);
+    CreateDirectoryW(besideMe(L"scripts").c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW(slow.c_str(), nullptr);
+    if (FILE* f = _wfopen((dir + L"\\pic.bmp").c_str(), L"wb")) {  // the HUD's picture: 8 x 8, orange
+        const BITMAPFILEHEADER fh{0x4D42, 54 + 8 * 8 * 3, 0, 0, 54};
+        const BITMAPINFOHEADER ih{sizeof(BITMAPINFOHEADER), 8, 8, 1, 24, BI_RGB, 8 * 8 * 3, 0, 0, 0, 0};
+        std::vector<BYTE> px;
+        for (int i = 0; i < 64; i++) px.insert(px.end(), {0x20, 0x80, 0xFF});
+        fwrite(&fh, sizeof fh, 1, f), fwrite(&ih, sizeof ih, 1, f), fwrite(px.data(), 1, px.size(), f), fclose(f);
+    }
+    l2WriteMain(1);
+    if (FILE* f = _wfopen((slow + L"\\main.lua").c_str(), L"wb"))  // 8 ms of Lua every frame
+        fputs("vh.on_frame(function() local t = os.clock() while os.clock() - t < 0.008 do end end)\n", f), fclose(f);
+    g_l2Sub = eventSubscribe(g_module, "*", l2Handler, nullptr);
+    g_lua.loadAll(besideMe(L"scripts"));
+    buildMods();
+}
+
+void selftestLua2() {
+    char d[400];
+    const std::wstring dir = besideMe(L"scripts\\vh-lua2"), slow = besideMe(L"scripts\\vh-lua2slow");
+    const int sub = g_l2Sub;
+    const lh::Mod* mod = g_lua.find("vh-lua2");
+    check("lua2: the test mod loads", mod && mod->on && sub > 0, mod ? mod->error.c_str() : "not found");
+    gt::pump(1500);
+
+    // A4: a timer waits across frames
+    const std::string waited = l2Last("lua2.waited");
+    snprintf(d, sizeof(d), "%s", waited.c_str());
+    check("A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile",
+          l2Num(waited, "ms") >= 450 && l2Num(waited, "frames") >= 2, d);
+
+    // A3: a held key; the pad when there is one
+    onKey(VK_F15, 1, 0, FALSE, FALSE, FALSE, FALSE);
+    gt::pump(500);
+    onKey(VK_F15, 1, 0, FALSE, FALSE, TRUE, TRUE);
+    std::string state = l2Ask("lua2.report", "{}", "lua2.state");
+    snprintf(d, sizeof(d), "F15 held in %g frames; a pad %s", l2Num(state, "held"), l2Num(state, "pad") == 1 ? "is there" : "is not there here (vh.pad() nil)");
+    check("A3: a mod reads a key held in the game (vh.key_down)", l2Num(state, "held") >= 5, d);
+
+    // A1: the HUD with its picture, drawn every frame (a picture is taken)
+    snprintf(d, sizeof(d), "drew %g frames, the picture %s", l2Num(state, "drew"), l2Num(state, "tex") == 1 ? "loaded" : "NOT loaded");
+    check("A1: a Lua mod draws a HUD with a picture from its folder", l2Num(state, "drew") >= 10 && l2Num(state, "tex") == 1, d);
+    logLine("selftest: picture lua2-hud");
+    gt::pump(1500);
+
+    // B1: ViceMenu (a C++ plugin) and the Lua mod, both ways
+    const std::string pong = l2Ask("lua2.ping", "{\"n\":7}", "lua2.pong");
+    snprintf(d, sizeof(d), "pong %s", pong.c_str());
+    check("B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe)", l2Num(pong, "got") == 7, d);
+
+    // A8: a native that fills a pointer, read from Lua, against ViceMenu's own call: the water height at a point of
+    // water near the player (calmWater, walk on water's call, read through its pointer in game on 2026-12-12)
+    {
+        const Vector3 here = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        float h = 0, wx = 0, wy = 0;
+        bool water = false;
+        for (int r = 0; r <= 12 && !water; r++)
+            for (int i = -r; i <= r && !water; i++)
+                for (int j = -r; j <= r && !water; j++)
+                    if (std::max(std::abs(i), std::abs(j)) == r && water::calmWater(vec(here.x + i * 250.f, here.y + j * 250.f, 0), &h))
+                        water = true, wx = here.x + i * 250.f, wy = here.y + j * 250.f;
+        char ask[128];
+        snprintf(ask, sizeof(ask), "{\"x\":%.2f,\"y\":%.2f,\"z\":0}", wx, wy);
+        const std::string wh = water ? l2Ask("lua2.water", ask, "lua2.waterh") : "";
+        snprintf(d, sizeof(d), "water at %.0f %.0f: ViceMenu %.2f, Lua %s", wx, wy, h, water ? wh.c_str() : "(no water within 3 km)");
+        check("A8: a native that fills a pointer is read from Lua (vh.buffer)", water && l2Num(wh, "ok") != 0 && fabs(l2Num(wh, "h") - h) < 0.05, d);
+    }
+
+    // A10: the game features from Lua
+    const std::string feat = l2Ask("lua2.features", "{}", "lua2.featured");
+    snprintf(d, sizeof(d), "%s", feat.c_str());
+    check("A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua",
+          l2Num(feat, "marker") == 1 && l2Num(feat, "moved") == 1 && l2Num(feat, "removed") == 1 && l2Num(feat, "flow") == 1 &&
+              l2Num(feat, "hold") == 1 && l2Num(feat, "autosave") == 1 && l2Num(feat, "weapon") == 1 && l2Num(feat, "mem") == 1, d);
+
+    // A15: the slow mod is named
+    gt::pump(2500);
+    const lh::Mod* sm = g_lua.find("vh-lua2slow");
+    snprintf(d, sizeof(d), "%.1f ms a frame on average, named %d", sm ? sm->avgMs : -1.0, sm ? sm->slowSaid : 0);
+    check("A15: a mod over 5 ms a frame is named", sm && sm->slowSaid, d);
+
+    // A5: ViceHook's and ViceMenu's events, as the mod and ViceMenu see them
+    g_open = true, tickMenuEvents(), gt::pump(300);
+    g_open = false, tickMenuEvents(), gt::pump(300);
+    setWanted(2), gt::pump(2500);
+    const int wantedNow = PLAYER::GET_PLAYER_WANTED_LEVEL(me());  // under larp's save the game kept it at 0 (2026-12-16)
+    snprintf(d, sizeof(d), "selftest: lua2: wanted level after raising it to 2: %d", wantedNow);
+    logLine(d);
+    clearWanted(), gt::pump(1500);
+    if (const SpawnModel* car = findModel("banshee")) {
+        Vehicle v;
+        Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0));
+        if (spawnVehicle(car->key, at, ENTITY::GET_ENTITY_HEADING(me()), &v)) {
+            PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+            gt::pump(1000);
+            leaveVehicleForTest();
+            gt::pump(1000);
+        }
+    }
+    MISC::_QUEUE_SAVEGAME_OPERATION(0);  // the free-roam autosave, on this save copy
+    int lastSaving = -2;
+    const ULONGLONG queued = GetTickCount64();
+    auto noteSaving = [&] {  // each change of autosaveRunning, and the save events so far, for the log
+        const int now = autosaveRunning();
+        if (now == lastSaving) return;
+        lastSaving = now;
+        snprintf(d, sizeof(d), "selftest: lua2: %llu ms after queueing: autosaveRunning %d; save_started %s, save_done %s",
+                 GetTickCount64() - queued, now, l2Last("save_started").empty() ? "no" : "yes", l2Last("save_done").empty() ? "no" : "yes");
+        logLine(d);
+    };
+    // Until both save events were seen (a natural autosave counts too), queueing another after 45 s
+    for (ULONGLONG end = GetTickCount64() + 240000, again = queued + 45000;  // under VIctory a queued save began after 3 min
+         GetTickCount64() < end && (l2Last("save_started").empty() || l2Last("save_done").empty());) {
+        noteSaving();
+        if (GetTickCount64() >= again) {
+            again = GetTickCount64() + 45000;
+            MISC::_QUEUE_SAVEGAME_OPERATION(0);
+            logLine("selftest: lua2: autosave queued again");
+        }
+        gt::pump(50);
+    }
+    noteSaving();
+    ENTITY::SET_ENTITY_HEALTH(me(), 0, Entity{}, FALSE, FALSE);
+    for (ULONGLONG end = GetTickCount64() + 45000; GetTickCount64() < end && l2Last("player_spawned").empty();) gt::pump(250);
+    gt::pump(3000);
+    const std::string beforeReload = l2Ask("lua2.report", "{}", "lua2.state");  // a reload starts the mod's list again
+    g_lua.loadAll(besideMe(L"scripts"));  // mods_reloading, then mod_loaded
+    buildMods();
+    gt::pump(1000);
+    state = l2Ask("lua2.report", "{}", "lua2.state");
+    std::string both, onlyCpp, missing;
+    for (const char* e : {"menu_opened", "menu_closed", "wanted_changed", "entered_vehicle", "left_vehicle", "save_started", "save_done",
+                          "player_died", "player_spawned", "mods_reloading", "mod_loaded", "mission_started", "mission_ended"}) {
+        const bool cpp = !l2Last(e).empty() || (std::string(e) == "mod_loaded" && !l2Last("mod_loaded").empty());
+        const bool lua = (state + beforeReload).find(std::string(",") + e + ",") != std::string::npos;
+        (cpp && lua ? both : cpp ? onlyCpp : missing) += std::string(e) + " ";
+    }
+    snprintf(d, sizeof(d), "seen by ViceMenu and the mod: %s| ViceMenu only: %s| not raised: %s", both.c_str(), onlyCpp.c_str(), missing.c_str());
+    logLine((std::string("selftest: lua2 events: ") + d).c_str());
+    std::string expectMissing = "mission_started mission_ended ";
+    if (wantedNow == 0) expectMissing = "wanted_changed " + expectMissing;  // the game didn't change it here: no event is right
+    check(wantedNow ? "A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test)"
+                    : "A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test; the game kept the wanted level at 0 here)",
+          missing == expectMissing && onlyCpp.empty(), d);
+
+    // A6: the store survived the reload; a broken store.json doesn't stop the mod
+    snprintf(d, sizeof(d), "loads %g after one reload", l2Num(state, "loads"));
+    check("A6: vh.store keeps a value through a reload", l2Num(state, "loads") >= 2, d);
+
+    // A12: vh.settings' page is listed under the mod; a change made in the menu is kept through a reload
+    {
+        const std::string want = trf("%s: settings", "vh-lua2");
+        int sp = -1;
+        for (const Item& it : g_pages[MODS_P].items)
+            if (it.label == want) sp = it.page;
+        Item* loud = nullptr;
+        if (sp >= 0)
+            for (Item& it : g_pages[sp].items)
+                if (it.label == "Loud") loud = &it;
+        const bool was = l2Num(state, "loud") == 1;
+        if (loud) useItem(*loud);
+        gt::pump(500);
+        const bool changed = l2Num(l2Ask("lua2.report", "{}", "lua2.state"), "loud") == 1;
+        g_lua.loadAll(besideMe(L"scripts"));
+        buildMods();
+        gt::pump(1000);
+        const bool kept = l2Num(l2Ask("lua2.report", "{}", "lua2.state"), "loud") == 1;
+        snprintf(d, sizeof(d), "%s listed: %s, Loud %s, after the switch %s, after a reload %s", want.c_str(), sp >= 0 ? "yes" : "no",
+                 was ? "on" : "off", changed ? "on" : "off", kept ? "on" : "off");
+        check("A12: a Lua mod's settings page is listed under it, and a change in the menu is kept", sp >= 0 && loud && !was && changed && kept, d);
+    }
+    if (FILE* f = _wfopen((dir + L"\\store.json").c_str(), L"wb")) fputs("{broken", f), fclose(f);
+    g_lua.loadAll(besideMe(L"scripts"));
+    buildMods();
+    mod = g_lua.find("vh-lua2");
+    const bool bad = GetFileAttributesW((dir + L"\\store.json.bad").c_str()) != INVALID_FILE_ATTRIBUTES;
+    check("A6: a broken store.json is set aside and the mod still loads", mod && mod->on && bad, bad ? "store.json.bad kept" : "no store.json.bad");
+
+    // A9: an edit reloads only that mod; a syntax error leaves the last good version running
+    gt::pump(600);
+    l2WriteMain(2);
+    gt::pump(1500);
+    std::string v2 = l2Ask("lua2.ping", "{\"n\":2}", "lua2.pong");
+    l2WriteMain(0);
+    gt::pump(1500);
+    std::string still = l2Ask("lua2.ping", "{\"n\":3}", "lua2.pong");
+    mod = g_lua.find("vh-lua2");
+    snprintf(d, sizeof(d), "after the edit %s; after a syntax error %s", v2.c_str(), still.c_str());
+    check("A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running",
+          l2Num(v2, "version") == 2 && l2Num(still, "version") == 2 && l2Num(still, "got") == 3 && mod && mod->on, d);
+
+    // B3: a game function found by pattern, hooked, then unhooked: its bytes as they were
+    int matches = 0;
+    void* pin = patternFind("41 57 41 56 41 54 56 57 53 48 83 EC 38 48 89 D7 8B 05 ? ? ? ?", &matches);
+    BYTE before[14] = {}, during[14] = {}, after[14] = {};
+    int hid = 0;
+    if (pin) {
+        memRead(pin, before, sizeof before);
+        hid = hookInstall(g_module, pin, reinterpret_cast<void*>(&l2Detour), reinterpret_cast<void**>(&g_l2Original), before, 6);
+        memRead(pin, during, sizeof during);
+        if (hid) hookRemove(hid);
+        memRead(pin, after, sizeof after);
+    }
+    snprintf(d, sizeof(d), "%d match(es), hook %d, first byte %02X then %02X then %02X, called %d times while hooked", matches, hid,
+             before[0], during[0], after[0], g_l2Hooked.load());
+    check("B3: a game function found by pattern is hooked and unhooked; its bytes come back",
+          pin && hid > 0 && memcmp(before, during, sizeof before) != 0 && memcmp(before, after, sizeof before) == 0, d);
+
+    // B2, B6, B9: the test plugins, when rt11 put them beside ViceMenu
+    int myPlugin = -1, fault = -1, slowAsi = -1;
+    for (int i = 0, n = getPluginCount(); i < n; i++) {
+        char name[MAX_PATH] = {};
+        uint32_t err = 0;
+        getPluginInfo(i, name, sizeof name, &err);
+        if (!_stricmp(name, "MyPlugin.asi")) myPlugin = i;
+        if (!_stricmp(name, "vh-fault.asi")) fault = i;
+        if (!_stricmp(name, "vh-slow.asi")) slowAsi = i;
+    }
+    if (myPlugin >= 0) {
+        buildPlugins();
+        bool listed = false;
+        for (const Item& it : g_pages[PLUGINS_P].items) listed |= it.label == "My plugin";
+        check("B2: the C++ template's page shows under ViceMenu > Plugins", listed, listed ? "My plugin" : "not listed");
+    }
+    if (slowAsi >= 0) {
+        float most = 0, avg = getPluginTime(slowAsi, &most);
+        snprintf(d, sizeof(d), "vh-slow.asi %.1f ms a frame on average, %.1f at most", avg, most);
+        check("B9: a slow plugin's time per frame is measured (over 5 ms)", avg > 5, d);
+    }
+    if (fault >= 0) {
+        eventEmit("gameplug.fault", "{}"), gt::pump(600);  // its three handlers fault once each
+        char name[MAX_PATH] = {};
+        uint32_t err = 0;
+        getPluginInfo(fault, name, sizeof name, &err);
+        snprintf(d, sizeof(d), "after 3 faults: error 0x%X", err);
+        check("B6: a plugin that faults three times is switched off; the others run on", err == VH_PLUGIN_SWITCHED_OFF && me().valid(), d);
+    }
+    eventUnsubscribe(sub);
+    toRecycleBin(dir, false), toRecycleBin(slow, false);
+    g_lua.loadAll(besideMe(L"scripts"));
+    buildMods();
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3384,6 +3540,13 @@ void selftestGuard() {
     check("guard: the game's autosave waited for Back to my own character, then went through",
           (seen & 4) && backAt && sameEntity(me(), own) && character != 0 && left == 0, d);
     logLine("selftest: picture guard-back");
+    ULONGLONG t = GetTickCount64();
+    for (; GetTickCount64() < t + 60000 && !g_ownPed.valid(); WAIT(100)) guardSaves(), modelAfterSave();
+    snprintf(d, sizeof(d), "after %llu s: model %016llx (want %016llx), own parked %d, autosave %d", (GetTickCount64() - t) / 1000,
+             (unsigned long long)modelKey(me()), (unsigned long long)pm->key, sameEntity(g_ownPed, own), autosaveRunning());
+    check("guard: the model again once the save is written (#72)", g_ownPed.valid() && modelKey(me()) == pm->key &&
+              sameEntity(g_ownPed, own), d);
+    backToOwn();
 }
 
 std::atomic<int> g_timerWatched;
@@ -3416,6 +3579,7 @@ void selftest() {
     }
     logLine("selftest: player ped found, checking in 15 s");
     gt::start();
+    if (selftestOnly("lua2")) selftestLua2Prepare();  // after gt::start's reload of the Lua mods
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
@@ -3434,6 +3598,21 @@ void selftest() {
     }
     if (selftestOnly("marker")) {
         selftestMarker();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("lua2")) {
+        selftestLua2();
+        selftestDone("(part)");
+        if (selftestOnly("crash")) {  // B7: last, as it ends the game: vh-crash.asi crashes on a thread of its own
+            logLine("selftest: crash: asking vh-crash.asi to crash the game");
+            eventEmit("gameplug.crash", "{}");
+            WAIT(5000);
+        }
+        return;
+    }
+    if (selftestOnly("draw")) {
+        selftestDraw();
         selftestDone("(part)");
         return;
     }
@@ -3457,8 +3636,9 @@ void selftest() {
     int hp = ENTITY::GET_ENTITY_HEALTH(p), max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
     snprintf(d, sizeof(d), "health %d / %d", hp, max);
     check("health", max > 0, d);
+    buildMods();  // the self-test loaded the Lua mods itself: Main > Time is the time mod's page
     int h0 = CLOCK::GET_CLOCK_HOURS();
-    addHours(1);
+    if (Item* hour = findItem("Hour +1")) hour->action();  // the built-in time mod's item
     WAIT(100);
     int h1 = CLOCK::GET_CLOCK_HOURS();
     snprintf(d, sizeof(d), "%d -> %d", h0, h1);
@@ -3528,6 +3708,153 @@ void selftest() {
     for (auto& it : g_pages[SEARCH_P].items) hit |= banshee && it.model == banshee->key;
     snprintf(d, sizeof(d), "%zu rows for \"banshee\"", g_pages[SEARCH_P].items.size());
     check("search", hit, d);
+    // M1: options are found too, on any page, and work from the search page (Speedometer is on a page of its own)
+    g_query = "speedometer";
+    buildSearch();
+    const bool speedWas = S.showSpeed;
+    Item* row = nullptr;
+    for (auto& it : g_pages[SEARCH_P].items)
+        if (it.flag == &S.showSpeed) row = &it;
+    if (row) useItem(*row);
+    snprintf(d, sizeof(d), "%s; Speedometer %s, then %s", row ? row->label.c_str() : "not found", speedWas ? "on" : "off",
+             S.showSpeed ? "on" : "off");
+    check("search: an option on another page is found and switched from the search page", row && S.showSpeed != speedWas, d);
+    if (row) useItem(*row);  // back as it was
+    // M2: an option as a favourite, on the Favourites page and in ViceMenu.ini; one whose row is gone is left out
+    auto favsWere = g_favItems;
+    g_favItems = {"Speedometer", "An option that is gone"};
+    buildDynamic();
+    bool favRow = false, goneShown = false;
+    for (auto& it : g_pages[FAV_P].items) {
+        favRow |= it.flag == &S.showSpeed;
+        goneShown |= it.label.find("An option that is gone") != std::string::npos;
+    }
+    const auto backAgain = vm::splitNames(vm::Ini::parse(settingsText()).get("favourites", "items"), 50);
+    snprintf(d, sizeof(d), "%zu rows on Favourites; ViceMenu.ini gives back %zu names", g_pages[FAV_P].items.size(), backAgain.size());
+    check("favourites: an option is a favourite, kept in ViceMenu.ini; a gone one is left out",
+          favRow && !goneShown && backAgain == g_favItems, d);
+    g_favItems = favsWere;
+    buildDynamic();
+    {   // M5: a file in ViceMenu-lang adds a language without a rebuild
+        const std::wstring dir = besideMe(L"ViceMenu-lang"), file = dir + L"\\xx-test.txt";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        if (FILE* f = _wfopen(file.c_str(), L"wb")) fputs("# language: Test\n# code: xx-test\n# machine-made: no\nPlayer\tPLAYER XX\n", f), fclose(f);
+        const int was = g_langChoice;
+        loadLanguages(true);
+        int found = -1;
+        for (size_t i = 0; i < g_langs.size(); i++)
+            if (g_langs[i].code == "xx-test") found = static_cast<int>(i) + 2;
+        g_langChoice = found;
+        pickLanguage();
+        const std::string shown = tr("Player");
+        DeleteFileW(file.c_str());
+        RemoveDirectoryW(dir.c_str());  // only when it is empty: a folder of your own stays
+        loadLanguages(true);
+        g_langChoice = was;
+        pickLanguage();
+        snprintf(d, sizeof(d), "%zu languages; Player shows as \"%s\"", g_langs.size(), shown.c_str());
+        check("languages: a file in ViceMenu-lang adds a language without a rebuild", found >= 2 && shown == "PLAYER XX", d);
+    }
+    {   // Every page's rows to ViceMenu-items.txt (page, title, id, kind, label): the list M9's split must keep
+        if (FILE* f = _wfopen(besideMe(L"ViceMenu-items.txt").c_str(), L"wb")) {
+            for (size_t pi = 0; pi < g_pages.size(); pi++)
+                for (const Item& it : g_pages[pi].items) {
+                    const char* kind = it.model ? "model" : it.page >= 0 ? "page" : it.flag ? "toggle" : it.value ? "choice"
+                                     : it.onStep ? "stepper" : it.action ? "action" : "info";
+                    fprintf(f, "%zu\t%s\t%s\t%s\t%s\n", pi, g_pages[pi].title.c_str(), it.id.c_str(), kind, it.label.c_str());
+                }
+            fclose(f);
+        }
+    }
+    {   // M10: a Lua mod zip installed, run, switched off and removed, all without leaving the game
+        const std::wstring work = besideMe(L"ViceHook-selftest-zip"), zip = besideMe(L"vh-selftest-mod.zip");
+        const std::wstring mod = besideMe(L"scripts\\vh-selftest-mod");
+        toRecycleBin(work, false), toRecycleBin(mod, false), DeleteFileW(zip.c_str());
+        CreateDirectoryW(work.c_str(), nullptr);
+        CreateDirectoryW((work + L"\\scripts").c_str(), nullptr);
+        CreateDirectoryW((work + L"\\scripts\\vh-selftest-mod").c_str(), nullptr);
+        if (FILE* f = _wfopen((work + L"\\scripts\\vh-selftest-mod\\main.lua").c_str(), L"wb"))
+            fputs("vh.page('Selftest mod'):action('Hi', function() end)\n", f), fclose(f);
+        const bool zipped = runTar(L"-a -cf \"" + zip + L"\" -C \"" + work + L"\" scripts", nullptr);
+        const bool installed = zipped && installZip(zip);
+        tickModJobs();
+        g_lua.loadAll(besideMe(L"scripts"));
+        const lh::Mod* sm = g_lua.find("vh-selftest-mod");
+        const bool runs = sm && sm->on && sm->pages.size() == 1;
+        switchLuaMod("vh-selftest-mod", false);
+        g_lua.loadAll(besideMe(L"scripts"));
+        sm = g_lua.find("vh-selftest-mod");
+        const bool off = sm && !sm->on && sm->switchedOff && settingsText().find("off=vh-selftest-mod") != std::string::npos;
+        const bool removed = toRecycleBin(mod);
+        switchLuaMod("vh-selftest-mod", true);
+        g_lua.loadAll(besideMe(L"scripts"));
+        const bool gone = removed && !g_lua.find("vh-selftest-mod");
+        g_luaReload = g_keepModsPage = false;
+        toRecycleBin(work, false), DeleteFileW(zip.c_str());
+        snprintf(d, sizeof(d), "zipped %d, installed %d, runs %d, switched off and kept off %d, removed to the Recycle Bin %d",
+                 zipped, installed, runs, off, gone);
+        check("mods: a zip installed, switched off and removed without leaving the game", installed && runs && off && gone, d);
+    }
+    {   // M9: Main > Time is the built-in time mod's page, with the ids the C++ page had (hotkeys and favourites use them)
+        buildMods();  // the mods step just above loaded the Lua mods again
+        std::string ids;
+        for (const Item& it : g_pages[TIME_P].items) ids += (ids.empty() ? "" : "|") + it.id;
+        const lh::Mod* tm = g_lua.find("time");
+        const bool same = ids == "Hour +1|Hour -1|Morning (07:00)|Noon (12:00)|Evening (19:00)|Midnight (00:00)|Freeze clock|"
+                                 "Follow PC clock|Game speed";
+        snprintf(d, sizeof(d), "time mod %s; ids %s", tm ? (tm->builtin() ? "built in" : "from scripts\\time") : "not loaded",
+                 ids.substr(0, 150).c_str());
+        check("time page: the built-in Lua mod, same ids as before", tm && tm->on && same && findItem("Freeze clock"), d);
+    }
+    {   // M8: a profile saved, everything off, the profile used again, every setting reset; all acted on at once
+        const auto was = fieldValues();
+        const auto profilesWere = g_profiles;
+        S.god = S.superJump = true;
+        S.runRate = 0;
+        vm::keepProfile(g_profiles, "selftest", fieldValues());
+        settingsOff();
+        const bool off = !S.god && !S.superJump && S.runRate == 0;
+        useProfile("selftest");
+        const bool used = S.god && S.superJump && S.runRate == 0;
+        settingsReset();
+        const bool reset = !S.god && !S.superJump && S.runRate == 2 && S.enterSpawned;
+        const bool kept = settingsText().find("[profile: selftest]") != std::string::npos;
+        g_profiles = profilesWere;
+        setFields(was);
+        snprintf(d, sizeof(d), "everything off %d, the profile back %d, reset %d, in ViceMenu.ini %d", off, used, reset, kept);
+        check("profiles: switching a profile applies it at once; everything off; reset", off && used && reset && kept, d);
+    }
+    {   // M6: every help text in help.h reaches a row of a built page (by the row's English name)
+        std::set<std::string> ids;
+        for (const Page& pg : g_pages)
+            for (const Item& it : pg.items)
+                if (!helpKey(it).empty()) ids.insert(helpKey(it));
+        int reached = 0;
+        std::string missing;
+        for (auto& h : kHelp) {
+            const std::string k = h.first;
+            if (ids.count(k) || k == "Forget a saved vehicle" || k == "Forget a saved position") reached++;  // shown once one is saved
+            else if (missing.size() < 160) missing += std::string(missing.empty() ? "" : ", ") + h.first;
+        }
+        snprintf(d, sizeof(d), "%d of %zu reach a row; not found: %s", reached, std::size(kHelp), missing.empty() ? "none" : missing.c_str());
+        check("help: every help text reaches its row", reached == static_cast<int>(std::size(kHelp)), d);
+    }
+    {   // M4: a theme file changes the look while the game runs, and the look comes back without it
+        const std::wstring tp = besideMe(L"ViceMenu.theme");
+        if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            check("theme: a theme file changes the look without a restart", true, "skipped: you have a ViceMenu.theme");
+        } else {
+            if (FILE* f = _wfopen(tp.c_str(), L"wb")) fputs("accent = 0x40C040FF\nlayout = Right\n", f), fclose(f);
+            int waited = 0;
+            for (; waited < 50 && !(g_theme.accent == 0x40C040FF && X > 0.5f); waited++) WAIT(100), applyTheme();
+            const bool changed = g_theme.accent == 0x40C040FF && X > 0.5f;
+            DeleteFileW(tp.c_str());
+            for (int i = 0; i < 50 && g_themeFile.have; i++) WAIT(100), applyTheme();
+            snprintf(d, sizeof(d), "accent %08X and the Right layout after %d ms; back to Misc's look: %s", g_theme.accent,
+                     waited * 100, g_themeFile.have ? "no" : "yes");
+            check("theme: a theme file changes the look without a restart", changed && !g_themeFile.have, d);
+        }
+    }
     g_query.clear();
     buildSearch();
     size_t cars = g_garage.size();
@@ -3708,7 +4035,7 @@ void selftest() {
         g_capture.active = false;
         g_open = false;
         S.god = false;
-        g_hotPressed.push_back(VK_F13);
+        g_hotPressed.push_back({VK_F13, ""});
         handleInput();
         saveSettings(true);
         disk = iniOnDisk();
@@ -3716,6 +4043,32 @@ void selftest() {
                  disk.find("F13=God mode\n") != std::string::npos ? "has" : "lacks");
         check("hotkey: F13 turns God mode on with the menu closed, saved, a taken key refused",
               S.god && refused && disk.find("F13=God mode\n") != std::string::npos, d);
+        {   // M7: Ctrl+F14 through the key handler, set to work where the player isn't, then where they are; LB+X
+            auto press = [](std::initializer_list<DWORD> keys) {
+                for (DWORD k : keys) onKey(k, 1, 0, FALSE, FALSE, FALSE, FALSE);
+                for (DWORD k : keys) onKey(k, 1, 0, FALSE, FALSE, TRUE, TRUE);
+                handleInput();
+            };
+            const int now = PED::IS_PED_IN_ANY_VEHICLE(PLAYER::PLAYER_PED_ID(), FALSE, FALSE, FALSE) ? 2 : 1;
+            std::string why;
+            S.god = false;
+            const bool set = g_bind.setHotkey("God mode", VK_F14, &why, CH_CTRL, 0, 3 - now);
+            press({VK_CONTROL, VK_F14});
+            const bool elsewhere = !S.god;
+            g_bind.setWhen("God mode", now, &why);
+            press({VK_CONTROL, VK_F14});
+            const bool here = S.god;
+            press({VK_F14});  // F14 without Ctrl: not this hotkey
+            const bool plain = S.god;
+            g_bind.setHotkey("God mode", 0, &why, 0, padBit(VK_GAMEPAD_LEFT_SHOULDER) | padBit(VK_GAMEPAD_X));
+            press({VK_GAMEPAD_LEFT_SHOULDER, VK_GAMEPAD_X});
+            const bool pad = !S.god;
+            snprintf(d, sizeof(d), "set %d; %s: not run where it doesn't work %d, run where it does %d, F14 alone left it %d; LB+X %d",
+                     set, now == 2 ? "in a vehicle" : "on foot", elsewhere, here, plain, pad);
+            check("bindings: Ctrl+F14 runs only where it is set to work; a pad combo runs too", set && elsewhere && here && plain && pad, d);
+            S.god = true;  // as the F13 step left it
+            g_bind.setHotkey("God mode", VK_F13, &why);
+        }
         // The update question: shown at the first open when unanswered, answered No, then not shown again.
         g_updateAnswer = -1;
         g_asked = false;
@@ -3883,7 +4236,11 @@ void selftest() {
         {"prop editor", {0, SPAWN_P, PROPS_P}, nullptr},
         {"performance parts", {0, VEHICLE_P, PERF_P}, nullptr},
         {"change model", {0, PLAYER_P, g_modelShelf}, nullptr},
-        {"zh-CN main page", {0}, [] { g_langChoice = 2; g_rebuildAll = true; }},
+        {"zh-CN main page", {0}, [] {
+            for (size_t i = 0; i < g_langs.size(); i++)
+                if (g_langs[i].code == "zh-CN") g_langChoice = static_cast<int>(i) + 2;
+            g_rebuildAll = true;
+        }},
     };
     int lang = g_langChoice;
     for (auto& sh : shows) {
@@ -3920,8 +4277,12 @@ void scriptMain() {
     build();
     char hello[160];
     snprintf(hello, sizeof(hello), "ViceMenu ready on game build %u, %s; ViceMenu.ini: %d values not read", getGameVersion(),
-             g_zh ? "zh-CN" : "English", g_iniBad);
+             g_lang ? g_lang->code.c_str() : "English", g_iniBad);
     logLine(hello);
+    // Every event on ViceHook's bus goes to the Lua mods (queued: handed to them in their next frame). Before
+    // the self-test, whose Lua mods use the bus too.
+    if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
+        sub(g_module, "*", [](const char* name, const char* json, void*) { g_lua.event(name, json); }, nullptr);
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
@@ -3944,6 +4305,7 @@ void scriptMain() {
         g_lua.frame();
         tickHeld();
         tickUpdate();
+        tickModJobs();
         if (g_open) {
             draw();
             blockGameInput(VH_BLOCK_PAD_NAV | (searching() || naming() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
@@ -3955,6 +4317,8 @@ void scriptMain() {
         saveSettings(false);
         if (restored) watchSettings();
         guardSaves();
+        modelAfterSave();
+        tickMenuEvents();
         WAIT(0);
     }
 }

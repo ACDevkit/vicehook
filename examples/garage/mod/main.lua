@@ -1,4 +1,4 @@
--- Garage 1.1.0: vehicles saved by name with all their parts, a favourite on a hotkey, and "Keep my last car".
+-- Garage 1.2.0: vehicles saved by name with all their parts, a favourite on a hotkey, and "Keep my last car".
 -- Made from ViceHook's Lua mod template; it uses only ViceHook's public Lua API (docs/lua-api.md).
 
 local FILE = "garage.txt"
@@ -228,11 +228,6 @@ end
 function build()
   page:clear()
   page:action("Save this vehicle", saveCurrent)
-  page:toggle("Keep my last car", keepLast, function(on)
-    keepLast = on
-    if on then restoredIn = vh.session() end  -- from now on; no older car comes back in this session
-    save()
-  end)
   if #cars == 0 then page:info("Nothing saved yet") end
   for _, c in ipairs(cars) do page:action(label(c), function() showCar(c) end) end
   page:info("Saved: " .. #cars .. "; " .. hotkey .. " spawns the favourite (*)")
@@ -315,6 +310,26 @@ vh.on_frame(function()
 end)
 
 load()
+-- The two options are on Garage's settings page (ViceMenu > Lua mods > Garage: settings), kept by ViceHook. The
+-- file's values are their defaults, so a 1.1.0 file's carry over; the file still gets them, for an older Garage.
+local KEYS = {"F11", "F12", "NUMPAD0", "HOME", "END"}
+local listed = false
+for _, k in ipairs(KEYS) do listed = listed or k == hotkey:upper() end
+if not listed then table.insert(KEYS, 1, hotkey) end
+local settings = vh.settings({
+  {key = "keep_last", label = "Keep my last car", default = keepLast},
+  {key = "hotkey", label = "Favourite's hotkey", default = hotkey, options = KEYS},
+}, function(key, v)
+  if key == "keep_last" then
+    keepLast = v
+    if v then restoredIn = vh.session() end  -- from now on; no older car comes back in this session
+  else
+    hotkey = v
+    vh.notify("Garage: " .. v .. " spawns the favourite after Reload Lua mods")
+  end
+  save()
+end)
+keepLast, hotkey = settings.keep_last, settings.hotkey
 waiting = keepLast and last ~= nil and restoredIn ~= vh.session()
 build()
 if not pcall(vh.hotkey, hotkey, spawnFavourite) then

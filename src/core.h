@@ -30,10 +30,25 @@ const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
+bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
+bool onScriptThread();              // the tick thread: a script fiber, a keyboard handler, ViceHook's own tick work
 bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
 void requestReload();              // plugins reload at the end of this tick
+// Runs FN(ARG) on the tick thread as MODULE's script (null: ViceHook's own), so it may call natives but not wait.
+void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
+// events.cpp: GAME: also raise the built-in game events (a frame with the player in the world).
+void eventsTick(bool game);
+void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
+void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
+void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
+bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
+void pluginFault(HMODULE module, const char* what);  // a plugin's code faulted: the third time it is switched off
+void pluginFaultLater(HMODULE module);  // the same from any thread: counted at the start of the next tick
+void pluginFaultsDrain();            // counts them (the tick)
+void pluginTime(HMODULE module, double ms);  // time spent in a plugin's code this tick
+std::string pluginTimesText();       // the console's perf: each plugin's time per frame
 std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key by name: "`", "Insert", "0", "none"
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
@@ -60,6 +75,7 @@ struct PerfStat {
 // overlay.cpp
 void overlayStart();
 void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
+void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a plugin reload); a preload starts it again
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
@@ -71,8 +87,10 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
+LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT));  // selftest: the mouse hook's rules
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
+void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
@@ -84,6 +102,11 @@ bool consoleOpen();
 void consoleToggle();
 void consoleKey(int vk);   // a key went down while the console is open
 void consolePrint(const std::string& line);
+// Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
+std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line);
+// pipe.cpp: the control pipe ([pipe] on = 1 in ViceHook.ini). pipeTick runs the lines that wait (the tick).
+void pipeStart(const std::wstring& name);
+void pipeTick();
 // Cells as the types say (a parameter letter string, or a return type); raw hex when the cells don't fit.
 std::string formatCells(const char* types, const uint64_t* cells, int count);
 std::vector<std::string> consoleTokens(const std::string& line);

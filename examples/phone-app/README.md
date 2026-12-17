@@ -40,6 +40,17 @@ vicerpf mod pack  G mod -o packed
 Copy `packed\data.rpf` to `rpf\data.rpf` in the mods folder, with the game closed, and have vicerpf's mod loader
 (`vicerpf_mods.dll`) there too. `vicerpf mod install` does both; see vicerpf's documentation.
 
+### As one package
+
+Both halves in one zip, with a small Lua page (`lua`) that says what they do, which `install.bat -Mod` installs (see [docs/PACKAGE.md](../../docs/PACKAGE.md)). The mod
+folder needs vicerpf's manifest first. The zip holds the layouts made from your game files, so keep it to yourself.
+
+```
+vicerpf mod init mod --name phone-app-example --game G
+powershell -ExecutionPolicy Bypass -File ..\..\tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\PhoneApp.asi -Scripts lua -Data mod -Out phone-app-example-1.0.0.zip
+..\..\installer\install.bat -Mod phone-app-example-1.0.0.zip -GameDir G
+```
+
 **Back up the game folder first**, or at least `data.rpf` and `data\ttdb\ui\ttdb_ui.ttpf`, before `vicerpf mod install` or
 `mod live`: both write beside the game, and `mod live` writes into archives the running game has open.
 
@@ -56,7 +67,8 @@ The script ships nothing of the game's: it reads the three stock layouts and wri
 
 - The game reports focus on the `CELLPHONE` script event channel. The plugin reads the phone script's own
   `EVENTS_UI_PEEK_MESSAGE` calls with `nativeWatch` (it never peeks or pops itself: that would take events from the
-  game) and remembers the id of the focused item.
+  game) and remembers the id of the focused item. Closing the phone sends `ITEM_SELECTED` with `TEMP_EXIT_SCREEN`
+  and no focus event, so the plugin forgets the focus then (going back from an app sends it too, then focus again).
 - The plugin publishes one bool with the `DATABINDING` natives, `ScriptDatastoreRoot.examplephoneapp.focus`. A UI
   layout can bind any property to such a value: here a hotkey's `Enabled` and the pill's `Visible`. Ints and floats
   work the same way, which is how a screen shows live data. Names are hashed as written (joaat without lower-casing),

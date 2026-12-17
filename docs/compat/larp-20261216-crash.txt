@@ -1,0 +1,88 @@
+Self-test part lua2 plus the crash plugin vh-crash.asi under larp, 2026-12-16. Binaries built from 7abe428 (their stamp says f1c629b-dirty: the stamp was taken before the last two commits). After the self-test, vh-crash.asi crashed the game on purpose; ViceHook-crash.txt follows.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[17:29:09.468] ViceHook 0.12.0 (dev f1c629b-dirty) in <mods>
+[17:29:11.890] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[17:29:11.891] natives bound: 6820
+[17:29:11.909] pattern pin: game+0x381A110
+[17:29:11.924] pattern unpin: game+0x205D410
+[17:29:11.940] pattern script_call: game+0x3DE1F10
+[17:29:11.954] pattern newobj: game+0x7CD470
+[17:29:11.970] pattern young_space: game+0xABCE178
+[17:29:11.970] pattern old_space: game+0xABCE1E8
+[17:29:12.003] pattern autosave_job: game+0x78B2680
+[17:29:12.221] tick on PLAYER_PED_ID at game+0x4504480
+[17:29:13.109] plugin vh-crash.asi loaded
+[17:29:13.175] plugin ViceHookConformance.asi loaded
+[17:29:13.382] plugin ViceMenu.asi loaded
+[17:30:16.228] selftest: waiting for the player ped
+[17:30:16.228] selftest: player ped found, checking in 15 s
+[17:30:16.246] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[17:30:31.307] selftest PASS: lua2: the test mod loads ()
+[17:30:32.810] selftest PASS: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"ms":516,"game":321,"frames":6})
+[17:30:33.444] selftest PASS: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 5 frames; a pad is not there here (vh.pad() nil))
+[17:30:33.444] selftest PASS: A1: a Lua mod draws a HUD with a picture from its folder (drew 218 frames, the picture loaded)
+[17:30:33.444] selftest: picture lua2-hud
+[17:30:35.047] selftest PASS: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"version":1,"got":7})
+[17:30:35.294] selftest PASS: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -255 -688: ViceMenu 0.30, Lua {"ok":true,"h":0.30000001192092896})
+[17:30:35.573] selftest PASS: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"hold":true,"weapon":true,"marker":true,"mem":true,"removed":true,"moved":true,"flow":true,"autosave":true})
+[17:30:38.090] selftest PASS: A15: a mod over 5 ms a frame is named (8.2 ms a frame on average, named 1)
+[17:30:41.513] selftest: lua2: wanted level after raising it to 2: 0
+[17:30:46.151] selftest: lua2: 0 ms after queueing: autosaveRunning 0; save_started no, save_done no
+[17:31:31.191] selftest: lua2: autosave queued again
+[17:31:48.261] selftest: lua2: 62109 ms after queueing: autosaveRunning 1; save_started yes, save_done no
+[17:31:51.094] selftest: lua2: 64937 ms after queueing: autosaveRunning 0; save_started yes, save_done yes
+[17:32:03.924] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed mission_started mission_ended 
+[17:32:03.924] selftest PASS: A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test; the game kept the wanted level at 0 here) (seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle save_started save_done player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed mission_started mission_ended )
+[17:32:03.924] selftest PASS: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[17:32:05.561] selftest PASS: A12: a Lua mod's settings page is listed under it, and a change in the menu is kept (vh-lua2: settings listed: yes, Loud off, after the switch on, after a reload on)
+[17:32:05.575] selftest PASS: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[17:32:09.455] selftest PASS: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"got":2,"version":2}; after a syntax error {"got":3,"version":2})
+[17:32:09.721] selftest PASS: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[17:32:11.938] selftest: done (part): 14 PASS, 0 FAIL; ViceHook 0.12.0 dev f1c629b-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[17:32:11.948] selftest: crash: asking vh-crash.asi to crash the game
+[17:32:17.658] ViceMenu: ViceHook 0.12.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+
+ViceHook-crash.txt:
+ViceHook crash report: the game stopped on an exception nothing handled.
+Time: 2026-12-16 17:32:12
+Exception: 0xC0000005 at 00007FF82AAA1000
+In module: vh-crash.asi+0x1000
+It wrote to address 0x0
+ViceHook: 0.12.0; game build 1794606036
+Plugins loaded: vh-crash.asi ViceHookConformance.asi ViceMenu.asi
+The last natives plugins called, newest last:
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  582C0998B0981713 GET_GAME_TIMER, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  582C0998B0981713 GET_GAME_TIMER, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  582C0998B0981713 GET_GAME_TIMER, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+  6471F11FF69D8A77 PLAYER_PED_ID, from ViceMenu.asi
+
+Please attach this file and ViceHook.log to a bug report. The module named above is usually the one to report it to.

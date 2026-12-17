@@ -266,16 +266,16 @@ int locked(F fn, int failed) {
 }  // namespace
 
 VH_API int getVehicleParts(Vehicle vehicle, uint32_t* out, int cap) {
-    if (!ready() || !vehicle.valid() || cap < 0 || (cap && !out)) return -1;
+    if (!onScriptThread() || !ready() || !vehicle.valid() || cap < 0 || (cap && !out)) return -1;
     return locked([&] { return readParts(vehicle, out, cap); }, -1);
 }
 
 VH_API BOOL addVehiclePart(Vehicle vehicle, uint32_t part) {
-    if (!ready() || !vehicle.valid()) return FALSE;
+    if (!onScriptThread() || !ready() || !vehicle.valid()) return FALSE;
     return locked([&] { return addPart(vehicle, part) ? 1 : 0; }, 0) ? TRUE : FALSE;
 }
 
 VH_API BOOL removeVehiclePart(Vehicle vehicle, uint32_t part) {
-    if (!ready() || !vehicle.valid()) return FALSE;
+    if (!onScriptThread() || !ready() || !vehicle.valid()) return FALSE;
     return locked([&] { return removePart(vehicle, part) ? 1 : 0; }, 0) ? TRUE : FALSE;
 }

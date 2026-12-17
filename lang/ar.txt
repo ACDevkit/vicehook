@@ -1,0 +1,576 @@
+# language: العربية
+# code: ar
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	تعذرت قراءة %d سطر، و%d عنصر ليست في قائمة العناصر
+%d more: type more of the name	%d أخرى: اكتب المزيد من الاسم
+%s (%d looks)	%s (%d مظهر)
+%s could not be read	تعذرت قراءة %s
+%s could not be written	تعذرت كتابة %s
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s هو الآن مفتاح ViceHook: RB + السهم الأيمن في d-pad يفتح ViceMenu
+%s, second key: %s	%s، المفتاح الثاني: %s
+%s: %s	%s: %s
+%s: %s; press another key (Esc cancels)	%s: %s؛ اضغط مفتاحًا آخر (Esc للإلغاء)
+%s: hotkey removed	%s: أُزيل مفتاح الاختصار
+%s: off (%s)	%s: متوقف (%s)
+%s: running, no page	%s: يعمل، بلا صفحة
+%s: set a hotkey	%s: تعيين مفتاح اختصار
+%s: settings	%s: الإعدادات
+(empty)	(فارغ)
+A save made as a model may load another lead	قد يُحمَّل ملف حفظ أُنشئ كنموذج بشخصية رئيسية أخرى
+About	حول
+Accent	اللون المميز
+Add cash (story cheat, +$250,000)	إضافة مال (غش القصة، +$250,000)
+Added %s to favourites	أُضيف %s إلى المفضلة
+Apply	تطبيق
+Arm a mission that starts by itself	تجهيز مهمة تبدأ تلقائيًا
+Assault rifles	بنادق هجومية
+At %s	عند %s
+At %s (its ground did not load: placed at its height)	عند %s (لم تُحمَّل الأرض: وُضع على ارتفاعها)
+Auto repair	إصلاح تلقائي
+Automatic	تلقائي
+Back	رجوع
+Back to my own character	العودة إلى شخصيتي
+Back to normal weather	العودة إلى الطقس العادي
+Backspace deletes a letter	Backspace يحذف حرفًا
+Brakes	المكابح
+Bring the other character here	إحضار الشخصية الأخرى إلى هنا
+Brought the other character	تم إحضار الشخصية الأخرى
+Cash: $%lld	المال: $%lld
+Cash: $%lld -> $%lld	المال: $%lld -> $%lld
+Centre	وسط
+Change model	تغيير النموذج
+Chapter %d: %s	الفصل %d: %s
+Check for a new version at start	التحقق من إصدار جديد عند البدء
+Check for new versions at start?	التحقق من إصدارات جديدة عند البدء؟
+Clear	مسح
+Clear armed missions	مسح المهام المجهزة
+Clear screen effects	مسح تأثيرات الشاشة
+Clear the area (50 m)	تنظيف المنطقة (50 m)
+Clear wanted level	مسح مستوى المطلوب
+Close all doors	إغلاق كل الأبواب
+Compact	مضغوط
+Copied the Discord invite: paste it in your browser	تم نسخ دعوة Discord: الصقها في المتصفح
+Copied: paste it into the bug report, with ViceHook.log	تم النسخ: الصقها في تقرير الخطأ مع ViceHook.log
+Copy for bug report	نسخ لتقرير الخطأ
+Copy the Discord invite	نسخ دعوة Discord
+Delete all these props	حذف كل هذه العناصر
+Delete removes it, Esc cancels	Delete للحذف، Esc للإلغاء
+Delete this prop	حذف هذا العنصر
+Deleted %d props	حُذف %d عنصر
+Doors locked	الأبواب مقفلة
+Doors unlocked	الأبواب غير مقفلة
+Down	أسفل
+Down 5 m	5 m إلى الأسفل
+Edit a prop	تعديل عنصر
+Edit: %s	تعديل: %s
+Engine	المحرك
+Engine on	المحرك يعمل
+Engine power	قوة المحرك
+Esc cancels	Esc للإلغاء
+Evening (19:00)	المساء (19:00)
+Everyone ignores you	الجميع يتجاهلك
+Explode	تفجير
+Explosion ahead	انفجار أمامك
+Explosive bullets (aimed target)	رصاص متفجر (الهدف المصوَّب عليه)
+Fast run	جري سريع
+Favourite	مفضلة
+Favourites	المفضلة
+Fix tyres	إصلاح الإطارات
+Flip upright	قلب إلى الوضع القائم
+Flow status	حالة مسار القصة
+Fog	ضباب
+Follow PC clock	اتباع ساعة الكمبيوتر
+Forget a saved position	نسيان موقع محفوظ
+Forget a saved vehicle	نسيان مركبة محفوظة
+Forgot %s	تم نسيان %s
+Forgotten	تم النسيان
+Forward 5 m	5 m إلى الأمام
+Freeze clock	تجميد الساعة
+Freeze in place	تجميد في المكان
+Game speed	سرعة اللعبة
+Garage (saved vehicles)	المرآب (المركبات المحفوظة)
+Gave %d of %d weapons	أُعطي %d من %d سلاحًا
+Gave %s	أُعطي %s
+Get ViceHook from github.com/0x000NULL/vicehook/releases	احصل على ViceHook من github.com/0x000NULL/vicehook/releases
+Get in a vehicle first	اركب مركبة أولًا
+Get out of the vehicle first	انزل من المركبة أولًا
+Give all of these	إعطاء كل هذه
+Give every weapon	إعطاء كل سلاح
+Give weapons	إعطاء أسلحة
+God mode	وضع الإله
+Gravity	الجاذبية
+Green	أخضر
+Ground did not load: left above the waypoint	لم تُحمَّل الأرض: تُرك فوق نقطة الطريق
+Ground did not load: placed at the waypoint height	لم تُحمَّل الأرض: وُضع على ارتفاع نقطة الطريق
+Heal and restore vitals	علاج واستعادة الحيوية
+Healed	تم العلاج
+Heavy fog	ضباب كثيف
+Heavy rain	مطر غزير
+Help and chat: discord.gg/JMUHz5CDF3	المساعدة والدردشة: discord.gg/JMUHz5CDF3
+High pressure	ضغط مرتفع
+Hotkey %s removed	أُزيل مفتاح الاختصار %s
+Hotkey %s: %s	مفتاح الاختصار %s: %s
+Hotkey %s: no menu item "%s"	مفتاح الاختصار %s: لا يوجد عنصر قائمة "%s"
+Hotkeys	مفاتيح الاختصار
+Hour +1	الساعة +1
+Hour -1	الساعة -1
+Hurricane	إعصار
+Indestructible	غير قابل للتدمير
+Infinite ammo (no reload)	ذخيرة لا نهائية (بلا إعادة تعبئة)
+Into the nearest vehicle	إلى أقرب مركبة
+Invisible	غير مرئي
+Invisible vehicle	مركبة غير مرئية
+Jump	قفز
+Keep this weather	الإبقاء على هذا الطقس
+Keys	المفاتيح
+Landmarks (mission starts)	المعالم (بدايات المهام)
+Language	اللغة
+Launch up	إطلاق للأعلى
+Launchers	قاذفات
+Layout	التخطيط
+Left	يسار
+Left (change)	يسار (تغيير)
+Letters, digits and - (for _); Backspace deletes	أحرف وأرقام و - (بدل _)؛ Backspace يحذف
+Letters, digits, space, - and _ (Shift: capitals)	أحرف وأرقام ومسافة و - و _ (Shift: أحرف كبيرة)
+Level it (no tilt or roll)	تسوية (بلا ميل أو دوران)
+Lightning	برق
+Lights normal	إضاءة عادية
+Lights on	تشغيل الإضاءة
+Like ViceMenu? Star ViceHook on GitHub	أعجبك ViceMenu؟ ضع نجمة لـ ViceHook على GitHub
+Load a prop set	تحميل مجموعة عناصر
+Load a set	تحميل مجموعة
+Loaded %s: %d of %d props	تم تحميل %s: %d من %d عنصر
+Lock doors	قفل الأبواب
+Log position	تسجيل الموقع
+Looks	المظهر
+Low	منخفض
+Lua mods	حزم Lua
+Lua mods: %d of %d running	حزم Lua: %d من %d تعمل
+Machine guns	رشاشات
+Melee	قتال قريب
+Menu keys back to the defaults	أُعيدت مفاتيح القائمة إلى الافتراضي
+Midnight (00:00)	منتصف الليل (00:00)
+Misc	أخرى
+Missions on offer	المهام المتاحة
+Missions on offer: pass one	المهام المتاحة: تجاوز واحدة
+Mixed	مختلط
+Morning (07:00)	الصباح (07:00)
+Move east / west	تحريك شرقًا / غربًا
+Move north / south	تحريك شمالًا / جنوبًا
+Move step	خطوة التحريك
+Move up / down	تحريك لأعلى / لأسفل
+Name the prop set	تسمية مجموعة العناصر
+Name the set with letters or digits	سمِّ المجموعة بأحرف أو أرقام
+Name this position	تسمية هذا الموقع
+Name: %s_	الاسم: %s_
+Neon	نيون
+Never wanted	لا مطلوب أبدًا
+Next radio track	مقطع الراديو التالي
+No	لا
+No Lua mod is running	لا توجد حزمة Lua تعمل
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	لا توجد حزم Lua: كل واحدة في scripts\<الاسم>\main.lua بجانب ViceMenu.asi
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	لا مفضلة بعد: Num * أو Y على خيار أو عنصر في قائمة الإنشاء يضيف واحدًا
+No named mission is on offer	لا توجد مهمة مسمّاة متاحة
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	لم تضف أي إضافة صفحة (menuPageAdd في docs/PLUGINS.md)
+No props to save: spawn some first	لا عناصر للحفظ: أنشئ بعضها أولًا
+No props yet: spawn one first	لا عناصر بعد: أنشئ واحدًا أولًا
+No ragdoll	بلا دمية خرقة
+No random boats	بلا قوارب عشوائية
+No random police	بلا شرطة عشوائية
+No random trains	بلا قطارات عشوائية
+No saved positions	لا مواقع محفوظة
+No sets yet: save one from the prop editor	لا مجموعات بعد: احفظ واحدة من محرر العناصر
+No update check (Misc turns it on)	لا فحص للتحديثات (متفرقات تشغّله)
+No vehicle within 50 m	لا مركبة ضمن 50 m
+No waypoint set	لم تُحدَّد نقطة طريق
+No-clip (W/S, Space/Ctrl, Shift)	اختراق الجدران (W/S، Space/Ctrl، Shift)
+None	لا شيء
+Noon (12:00)	الظهر (12:00)
+Normal	عادي
+Not changed	لم يتغير
+Not in a vehicle	لست في مركبة
+Not tried in game yet: what each part	لم تُجرَّب في اللعبة بعد: ما تفعله كل قطعة
+Nothing found	لم يُعثر على شيء
+Nothing spawned yet	لم يُنشأ شيء بعد
+NumLock is off: the Num keys act as arrows	NumLock متوقف: مفاتيح Num تعمل كأسهم
+OFF	إيقاف
+ON	تشغيل
+One-shot kills (aimed target)	قتل بطلقة واحدة (الهدف المصوَّب عليه)
+Open / close	فتح / إغلاق
+Open all doors	فتح كل الأبواب
+Open it from the Story page	افتحه من صفحة القصة
+Orange	برتقالي
+Other	أخرى
+Paint 1	طلاء 1
+Paint 2	طلاء 2
+Paint 3	طلاء 3
+Paint 4	طلاء 4
+Paint 5	طلاء 5
+Pass only missions on offer, never one in progress	تجاوز المهام المتاحة فقط، وليس مهمة جارية
+Pass: %s (chapter %d)	تجاوز: %s (الفصل %d)
+Pedestrians	المشاة
+Pedestrians flee	المشاة يهربون
+Peds	المشاة
+Performance parts	قطع الأداء
+Pick another key for Open / close on the Keys page	اختر مفتاحًا آخر لفتح / إغلاق في صفحة المفاتيح
+Pink	وردي
+Pistols	مسدسات
+Player	اللاعب
+Plugins	الإضافات
+Police ignore you	الشرطة تتجاهلك
+Position %.2f %.2f %.2f	الموقع %.2f %.2f %.2f
+Press a key for: %s	اضغط مفتاحًا لـ: %s
+Prop deleted	حُذف العنصر
+Prop editor	محرر العناصر
+Props	العناصر
+Purple	بنفسجي
+Put me in spawned vehicles	أدخلني في المركبات المُنشأة
+Put the menu keys back to the defaults	إعادة مفاتيح القائمة إلى الافتراضي
+Rain	مطر
+Recently spawned	أُنشئ مؤخرًا
+Red	أحمر
+Reload Lua mods	إعادة تحميل حزم Lua
+Removed %s from favourites	أُزيل %s من المفضلة
+Repair and clean	إصلاح وتنظيف
+Revolvers	مسدسات ريفولفر
+Right	يمين
+Right (change)	يمين (تغيير)
+Rims	الجنوط
+Roll left / right	ميل يسارًا / يمينًا
+Run speed	سرعة الجري
+SMGs	رشاشات خفيفة
+Save	حفظ
+Save first: a pass can't be undone	احفظ أولًا: لا يمكن التراجع عن التجاوز
+Save first: missions expect your own character	احفظ أولًا: المهام تتوقع شخصيتك الأصلية
+Save these props as a set	حفظ هذه العناصر كمجموعة
+Save this position (type a name)	حفظ هذا الموقع (اكتب اسمًا)
+Save this position now	حفظ هذا الموقع الآن
+Save this vehicle (with the looks set here)	حفظ هذه المركبة (مع المظهر المعيّن هنا)
+Saved %d props as %s	حُفظ %d عنصر باسم %s
+Saved %s with %d looks set here	حُفظ %s مع %d مظهر معيّن هنا
+Saved position: %s	الموقع المحفوظ: %s
+Saved positions	المواقع المحفوظة
+Search	بحث
+Seatbelt (never fall off)	حزام الأمان (لا تسقط أبدًا)
+Select	اختيار
+Select one to remove it	اختر واحدًا لإزالته
+Select one, then press the new key	اختر واحدًا ثم اضغط المفتاح الجديد
+Set a hotkey	تعيين مفتاح اختصار
+Set wanted level	تعيين مستوى المطلوب
+Shotguns	بنادق الصيد
+Show armed missions	عرض المهام المجهزة
+Show cash	عرض المال
+Show position	عرض الموقع
+Sidebar	الشريط الجانبي
+Sniper rifles	بنادق القنص
+Spawn	إنشاء
+Spawn a prop	إنشاء عنصر
+Spawned %s	أُنشئ %s
+Special	خاصة
+Speed boost	تعزيز السرعة
+Speedometer	عداد السرعة
+Sports	رياضية
+Stop	إيقاف
+Stop camera shake	إيقاف اهتزاز الكاميرا
+Story	القصة
+Sunny	مشمس
+Super jump	قفزة خارقة
+Suspension	نظام التعليق
+Tactical rifles	بنادق تكتيكية
+Teal	أزرق مخضر
+Teleport	انتقال فوري
+Teleported to the waypoint	تم الانتقال إلى نقطة الطريق
+That prop is gone	هذا العنصر اختفى
+The cash cheat did not run (ViceHook.log says why)	لم يعمل غش المال (ViceHook.log يبيّن السبب)
+The clipboard could not be opened	تعذر فتح الحافظة
+The flow did not answer (ViceHook.log says why)	لم يردّ مسار القصة (ViceHook.log يبيّن السبب)
+The game is saving: try again in a moment	اللعبة تحفظ: حاول مرة أخرى بعد قليل
+The game is saving: you are your own character until it's done	اللعبة تحفظ: أنت شخصيتك الأصلية حتى ينتهي الحفظ
+The game refused %s (ViceHook.log says why)	رفضت اللعبة %s (ViceHook.log يبيّن السبب)
+The game would not let you be %s	لم تسمح لك اللعبة بأن تكون %s
+The game would not switch you back	لم تسمح اللعبة بإعادتك
+The garage is empty	المرآب فارغ
+The garage is full (%d): forget one first	المرآب ممتلئ (%d): انسَ واحدة أولًا
+The other character is not available	الشخصية الأخرى غير متاحة
+The other character is parked off the map	الشخصية الأخرى مركونة خارج الخريطة
+The pad's buttons are fixed	أزرار يد التحكم ثابتة
+The story tools know game build 1.0.2.1 only	أدوات القصة تعرف نسخة اللعبة 1.0.2.1 فقط
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	لا تحتوي نسخة ViceHook هذه على صفحات قائمة للإضافات (0.12.0 وأحدث)
+This page is gone (the mod was reloaded or turned off)	هذه الصفحة اختفت (أُعيد تحميل المود أو أُوقف)
+This page is gone (the plugin was reloaded)	هذه الصفحة اختفت (أُعيد تحميل الإضافة)
+This vehicle is not in the spawn list, so it can't be saved	هذه المركبة ليست في قائمة الإنشاء، لذا لا يمكن حفظها
+Thrown	أسلحة رمي
+Thunderstorm	عاصفة رعدية
+Tilt forward / back	ميل للأمام / للخلف
+Time	الوقت
+Time per frame	الوقت لكل إطار
+To map waypoint	إلى نقطة الطريق على الخريطة
+To the other character	إلى الشخصية الأخرى
+Tools	الأدوات
+Traffic	حركة المرور
+Transmission	ناقل الحركة
+Tropical storm	عاصفة استوائية
+Turn (heading)	الدوران (الاتجاه)
+Turn it on, or use arrows, Enter, Backspace	شغّله، أو استخدم الأسهم وEnter وBackspace
+Turn step	خطوة الدوران
+Type a name: %s_	اكتب اسمًا: %s_
+Unlimited stamina	تحمّل لا نهائي
+Unlock doors	فتح قفل الأبواب
+Up	أعلى
+Up 5 m	5 m إلى الأعلى
+Update check on: once per start (Misc turns it off)	فحص التحديثات يعمل: مرة عند كل بدء (متفرقات توقفه)
+Vehicle	المركبة
+Vehicle repaired	تم إصلاح المركبة
+Vehicles	المركبات
+Very low	منخفض جدًا
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	لا يستطيع ViceHook %d.%d.%d تشغيل هذا ViceMenu: راجع ViceHook.log
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	صدر ViceHook %d.%d.%d (هذه %d.%d.%d): github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	تم تحميل ViceHook %d.%d.%d: %s (أو RB + السهم الأيمن في d-pad) يفتح ViceMenu
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d قيمة غير مفهومة، تُركت على الافتراضي
+Walk on water (on foot)	المشي على الماء (سيرًا)
+Wanted level %d	مستوى المطلوب %d
+Wanted level cleared	تم مسح مستوى المطلوب
+Wanted level to set	مستوى المطلوب المراد تعيينه
+Weapons	الأسلحة
+Weather	الطقس
+Weather: %s	الطقس: %s
+Wheels	العجلات
+Wind speed	سرعة الرياح
+Window tint	تظليل النوافذ
+World	العالم
+Yes	نعم
+Yes: at each start, ViceMenu asks GitHub	نعم: عند كل بدء يسأل ViceMenu موقع GitHub
+You are already your own character	أنت بالفعل شخصيتك الأصلية
+You are now %s	أنت الآن %s
+You are your own character again	عدتَ إلى شخصيتك الأصلية
+Your own character is gone: load a save	شخصيتك الأصلية اختفت: حمّل ملف حفظ
+does is not known (README)	غير معروف (راجع README)
+for the latest release; nothing else is sent	للحصول على أحدث إصدار؛ ولا يُرسل شيء آخر
+none	لا شيء
+(machine-made)	(ترجمة آلية)
+%s or %s: back	%s أو %s: رجوع
+%s or %s: change	%s أو %s: تغيير
+%s or %s: favourite	%s أو %s: مفضلة
+%s or %s: move	%s أو %s: تحريك
+%s or %s: select	%s أو %s: اختيار
+Ammo and bullet options, and weapons to give yourself.	خيارات الذخيرة والرصاص، وأسلحة تعطيها لنفسك.
+At each start, ViceMenu asks GitHub for the latest release and says if one is out.	عند كل بدء، يسأل ViceMenu موقع GitHub عن أحدث إصدار ويخبرك إن وُجد.
+At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	عند كل بدء، يسأل ViceMenu موقع GitHub عن أحدث إصدار. لا يُرسل شيء آخر.
+Become another ped model. Save first: missions expect your own character.	تحوّل إلى نموذج شخصية آخر. احفظ أولًا: المهام تتوقع شخصيتك الأصلية.
+Blows up the vehicle you're in.	يفجّر المركبة التي أنت فيها.
+Brings the other lead character to stand just in front of you.	يجعل الشخصية الرئيسية الأخرى تقف أمامك مباشرة.
+Change the keys that run the menu, and see or remove your hotkeys.	غيّر المفاتيح التي تشغّل القائمة، وشاهد مفاتيح الاختصار أو أزلها.
+Changes the menu's highlight colour. A ViceMenu.theme file wins over it.	يغيّر لون التمييز في القائمة. ملف ViceMenu.theme له الأولوية عليه.
+Changes the menu's language. Automatic follows the Windows display language.	يغيّر لغة القائمة. تلقائي يتبع لغة عرض Windows.
+Clears the area within 50 m of you.	ينظّف المنطقة ضمن 50 m حولك.
+Clears your wanted level now. The police can still come after you again.	يمسح مستوى المطلوب الآن. قد تلاحقك الشرطة مرة أخرى.
+Copies the Discord invite link, to paste in your browser.	ينسخ رابط دعوة Discord، لتلصقه في المتصفح.
+Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	ينسخ إصدار ViceHook وإصدار اللعبة والطبقة ومسار السجل. أرفق ViceHook.log أيضًا.
+Deletes every prop in the prop editor from the world.	يحذف كل العناصر في محرر العناصر من العالم.
+Deletes this prop from the world.	يحذف هذا العنصر من العالم.
+Drops every armed mission, so none get passed by themselves.	يلغي كل المهام المجهزة، فلا يُتجاوز أي منها تلقائيًا.
+EXPERIMENTAL	تجريبي
+Engine, transmission, brakes and suspension parts. What each one does isn't known yet.	أجزاء المحرك وناقل الحركة والمكابح والتعليق. ما يفعله كل جزء غير معروف بعد.
+Enter opens this page.	Enter يفتح هذه الصفحة.
+Enter runs it.	Enter يشغّله.
+Enter spawns it. Num * or %s adds it to Favourites.	Enter ينشئه. Num * أو %s يضيفه إلى المفضلة.
+Enter turns it on or off.	Enter يشغّله أو يوقفه.
+Fills your health and your vitals to full.	يملأ صحتك وحيويتك بالكامل.
+Finds options on every page and models to spawn by the name you type.	يجد الخيارات في كل الصفحات والنماذج للإنشاء حسب الاسم الذي تكتبه.
+Fixes every burst tyre on the vehicle you're in.	يصلح كل إطار منفجر في المركبة التي أنت فيها.
+Fixes the body, engine and fuel tank of the vehicle you're in, and washes it.	يصلح الهيكل والمحرك وخزان الوقود في المركبة التي أنت فيها، ويغسلها.
+Fly through anything: W/S along the camera, Space/Ctrl up and down, Shift faster.	الطيران عبر أي شيء: W/S مع اتجاه الكاميرا، Space/Ctrl للأعلى والأسفل، Shift أسرع.
+Gives you every weapon except tools, sports items and the Other group.	يعطيك كل سلاح عدا الأدوات والأغراض الرياضية ومجموعة "أخرى".
+Gives you every weapon on this page.	يعطيك كل سلاح في هذه الصفحة.
+Gives you the wanted level picked in Wanted level to set.	يعطيك مستوى المطلوب المحدد في "مستوى المطلوب المراد تعيينه".
+Go to the waypoint, a saved position, a landmark or the other character, or no-clip.	انتقل إلى نقطة الطريق أو موقع محفوظ أو معلم أو الشخصية الأخرى، أو اخترق الجدران.
+Health, wanted level, movement, model and cash for your character.	الصحة ومستوى المطلوب والحركة والنموذج والمال لشخصيتك.
+Hits, falls and crashes don't knock you over. Saved in ViceMenu.ini.	الضربات والسقطات والتصادمات لا تسقطك. يُحفظ في ViceMenu.ini.
+Holds you where you are until you turn it off. Always off when the game starts.	يثبّتك في مكانك حتى توقفه. يكون متوقفًا دائمًا عند بدء اللعبة.
+How far the prop moves per step: 0.05, 0.25, 1 or 5 m.	المسافة التي يتحركها العنصر في كل خطوة: 0.05 أو 0.25 أو 1 أو 5 m.
+How far the prop turns per step: 1, 5, 15 or 45 degrees.	الزاوية التي يدورها العنصر في كل خطوة: 1 أو 5 أو 15 أو 45 درجة.
+How fast Fast run makes you, from 1.25 to 3 times normal.	مدى سرعتك مع "جري سريع"، من 1.25 إلى 3 أضعاف العادي.
+Keeps putting back the weather picked above. Saved in ViceMenu.ini.	يعيد باستمرار الطقس المحدد أعلاه. يُحفظ في ViceMenu.ini.
+Keeps your stamina full. Saved in ViceMenu.ini.	يُبقي قدرتك على التحمل ممتلئة. يُحفظ في ViceMenu.ini.
+Keeps your wanted level at zero. Turning it off puts the max level back.	يُبقي مستوى المطلوب عند الصفر. إيقافه يعيد المستوى الأقصى.
+Leaves the update check off. You can turn it on in Misc.	يُبقي فحص التحديثات متوقفًا. يمكنك تشغيله في "أخرى".
+Left and Right change it.	يسار ويمين يغيّرانه.
+Lets you walk on calm water. Invisible blocks under your feet hold you up.	يتيح لك المشي على الماء الهادئ. كتل غير مرئية تحت قدميك تحملك.
+Lists missions that start by themselves. Arm one to pass it the moment it comes on.	يعرض المهام التي تبدأ تلقائيًا. جهّز واحدة لتجاوزها لحظة تشغيلها.
+Lists the hotkeys you set. Pick one to remove it.	يعرض مفاتيح الاختصار التي عيّنتها. اختر واحدًا لإزالته.
+Lists the named missions on offer now, to pass one. Save first: a pass can't be undone.	يعرض المهام المسمّاة المتاحة الآن، لتجاوز واحدة. احفظ أولًا: لا يمكن التراجع عن التجاوز.
+Lists your Lua mods and opens their pages. Reload them or see their time per frame.	يعرض حزم Lua لديك ويفتح صفحاتها. أعد تحميلها أو شاهد وقتها لكل إطار.
+Lists your saved positions. Pick one to remove it.	يعرض مواقعك المحفوظة. اختر واحدًا لإزالته.
+Lists your saved prop sets. Pick one to spawn its props where they were saved.	يعرض مجموعات العناصر المحفوظة. اختر واحدة لإنشاء عناصرها حيث حُفظت.
+Lists your saved vehicles. Pick one to remove it from the garage.	يعرض مركباتك المحفوظة. اختر واحدة لإزالتها من المرآب.
+Loads every Lua mod again from the scripts folder, without restarting the game.	يعيد تحميل كل حزم Lua من مجلد scripts دون إعادة تشغيل اللعبة.
+Locks the doors of the vehicle you're in.	يقفل أبواب المركبة التي أنت فيها.
+Looks, parts, garage, repair and handling for the vehicle you're in.	المظهر والأجزاء والمرآب والإصلاح والتحكم للمركبة التي أنت فيها.
+Makes people around you run away. Saved in ViceMenu.ini.	يجعل الناس حولك يهربون. يُحفظ في ViceMenu.ini.
+Makes the vehicle you're in invisible. Turning it off shows it again.	يجعل المركبة التي أنت فيها غير مرئية. إيقافه يُظهرها مجددًا.
+Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	يجعلك تجري أسرع، بسرعة الجري المحددة أدناه. يُحفظ في ViceMenu.ini.
+Makes your character invisible until you turn it off. Saved in ViceMenu.ini.	يجعل شخصيتك غير مرئية حتى توقفه. يُحفظ في ViceMenu.ini.
+Move, turn and delete props you spawned here, and save or load them as sets.	حرّك العناصر التي أنشأتها هنا وأدرها واحذفها، واحفظها أو حمّلها كمجموعات.
+Moves the game clock one hour back.	يحرّك ساعة اللعبة ساعة واحدة إلى الخلف.
+Moves the game clock one hour forward.	يحرّك ساعة اللعبة ساعة واحدة إلى الأمام.
+Moves the prop east or west by the move step.	يحرّك العنصر شرقًا أو غربًا بمقدار خطوة التحريك.
+Moves the prop north or south by the move step.	يحرّك العنصر شمالًا أو جنوبًا بمقدار خطوة التحريك.
+Moves the prop up or down by the move step.	يحرّك العنصر لأعلى أو لأسفل بمقدار خطوة التحريك.
+Moves you 5 m down, in your vehicle if you're in one.	ينقلك 5 m إلى الأسفل، في مركبتك إن كنت فيها.
+Moves you 5 m forward, in your vehicle if you're in one.	ينقلك 5 m إلى الأمام، في مركبتك إن كنت فيها.
+Moves you 5 m up, in your vehicle if you're in one.	ينقلك 5 m إلى الأعلى، في مركبتك إن كنت فيها.
+Multiplies the engine power of the vehicle you're in, up to 50 times.	يضاعف قوة محرك المركبة التي أنت فيها، حتى 50 مرة.
+NEW	جديد
+Nobody, police included, takes notice of you while it's on. Saved in ViceMenu.ini.	لا أحد، حتى الشرطة، ينتبه لك أثناء تشغيله. يُحفظ في ViceMenu.ini.
+Opens all doors of the vehicle you're in.	يفتح كل أبواب المركبة التي أنت فيها.
+Opens the prop lists, to spawn a prop to edit.	يفتح قوائم العناصر، لإنشاء عنصر وتعديله.
+Pages that .asi plugins added to the menu. Needs ViceHook 0.12.0 or newer.	صفحات أضافتها إضافات .asi إلى القائمة. يتطلب ViceHook 0.12.0 أو أحدث.
+Paint, window tint, neon, wheels and rims for the vehicle you're in.	الطلاء وتظليل النوافذ والنيون والعجلات والجنوط للمركبة التي أنت فيها.
+Pass or arm story missions and see the flow status. Game build 1.0.2.1 only.	تجاوز مهام القصة أو جهّزها وشاهد حالة مسار القصة. إصدار اللعبة 1.0.2.1 فقط.
+Peds by group. Pick one to spawn it in front of you.	المشاة حسب المجموعة. اختر واحدًا لإنشائه أمامك.
+Picks a weather. Apply sets it now, Keep this weather holds it.	يختار طقسًا. "تطبيق" يضبطه الآن، و"الإبقاء على هذا الطقس" يثبّته.
+Position and speed on screen, screen effects, the menu's look, language and updates.	الموقع والسرعة على الشاشة، وتأثيرات الشاشة، ومظهر القائمة، واللغة، والتحديثات.
+Props by group. Pick one to spawn it in front of you.	العناصر حسب المجموعة. اختر واحدًا لإنشائه أمامك.
+Pushes the vehicle you're in forward, 15 m/s faster than it was going.	يدفع المركبة التي أنت فيها إلى الأمام، بسرعة أعلى بـ 15 m/s مما كانت.
+Puts the vehicle's lights back to normal after Lights on.	يعيد إضاءة المركبة إلى وضعها العادي بعد "تشغيل الإضاءة".
+Puts you back in your own character. Get out of any vehicle first.	يعيدك إلى شخصيتك الأصلية. انزل من أي مركبة أولًا.
+Puts you in the driver's seat of each vehicle you spawn. Saved in ViceMenu.ini.	يجلسك في مقعد السائق في كل مركبة تنشئها. يُحفظ في ViceMenu.ini.
+Puts you in the driver's seat of the nearest vehicle within 50 m.	يجلسك في مقعد السائق في أقرب مركبة ضمن 50 m.
+Removes a colour filter the game put on the screen.	يزيل فلتر الألوان الذي وضعته اللعبة على الشاشة.
+Repairs and cleans the vehicle you're in twice a second.	يصلح المركبة التي أنت فيها وينظّفها مرتين في الثانية.
+Rolls the prop left or right by the turn step.	يميل بالعنصر يسارًا أو يمينًا بمقدار خطوة الدوران.
+Runs the game's story cash cheat for $250,000 and shows your cash before and after.	يشغّل غش مال القصة في اللعبة بمبلغ $250,000 ويعرض مالك قبله وبعده.
+Save the vehicle you're in with the looks set here, and spawn it again later.	احفظ المركبة التي أنت فيها بالمظهر المعيّن هنا، وأنشئها مرة أخرى لاحقًا.
+Save where you are, go back to a saved position, or forget one.	احفظ موقعك، أو ارجع إلى موقع محفوظ، أو انسَ واحدًا.
+Saves every prop in the editor, where it is now, as a set you name.	يحفظ كل عنصر في المحرر، في مكانه الآن، كمجموعة تسميها.
+Saves the name you typed.	يحفظ الاسم الذي كتبته.
+Saves the vehicle you're in with the looks you set here. The garage holds 10.	يحفظ المركبة التي أنت فيها بالمظهر الذي عيّنته هنا. يتسع المرآب لـ 10.
+Saves where you are now right away, as Position and the next number.	يحفظ موقعك الآن فورًا، باسم "الموقع" والرقم التالي.
+Saves where you are now under a name you type.	يحفظ موقعك الآن باسم تكتبه.
+Set or freeze the game clock, and change the game speed.	اضبط ساعة اللعبة أو جمّدها، وغيّر سرعة اللعبة.
+Sets every menu key back to its default. A hotkey on one of those keys is removed.	يعيد كل مفتاح في القائمة إلى الافتراضي. يُزال أي مفتاح اختصار على أحد هذه المفاتيح.
+Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	يحدد الجاذبية: عادية أو منخفضة أو منخفضة جدًا أو معدومة. يُحفظ في ViceMenu.ini.
+Sets how hard it rains, from none to full.	يحدد شدة المطر، من لا مطر إلى الأقصى.
+Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	يحدد عدد الناس حولك، من لا أحد إلى ضعف العادي. يُحفظ في ViceMenu.ini.
+Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	يحدد كثافة حركة المرور، من لا شيء إلى ضعف العادي. يُحفظ في ViceMenu.ini.
+Sets off an explosion 12 m in front of you.	يفجّر انفجارًا على بعد 12 m أمامك.
+Sets the game clock to 00:00.	يضبط ساعة اللعبة على 00:00.
+Sets the game clock to 07:00.	يضبط ساعة اللعبة على 07:00.
+Sets the game clock to 12:00.	يضبط ساعة اللعبة على 12:00.
+Sets the game clock to 19:00.	يضبط ساعة اللعبة على 19:00.
+Sets the game clock to your PC's time and keeps it there. Saved in ViceMenu.ini.	يضبط ساعة اللعبة على وقت جهازك ويبقيها عليه. يُحفظ في ViceMenu.ini.
+Sets the weather picked above now.	يطبّق الطقس المحدد أعلاه الآن.
+Sets the wind speed: 0, 3, 8 or 12 m/s.	يحدد سرعة الرياح: 0 أو 3 أو 8 أو 12 m/s.
+Shows how many ms each running Lua mod takes per frame.	يعرض كم ms تستغرق كل حزمة Lua تعمل لكل إطار.
+Shows the missions armed to pass by themselves.	يعرض المهام المجهزة للتجاوز تلقائيًا.
+Shows the story flow's status in notifications. The full text goes to ViceHook.log.	يعرض حالة مسار القصة في الإشعارات. النص الكامل يذهب إلى ViceHook.log.
+Shows your X, Y and Z position at the top of the screen.	يعرض موقعك X وY وZ أعلى الشاشة.
+Shows your X, Y and Z position in a notification and in ViceHook.log.	يعرض موقعك X وY وZ في إشعار وفي ViceHook.log.
+Shows your speed in km/h at the bottom right of the screen.	يعرض سرعتك بـ km/h أسفل يمين الشاشة.
+Shows your story cash.	يعرض مال القصة لديك.
+Shuts all doors of the vehicle you're in.	يغلق كل أبواب المركبة التي أنت فيها.
+Skips the radio to the next track.	ينتقل إلى مقطع الراديو التالي.
+Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	يبطّئ اللعبة كلها، حتى ربع السرعة. يُحفظ في ViceMenu.ini.
+Spawn vehicles, peds and props, with search, favourites and a prop editor.	إنشاء المركبات والمشاة والعناصر، مع البحث والمفضلة ومحرر العناصر.
+Starts the engine of the vehicle you're in right away.	يشغّل محرك المركبة التي أنت فيها فورًا.
+Stops random boats. Saved in ViceMenu.ini.	يوقف القوارب العشوائية. يُحفظ في ViceMenu.ini.
+Stops random trains. Saved in ViceMenu.ini.	يوقف القطارات العشوائية. يُحفظ في ViceMenu.ini.
+Stops the camera shaking.	يوقف اهتزاز الكاميرا.
+Stops the game clock until you turn it off. Saved in ViceMenu.ini.	يوقف ساعة اللعبة حتى توقفه. يُحفظ في ViceMenu.ini.
+Stops the game making random police. Saved in ViceMenu.ini.	يمنع اللعبة من إنشاء شرطة عشوائية. يُحفظ في ViceMenu.ini.
+Stops the vehicle you're in dead.	يوقف المركبة التي أنت فيها تمامًا.
+Takes the tilt and roll off the prop and keeps its heading.	يزيل ميل العنصر ودورانه ويُبقي اتجاهه.
+Teleport by name to 149 places where story missions start.	انتقال فوري بالاسم إلى 149 مكانًا تبدأ منها مهام القصة.
+Teleports you to just behind the other lead character.	ينقلك إلى مكان خلف الشخصية الرئيسية الأخرى مباشرة.
+Teleports you to the map waypoint, then lowers you to the ground once it loads.	ينقلك إلى نقطة الطريق على الخريطة، ثم ينزلك إلى الأرض بعد تحميلها.
+The last 20 models you spawned, to spawn again.	آخر 20 نموذجًا أنشأتها، لإنشائها مرة أخرى.
+The options and models you marked as favourites, on one page.	الخيارات والنماذج التي أضفتها إلى المفضلة، في صفحة واحدة.
+The police leave you alone while it's on. Saved in ViceMenu.ini.	الشرطة تتركك وشأنك أثناء تشغيله. يُحفظ في ViceMenu.ini.
+The vehicle you're in takes no damage and its tyres can't burst.	المركبة التي أنت فيها لا تتضرر ولا تنفجر إطاراتها.
+The wanted level, 0 to 5, that Set wanted level gives you.	مستوى المطلوب، من 0 إلى 5، الذي يعطيه لك "تعيين مستوى المطلوب".
+Throws the vehicle you're in up into the air, keeping its speed.	يقذف المركبة التي أنت فيها إلى الهواء مع الإبقاء على سرعتها.
+Throws you much higher and further when you jump. Saved in ViceMenu.ini.	يقذفك أعلى وأبعد بكثير عند القفز. يُحفظ في ViceMenu.ini.
+Throws you straight up into the air.	يقذفك مباشرة إلى الأعلى في الهواء.
+Tilts the prop forward or back by the turn step.	يميل بالعنصر إلى الأمام أو إلى الخلف بمقدار خطوة الدوران.
+Traffic, people, police, trains, boats and gravity.	حركة المرور والناس والشرطة والقطارات والقوارب والجاذبية.
+Turns off Keep this weather and lets the game pick the weather again.	يوقف "الإبقاء على هذا الطقس" ويترك اللعبة تختار الطقس مجددًا.
+Turns on the lights of the vehicle you're in.	يشغّل إضاءة المركبة التي أنت فيها.
+Turns the prop left or right by the turn step.	يدير العنصر يسارًا أو يمينًا بمقدار خطوة الدوران.
+Turns the vehicle you're in back onto its wheels.	يعيد المركبة التي أنت فيها إلى وضع العجلات على الأرض.
+Unlocks the doors of the vehicle you're in.	يفتح أقفال أبواب المركبة التي أنت فيها.
+Vehicles by group. Pick one to spawn it in front of you.	المركبات حسب المجموعة. اختر واحدة لإنشائها أمامك.
+ViceHook and game build info, the Discord invite and a copy for bug reports.	معلومات إصدار ViceHook واللعبة، ودعوة Discord، ونسخة لتقارير الأخطاء.
+Weapons by group. Give one, or a whole group.	الأسلحة حسب المجموعة. أعطِ سلاحًا أو مجموعة كاملة.
+When you shoot a person while aiming, they die in one shot. Saved in ViceMenu.ini.	عند إطلاق النار على شخص أثناء التصويب، يموت بطلقة واحدة. يُحفظ في ViceMenu.ini.
+When you shoot while aiming, the target explodes. Saved in ViceMenu.ini.	عند إطلاق النار أثناء التصويب، ينفجر الهدف. يُحفظ في ViceMenu.ini.
+Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	مكان القائمة وشكلها. ملف ViceMenu.theme له الأولوية عليها.
+You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	لا يمكن إسقاطك أو رميك خارج مركبة. يُحفظ في ViceMenu.ini.
+You take no damage until you turn it off. Saved in ViceMenu.ini.	لا تتلقى أي ضرر حتى توقفه. يُحفظ في ViceMenu.ini.
+Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	مخزنك لا ينفد أبدًا، فلا تحتاج إلى إعادة التعبئة. يُحفظ في ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	اضغط Ctrl أو Shift أو Alt مع المفتاح، أو زرين من يد التحكم
+No hotkeys yet: on any option, %s sets one	لا توجد مفاتيح اختصار بعد: على أي خيار، %s يعيّن واحدًا
+On any option, %s sets its hotkey	على أي خيار، %s يعيّن مفتاح اختصاره
+Works	يعمل
+anywhere	في أي مكان
+in a vehicle	في مركبة
+on foot	سيرًا
+8 profiles at most: delete one first	حدّ أقصى 8 ملفات شخصية: احذف واحدًا أولًا
+Delete %s	حذف %s
+Every setting back to its default	كل الإعدادات إلى الافتراضي
+Everything off	إيقاف كل شيء
+Name this profile	سمِّ هذا الملف الشخصي
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	مجموعات مسمّاة من كل الإعدادات. احفظ واحدة ثم بدّل إليها فورًا، أو أوقف كل شيء.
+No profile %s	لا يوجد ملف شخصي %s
+No profiles yet	لا توجد ملفات شخصية بعد
+Profile %s deleted	حُذف الملف الشخصي %s
+Profile %s in use	الملف الشخصي %s قيد الاستخدام
+Profile %s saved	حُفظ الملف الشخصي %s
+Profiles	الملفات الشخصية
+Puts every saved setting back as it was at the first start, colours and layout too.	يعيد كل الإعدادات المحفوظة كما كانت عند أول تشغيل، بما في ذلك الألوان والتخطيط.
+Reset every setting	إعادة ضبط كل الإعدادات
+Save these settings as a profile (type a name)	احفظ هذه الإعدادات كملف شخصي (اكتب اسمًا)
+Save these settings to %s	احفظ هذه الإعدادات في %s
+Turn everything off	إيقاف كل شيء
+Turns off every saved toggle at once. Choices keep their values.	يوقف كل المفاتيح المحفوظة دفعة واحدة. الخيارات تبقى بقيمها.
+Use %s	استخدام %s
+The Time mod isn't running: ViceMenu > Lua mods says why	حزمة الوقت لا تعمل: ViceMenu > حزم Lua تذكر السبب
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s لا يحدد مستودع GitHub للتحقق منه (manifest.ini repo = owner/name)
+%s off: plugins reload	%s إيقاف: إعادة تحميل الإضافات
+%s on: plugins reload	%s تشغيل: إعادة تحميل الإضافات
+%s removed (it is in the Recycle Bin)	أُزيل %s (هو في سلة المحذوفات)
+%s: not removed (a file in use?)	%s: لم يُزل (ملف قيد الاستخدام؟)
+%s: not switched (a file in use?)	%s: لم يُبدَّل (ملف قيد الاستخدام؟)
+A Lua mod zip, or a package without game data	ملف zip لحزمة Lua، أو حزمة بلا بيانات اللعبة
+A package with game data: install.bat -Mod	حزمة ببيانات اللعبة: install.bat -Mod
+An install or a check is still running	ما زال تثبيت أو تحقق قيد التنفيذ
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	يسأل GitHub عن كل حزمة تذكر مستودعها في manifest.ini. لا يُسأل عن شيء حتى تختار هذا.
+Built into ViceMenu: it can be switched off, not removed	مدمج في ViceMenu: يمكن إيقافه ولا يمكن إزالته
+Built into ViceMenu: scripts\time holds what it saved	مدمج في ViceMenu: scripts\time يحتوي على ما حفظه
+Check for a newer version	التحقق من إصدار جديد
+Check for newer versions	التحقق من إصدارات جديدة
+Data mods (they change with the game closed)	حزم البيانات (لا تتغير إلا واللعبة مغلقة)
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	كل حزم Lua والإضافات: أوقف واحدة، أو شاهد إصدارها ووقتها لكل إطار، أو أزلها، أو ثبّت ملف zip.
+Install %s	تثبيت %s
+Install from a zip	التثبيت من ملف zip
+Installing...	جارٍ التثبيت...
+Its settings	إعداداتها
+Mods	الحزم
+No .zip in Downloads or beside ViceMenu.asi	لا يوجد ملف .zip في التنزيلات أو بجانب ViceMenu.asi
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	لا حزمة تذكر مستودع GitHub (manifest.ini repo = owner/name)
+Not loaded: Windows error %u (ViceHook.log)	غير محمّلة: خطأ Windows %u (ViceHook.log)
+On	تشغيل
+Open its page	افتح صفحتها
+Plugins (.asi)	الإضافات (.asi)
+Remove (to the Recycle Bin)	إزالة (إلى سلة المحذوفات)
+Time per frame: %.2f ms, at most %.2f ms	الوقت لكل إطار: %.2f ms، بحد أقصى %.2f ms
+Version %s	الإصدار %s
+ViceHook switched it off after its code faulted three times	أوقفها ViceHook بعد أن تعطّل كودها ثلاث مرات
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu نفسه: أزل ViceMenu.asi لإيقافه
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ملفات zip في التنزيلات وبجانب ViceMenu.asi. تُثبَّت هنا حزمة Lua أو حزمة بلا بيانات اللعبة.
+not loaded	غير محمّلة
+off	إيقاف
+on	تشغيل
+switched off by ViceHook	أوقفها ViceHook

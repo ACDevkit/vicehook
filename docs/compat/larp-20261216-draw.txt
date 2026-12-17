@@ -1,0 +1,48 @@
+larp (LarpCity) 3384f9f (built from source), 2026-12-16; ViceHook 0.11.0, the files of the v0.11.0 release draft (built by the release workflow from 5e6be39, attested); NVIDIA GPU, Windows 11
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[08:34:13.604] ViceHook 0.11.0 (release 5e6be39) in <mods>
+[08:34:14.952] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[08:34:14.952] natives bound: 6820
+[08:34:14.971] pattern pin: game+0x381A110
+[08:34:14.988] pattern unpin: game+0x205D410
+[08:34:15.002] pattern script_call: game+0x3DE1F10
+[08:34:15.016] pattern newobj: game+0x7CD470
+[08:34:15.029] pattern young_space: game+0xABCE178
+[08:34:15.029] pattern old_space: game+0xABCE1E8
+[08:34:15.057] pattern autosave_job: game+0x78B2680
+[08:34:15.158] tick on PLAYER_PED_ID at game+0x4504480
+[08:34:15.646] plugin ViceMenu.asi loaded
+[08:35:03.333] selftest: waiting for the player ped
+[08:35:03.333] selftest: player ped found, checking in 15 s
+[08:35:03.347] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[08:35:19.360] selftest: picture draw-1
+[08:35:20.359] selftest PASS: draw: drawTextFont, fonts 0 to 5 (drawn for 2 s)
+[08:35:21.357] selftest: picture draw-2
+[08:35:22.356] selftest PASS: draw: drawPoly, a blue star (drawn for 2 s)
+[08:35:23.357] selftest: picture draw-3
+[08:35:24.358] selftest PASS: draw: drawLine, an orange X and a white hairline (drawn for 2 s)
+[08:35:25.358] selftest: picture draw-4
+[08:35:26.357] selftest PASS: draw: beginMask and endMask, a white panel fading in from the left (drawn for 2 s)
+[08:35:27.357] selftest: picture draw-5
+[08:35:28.356] selftest PASS: draw: drawImageAdd, a red glow on a dark panel (drawn for 2 s)
+[08:35:29.356] selftest: picture draw-6
+[08:35:30.356] selftest PASS: draw: preloadTextures and releaseTexture, the white picture (drawn for 2 s)
+[08:35:30.357] selftest: done (part): 6 PASS, 0 FAIL; ViceHook 0.11.0 release 5e6be39; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[08:35:30.357] ViceMenu: ViceHook 0.11.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

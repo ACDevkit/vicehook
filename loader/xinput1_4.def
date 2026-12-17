@@ -1,13 +1,15 @@
-; The system xinput1_4.dll's exports, with its ordinals, handed on by loader/xinput1_4.cpp.
+; The system xinput1_4.dll's exports, handed on by loader/xinput1_4.cpp. The named ones keep the system DLL's ordinals
+; (dumpbin /exports C:\Windows\System32\xinput1_4.dll on Windows 11), so one asked for by number is the right one.
+; Of its unnamed ones only 100-104 and 108 are here; 109 is not known.
 LIBRARY xinput1_4
 EXPORTS
-    XInputEnable                  = vhXInputEnable                  @2
-    XInputGetAudioDeviceIds       = vhXInputGetAudioDeviceIds       @3
-    XInputGetBatteryInformation   = vhXInputGetBatteryInformation   @4
-    XInputGetCapabilities         = vhXInputGetCapabilities         @5
-    XInputGetKeystroke            = vhXInputGetKeystroke            @6
-    XInputGetState                = vhXInputGetState                @7
-    XInputSetState                = vhXInputSetState                @8
+    XInputGetState                = vhXInputGetState                @2
+    XInputSetState                = vhXInputSetState                @3
+    XInputGetCapabilities         = vhXInputGetCapabilities         @4
+    XInputEnable                  = vhXInputEnable                  @5
+    XInputGetBatteryInformation   = vhXInputGetBatteryInformation   @7
+    XInputGetKeystroke            = vhXInputGetKeystroke            @8
+    XInputGetAudioDeviceIds       = vhXInputGetAudioDeviceIds       @10
     XInputGetStateEx              = vhXInputGetStateEx              @100 NONAME
     XInputWaitForGuideButton      = vhXInputWaitForGuideButton      @101 NONAME
     XInputCancelGuideButtonWait   = vhXInputCancelGuideButtonWait   @102 NONAME

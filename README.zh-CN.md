@@ -25,9 +25,10 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 - **ViceMenu：**完整的模组菜单。可生成 325 辆载具、约 13,500 个道具和约 1,000 个行人，给予武器，更换玩家模型，
   传送到命名地点和已保存的位置，改装和喷漆，车库，并可为任意菜单项设置快捷键。支持键盘（有无小键盘均可）和
   Xbox 手柄，提供英文和简体中文。
-- **Lua 模组：**把一个文件夹放进 `scripts\`，ViceMenu 就会在沙盒中运行它，并在菜单里显示它自己的页面
+- **Lua 模组：**把一个文件夹放进 `scripts\`，ViceMenu 就会在沙盒中运行它，并在菜单里显示它自己的页面，
+  还能在屏幕上画方框、线条、图形、文字和自己文件夹里的图片，读取按键、手柄和鼠标，使用定时器，并通过事件响应游戏（玩家死亡、上车、通缉等级、任务开始）和与其他模组及插件通信（0.12.0）
   （[docs/lua-api.md](docs/lua-api.md)，英文）。发布页上的 Garage 就是一个例子。
-- **插件：**用 C++ 编写的 `.asi` 文件，思路与 Script Hook V 相同：注册脚本，用 `WAIT` 循环，调用游戏的原生函数。
+- **插件：**用 C++ 编写的 `.asi` 文件，思路与 Script Hook V 相同：注册脚本，用 `WAIT` 循环，调用游戏的原生函数；0.12.0 起还有与 Lua 模组共用的事件总线（`eventSubscribe`、`eventEmit`）。
   可从 [插件模板](https://github.com/0x000NULL/vicehook-plugin-template) 或 [Lua 模板](https://github.com/0x000NULL/vicehook-lua-template) 开始。
 - **面向研究者：**游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
 
@@ -36,7 +37,7 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 **仅限离线故事模式；这里没有任何东西会触及在线游戏。**
 
 **官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像
-[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。
+[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件（见[校验下载的文件](#校验下载的文件)）。
 其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。模组作者请看
 [Shipping ViceHook with your mod](docs/SHIPPING.md)（英文；摘要见下文“开发者部分”）。
 
@@ -87,6 +88,8 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
    DLL；ViceHook 再加载它旁边的 `.asi` 文件。
 3. 像平常一样启动游戏。在游戏中按 **F4**。
 
+在 Linux 上，用 `sh install.sh` 代替第 2 步的 `install.bat`（自 0.12.0 起）。它会找到 Wine 和 Proton 的前缀（Steam、Lutris、Heroic、Bottles、umu）。详见 [docs/INSTALL.md](docs/INSTALL.md)。
+
 卸载时删除这两个文件即可（如果文件夹里还有别的模组要用 `ViceHook.dll`，就保留它）。ViceHook 会在同一文件夹中写出
 `ViceHook.log`：
 如果有什么不正常，先看这个文件。
@@ -103,8 +106,12 @@ ViceHook 适用于所有 Xbox 兼容层：VIctory 及其分支、darner，以及
 | foxhound 及其他 VIctory 分支 | `%LOCALAPPDATA%\victory\mods` |
 | darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` |
 | larp（LarpCity） | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` |
-| GIMZZY 的 larp 版本和 Nerr（larp 的版本） | 与 larp 相同 |
+| GIMZZY 的 larp 版本 | `<larp folder>\mods` 或 `<larp.exe folder>\mods`，并在 `larp.exe` 旁放 ViceHook 加载器：这个版本自己不加载模组 |
+| Nerr（larp 的版本） | 与 larp 相同，但只在 Nerr 的 **Load local DLL and ASI mods** 打开时加载（`LARP_LOAD_MODS=1`，默认关闭；勾选 ASI 或 DLL 模组时，它的 Mods 页面会打开此项） |
 | [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 |
+
+可选的 ViceHook 加载器（`xinput1_4.dll`，发布页上单独的文件）只用于自己不加载模组的层，目前是 GIMZZY 的 larp 版本：
+放置和移除方法见 [loader/LOADER.md](loader/LOADER.md)。
 
 larp 会自己加载其 mods 文件夹中的每个 `.dll` 和 `.asi`，但会把 `ViceHook.dll` 旁边的 `.asi` 文件留给
 ViceHook 加载，因此它们只加载一次。在这项改动之前的 larp 版本会把它们加载两次。
@@ -119,6 +126,30 @@ VODKA 与 larp 一样加载模组（`ViceHook.dll` 旁边的 `.asi` 文件留给
 
 在 darner 下，**Gamepad** 输入模式的 Sony 回退和 **DualSense (Native)** 直接读取手柄，而不是通过 XInput：
 ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键盘可用。darner 用 F1 打开它自己的设置菜单。
+
+### 校验下载的文件
+
+每个发布 zip 旁边都有 `.sha256`：在 PowerShell 中运行 `Get-FileHash ViceHook-X.Y.Z-windows-x64.zip`（或
+`certutil -hashfile <zip> SHA256`），输出的哈希必须相同。发布页面还给出 `bin\ViceHook.dll` 和 `bin\ViceMenu.asi`
+的 SHA-256。0.10.0 之后的版本由 GitHub Actions 从该版本的标签构建，每个文件都有证明（attestation）：用
+[GitHub CLI](https://cli.github.com/) 运行
+
+```
+gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
+```
+
+即可确认该文件由本仓库的发布工作流构建。单独的 `ViceHook.dll` 和 `ViceMenu.asi`（例如其他模组附带的）也可以这样校验。
+
+### 杀毒软件报警怎么办
+
+ViceHook 做的一些事情恶意软件也会做，所以即使是真正的文件，杀毒软件也可能报警：它会修改正在运行的游戏的代码（挂钩游戏的一些函数，
+以及按键和手柄的读取 `GetAsyncKeyState`、XInput），会把 mods 文件夹里的每个 `.asi` 加载进游戏，文件还没有代码签名，
+`install.bat` 用 `-ExecutionPolicy Bypass` 启动 PowerShell（否则 Windows 会阻止未签名的脚本）。
+
+1. 先按上面的方法校验文件。SHA-256 或证明对不上，就删掉它：那不是我发布的文件。
+2. 对得上，就是误报。只为这个文件或 mods 文件夹添加排除项，不要排除整个磁盘，也不要关闭杀毒软件。
+3. 请向杀毒软件报告误报。Microsoft Defender 的地址是 <https://www.microsoft.com/wdsi/filesubmission>。然后在这里开一个
+   issue，写上检测名称，方便其他人查到。
 
 ## ViceMenu
 
@@ -278,7 +309,8 @@ F13=Go to Home           ; 名为 Home 的保存位置
 ### 语言
 
 ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则显示英文（可在“其他”→“语言”中或用 `language=` 修改）。
-[menu/lang_zh.h](menu/lang_zh.h) 中的中文文本是机器翻译的：欢迎母语者指正。YorangSama 的
+[lang/zh-CN.txt](lang/zh-CN.txt) 中的中文文本是机器翻译的：欢迎母语者指正。ViceMenu 还有其他 11 种语言（都在 [lang/](lang) 中），
+把语言文件放进 ViceMenu.asi 旁边的 `ViceMenu-lang` 文件夹即可添加新语言，无需重新编译。YorangSama 的
 [vicehook-zh](https://github.com/YorangSama/vicehook-zh) 分支有自己的翻译。模型、颜色、武器和轮毂名称保持游戏中的
 英文名称；日志保持英文。
 
@@ -373,6 +405,8 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 - **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文；在发布 zip 中位于根目录：`lua-api.md`）。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
+同时带有插件或修改过的游戏数据的模组可以打成一个包（zip），`install.bat -Mod` 同样可以安装，`install.bat -RemoveMod <id>`
+可以移除。制作方法见 [docs/PACKAGE.md](docs/PACKAGE.md)（英文）。
 
 编写模组请从 [template-lua/](template-lua/)（GitHub 模板仓库 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)）开始，它自带针对模拟游戏的离线测试。
 
@@ -453,6 +487,10 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。插件也可以用
   `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
   `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
+- [导出列表](sdk/abi/exports.txt)：每个导出及其首次出现的版本。列出的导出永远不会被删除或更改，CI 会检查这一点。
+  `main.h` 也是纯 C 头文件，Rust、Zig 或 C# 绑定可以直接读取。`getHookFeature(name)` 说明某个导出在当前游戏中能否工作，
+  而不只是它是否存在。
+  一致性插件（[sdk/conformance/README.md](sdk/conformance/README.md)）在游戏中按这个列表检查任何 ViceHook.dll。
 - [Writing plugins](docs/PLUGINS.md)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
   C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
   zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库
@@ -470,7 +508,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `getGameBuildName`、`gameStoryKnown`（游戏版本的名称，例如 `Xbox Series 1.0.2.1`，ViceHook 不认识的版本为空；以及
   ViceHook 是否认识该版本的剧情程序，即 flow 命令和剧情现金，自 0.9.1 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起），以及
   `getHookBuild`（本构建的版本和提交，例如 `0.9.1 release 1a2b3c4`：`release` 表示由 `tools/release.ps1` 构建，其他构建为
-  `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
+  `dev`；能证明文件是官方的只有发布页上的 SHA-256 或文件的证明（见[校验下载的文件](#校验下载的文件)），自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
   `getHookKey`、`setHookKey`（ViceHook 自己的两个按键，写入 `ViceHook.ini`）、`requestPluginReload`（同
   `pluginsReload`）、`setPerfLog`（每 10 秒把游戏线程的耗时写入 `ViceHook.log`）和 `gameInView`（游戏在前台时，或另一程序在前台但游戏画面未被遮挡时为
   TRUE），均自 0.9.1 起。自 0.10.0 起（较旧的版本请用 `GetProcAddress` 查找）新增：`mapMarkerAdd`、`mapMarkerAddForEntity`、`mapMarkerMove`、`mapMarkerRemove`、`mapMarkerName`（插件自己的地图标记，可用游戏已有的文本标签作名称，放在某个位置或跟随某个实体；`style` 决定外观，如 `VH_MARKER_FRIENDLY` 是蓝点；重新加载插件时会移除）、`getTextWidth`（`drawText` 画出的文字宽度）、
@@ -481,11 +519,19 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `phoneAppShown`（在游戏内手机主屏幕上、游戏自带应用之后添加插件自己的图标，最多六个；游戏会让它获得焦点并在
   `ITEM_FOCUSED` 中报告其 id，但不会显示名称，选中后也不会打开任何东西：名称和图标背后的界面需要一个 UI 模组，
   由 vicerpf 的模组加载器加载布局文件；[examples/phone-app/](examples/phone-app/) 是完整的例子：插件加图标，
-  脚本用你自己的游戏文件生成 UI 模组）。该节还说明了
+  脚本用你自己的游戏文件生成 UI 模组）。自 0.11.0 起新增的绘制函数：
+  `drawTextFont`（用另一种字体画 `drawText`：0 Segoe UI SemiBold、1 Impact、2-4 Bahnschrift、5 Georgia）、
+  `drawPoly`（3 到 64 个点的填充多边形，奇偶规则）、`drawLine`（平头直线，宽度为窗口高度的比例，0 为细线）、`beginMask`、
+  `endMask`（其间画的内容只在拉伸到整个窗口的不透明度网格允许处显示，最大 512 x 512，可嵌套）、`drawImageAdd`（把图片的光
+  叠加到下面已画的内容上，如发光效果；遮罩内不画），均只能在脚本线程调用；`preloadTextures`、`releaseTexture`（在工作线程上
+  预先解码纹理，最多 64 个排队；释放一个纹理，其 id 仍有效，再画时重新解码），任何线程均可；以及
+  `scriptRegisterAdditionalThread`（同一模块的另一个脚本，在自己的纤程中运行，Script Hook V 的名称；`scriptUnregister`
+  会结束全部）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](docs/PLUGINS.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
 - [Shipping ViceHook with your mod](docs/SHIPPING.md)：ViceHook 是 MIT 许可，模组可以附带它。
+- [docs/LAUNCHERS.md](docs/LAUNCHERS.md)（英文）：自 0.12.0 起，每个发布都有 `vicehook-bundle.json`，供启动器使用。
   一个 mods 文件夹里只有一个 `ViceHook.dll`，供其中所有插件使用，所以附带的方式决定了别的模组能否继续运行。Lua 模组
   不需要这些：只发布自己的 `scripts\<mod>\` 文件夹。最好不附带：写明需要哪个 ViceHook（例如“ViceHook 0.9.0 或更新”），
   并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`
@@ -519,8 +565,11 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `tools/langcheck.py`，用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
   自己的测试，以及 `tests\installtest.ps1`：像 `install.bat` 那样用 Windows PowerShell 5.1 在虚构的 mods 文件夹上运行
   安装程序，并用替身代替其他项目的 `ViceHook.dll`），CI 在每次推送时运行它们，并构建 `template/`。
-  `pwsh tools/release.ps1 X.Y.Z` 构建、测试并打包发布版本，每次都会检查仓库根目录中每个较旧的发布 zip 的两个 `bin`
-  文件的 SHA-256 都在 `installer/install.ps1` 的表中，并检查两个模板与 SDK 和 Garage 的副本一致；`-Publish` 还会把
+  发布版本由发布工作流（`.github/workflows/release.yml`）从标签 `vX.Y.Z` 构建：它运行 `tools/release.ps1 X.Y.Z`
+  构建、测试并打包，为每个文件生成证明，并创建草稿发布；在电脑上运行 `pwsh tools/release.ps1 X.Y.Z` 是同样的演练，其文件
+  从不发布。每次运行都会检查每个已发布版本的两个 `bin` 文件都在 `installer/install.ps1` 的表中（自 0.9.1 起按发布页上的
+  SHA-256），并检查两个模板与 SDK 和 Garage 的副本一致。`-Publish` 推送标签，等待工作流，下载草稿的文件并检查每个文件的
+  证明和 `.sha256`；这些文件在游戏中测试过后，`-Finish` 发布草稿，把两个 SHA-256 加入 main 上的 `installer/install.ps1`，并把
   `template/` 和 `template-lua/` 推送到它们的模板仓库
   [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) 和
   [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)（每个版本一次提交）。模板的原件在
@@ -533,6 +582,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 
 同一作者：
 
+- [GTA 6 模组工具总览](https://projects.ethanaldrich.net/gta6-modding/)（英文）：每个工具做什么，以及各兼容层的安装指南。
 - [vicerpf](https://github.com/0x000NULL/vicerpf)：类似 OpenIV 的 GTA VI RPF9 归档工具：列出、提取、搜索、挂载、转换和重新打包。[项目页面](https://projects.ethanaldrich.net/vicerpf/)
 - [GTA VI 存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/)：在浏览器中编辑 GTA VI 故事模式存档，无需安装。
 - 格式解析（英文）：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（GTA VI 的原生函数和脚本虚拟机）、[RPF9 归档](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html)、[存档文件](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
@@ -542,7 +592,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 ## 致谢
 
 - ACDevkit：darner 支持（#3）；读取 larp 的 SDL 3 手柄和 `getPadState`（#6，并入 0.6.0）；从 Kerosene 的 ViceHook
-  构建移植的 `getHookKey`、`setHookKey`、`requestPluginReload`、`setPerfLog` 和 `ViceHook.ini` 格式（0.9.1）。
+  构建移植的 `getHookKey`、`setHookKey`、`requestPluginReload`、`setPerfLog` 和 `ViceHook.ini` 格式（0.9.1）；可选的 `xinput1_4.dll` 加载器（0.11.0）。
 - Cosatal（Leonida Undead）：`ViceHookOnLoad` 的名称和调用时机（ssyst3mfr/leonida-undead#4，0.9.1）。
 - Woovie：在 Direct2D 没有 DC 目标时以软件绘制，用于 Wine（#8，并入 0.6.0）。
 - ACDevkit（Kerosene 的 ViceHook 构建）：覆盖层窗口不再以游戏窗口为所有者（游戏不再因此显示为“未响应”变灰）；覆盖前台的

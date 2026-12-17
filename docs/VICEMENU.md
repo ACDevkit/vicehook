@@ -25,6 +25,45 @@ While the menu is open, the pad's d-pad, A and B don't reach the game. The stick
 pads, which VIctory reads through XInput. Under larp it works for every pad larp reads through SDL 3. It doesn't
 work for PlayStation or other HID pads under VIctory.
 
+Under the menu, a line or two says what the selected option does. The key hints below it name the pad's buttons
+too. When the last pad used is a PlayStation pad under larp, they show its buttons (✕, ○, △). A NEW badge marks an
+option added in the last release. EXPERIMENTAL marks one that can still go wrong in a story, such as the flow and
+mission tools or Change model.
+
+## The look
+
+Misc has the accent colour (Pink, Orange, Teal, Green, Purple, Red) and the layout: Left, Right, Centre, Compact (more
+rows, smaller) or Sidebar (full height at the left edge).
+
+For your own colours, a banner picture or another font, put a `ViceMenu.theme` file beside `ViceMenu.asi`. ViceMenu
+reads it again a second or two after you save it, so you see a change without restarting. While it is there, it
+wins over Misc's accent and layout. Delete it to go back.
+
+```
+; ViceMenu.theme: key = value. Colours are RRGGBB or 0xRRGGBBAA.
+accent = 3EC4B6
+header = 0x0F2224F5
+panel = 0x0E1118E8
+text = F2F2F7
+dim = 9AA0B4
+on = 2EE6D6
+on_accent = 0E1118
+layout = Sidebar
+font = 2
+banner = banner.png
+```
+
+`font` is 0 Segoe UI SemiBold, 1 Impact, 2 to 4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5
+Georgia. `banner` is a picture beside `ViceMenu.asi` that fills the header instead of the word VICEMENU. A line it
+doesn't know, or a bad value, is skipped and counted in ViceHook.log.
+
+## The mouse
+
+With the menu open, the mouse works on it too. The row under the cursor is highlighted, and a click uses it. On a
+choice a click moves to the next option, and dragging left or right moves through them. The wheel scrolls, and a
+right click goes back. Clicks and the wheel over the menu don't reach the game. The search page and the name page
+take typing from the keyboard as before.
+
 ## Keys page
 
 The Keys page is on the main page. It was added in 0.7.0. It lists every menu key with its two keys. Select one and
@@ -42,16 +81,33 @@ d-pad right still opens the menu. "Put the menu keys back to the defaults" reset
 
 ## Hotkeys
 
-Any toggle or action can have a hotkey that works while the menu is closed. For example god mode on Page Up, "Repair
-and clean" on Page Down, or a spawn on F13.
+Any option can have a hotkey that works while the menu is closed. For example god mode on Page Up, "Repair and
+clean" on Ctrl+R, a spawn on F13, or the Teleport page on LB+Y.
 
 1. Select the item.
 2. Press Num / (or Home).
-3. Press the key.
+3. Press the key. Hold Ctrl, Shift or Alt with it for a key combination. On a pad, hold two or more buttons together,
+   such as LB and A.
 
-Delete removes the item's hotkey and Esc cancels. After that the item shows its key, like `[Page Up]`. A hotkey does
-the same as selecting the item in the menu. It turns a toggle on or off, with a notice, or it runs the action. Keys
-that are already menu keys or another item's hotkey are refused.
+Delete removes the item's hotkey and Esc cancels (B on the pad). After that the item shows its keys, like
+`[Page Up]` or `[Ctrl+R]`. A hotkey does the same as selecting the item in the menu. It turns a toggle on or off, with
+a notice, runs an action, moves a choice to its next option, or opens the menu on a page. Keys that are already menu
+keys or another item's hotkey are refused. Ctrl+Up is free even though Up is a menu key. RB + d-pad right opens the
+menu, so a pad combo can't hold both.
+
+A plain key still works while you hold Shift, so F5 works while you sprint. Ctrl+F5 is its own hotkey when you set one.
+
+Keys → Hotkeys lists the hotkeys. Under each one, Works sets where it works: anywhere, on foot or in a vehicle. Two
+hotkeys can share keys when one works on foot and the other in a vehicle. In ViceMenu.ini they look like this:
+
+```ini
+[hotkeys]
+F5=God mode
+CTRL+R=Repair and clean
+CTRL+F6 ON FOOT=Super jump
+CTRL+F6 IN VEHICLE=Flip upright
+PAD LB+Y=Teleport (page)
+```
 
 While the menu is open, hotkeys don't fire and their keys go to the game. While it's closed, the game and your layer
 also get the key. So pick a key nothing else uses.
@@ -62,8 +118,8 @@ plugins and its `` ` `` opens the console, unless [`ViceHook.ini`](INSTALL.md#vi
 
 Keys that are free: Page Up, Page Down, and F13 to F24 on keyboards that have them.
 
-Keys → Hotkeys lists the hotkeys. Select one to remove it. The garage's entries and the missions on offer can't have
-a hotkey, because those pages change as you use them.
+Select a hotkey on Keys → Hotkeys to remove it. The garage's entries and the missions on offer can't have a hotkey,
+because those pages change as you use them.
 
 ## About
 
@@ -107,7 +163,8 @@ out of the model like it normally would.
 
 A save made as a model might load as the other lead. So since 0.9.1 the game's autosave waits while you're a model.
 ViceMenu takes you back to your own character first, and then the game saves. If you're in a vehicle, that happens
-once you get out. A save from the pause menu isn't held. So go back before you save there.
+once you get out. Then you're the model again a couple of seconds after the save is written (#72). A save from
+the pause menu isn't held. So go back before you save there.
 
 ### Weapons
 
@@ -146,16 +203,29 @@ It has every base vehicle (325, by class), props (about 13,500, by category and 
 ambient, service, gangs, story characters and the two leads). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
 
-Search goes across all of them. Type part of a name (letters, digits, `-` for `_`). Words separated by a space all
-have to match. You get up to 200 results.
+Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,
+`-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle invisible`
+finds Invisible vehicle on the Vehicle page, not Invisible on the Player page. Options come first, with their page in brackets, and they work right there: a toggle
+switches, a choice changes. The English name of an option finds it in any language. You get up to 200 results.
 
 Num * or Y on any spawn entry adds it to Favourites or removes it. A favourite is marked with `*`. Recently spawned
 has the last 20.
 
+Num * or Y on an option (a toggle, an action or a choice) makes it a favourite too. Favourites is the first line of
+the main page, so it is a quick menu: your favourite options at the top, working right there, then your favourite
+spawns. They are kept in ViceMenu.ini's `[favourites]`. An option that is gone (a Lua mod you removed) is left out.
+
 ### Previews
 
-Optional preview pictures show next to the highlighted vehicle or prop. They also show next to the highlighted
-item in Give weapons. Put a `VicePreviews` folder next to `ViceMenu.asi` in the mods folder. Put
+In Vehicle → Looks → Rims, open a letter and highlight a rim to see it before applying it.
+ViceMenu also shows pictures for vehicles, props and entries in Give weapons. It uses the
+game's own pictures where available. The overlay reads them from `data/ttdb/ui/ttdb_ui.ttpf` on demand.
+The current catalog has built-in pictures for all 475 rims, 278 vehicles, 26 props and 113 inventory entries on
+game build 1.0.2.1. These previews need no download and write no pictures to disk. Use the matching ViceHook.dll and ViceMenu.asi.
+If the game is in a separate folder and the overlay cannot find it, set the `VICEHOOK_GAME_DIR`
+environment variable to the game folder before starting the launcher.
+
+For vehicles, props and inventory entries without pictures, you can still put a `VicePreviews` folder beside `ViceMenu.asi`. Put
 `vehicles/<model>.webp`, `props/<model>.webp` or `weapons/<key>.webp` in it.
 
 Model names come from the spawn list. Item keys are the eight lowercase hexadecimal digits in `menu/weaponlist.h`,
@@ -163,7 +233,7 @@ without `0x`. A 400 × 225 image works well. WebP needs a compatible Windows ima
 WebP file isn't there. If an image is missing, the menu looks the way it did before. Garage shows the base model.
 Restart the game after changing the files.
 
-The images aren't part of ViceHook. afkarxyz made a pack,
+The optional files are available in a pack by afkarxyz,
 [VicePreviews.zip](https://github.com/afkarxyz/vicehook/releases/tag/VicePreviews) (121 MB), with 13,948 of them
 (every vehicle, prop and weapon). Unzip it into the mods folder.
 
@@ -210,17 +280,24 @@ Landmarks: 149 places by name. They're the start points of the story's missions,
 
 ### Time, Weather, World, Misc
 
-- Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion).
+- Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion). Since 0.12.0 this page is a Lua mod built into
+  ViceMenu (Lua mods lists it as Time). It keeps its three settings in `scripts\time\store.json`, and moves them there
+  from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
 - Weather: eleven weather types, keep the weather, back to normal, rain, wind speed.
 - World: traffic and pedestrian density, no random police / trains / boats, pedestrians flee, gravity, clear the
   area, explosion ahead.
 - Misc: show position, speedometer, clear screen effects, next radio track, stop camera shake, log position, language
   (automatic, English, Simplified Chinese), check for a new version at start.
 
+### Plugins
+
+Added in 0.12.0. The pages C++ plugins add with ViceHook's menu functions (`menuPageAdd`), each with its items.
+A page goes when its plugin is reloaded.
+
 ### Lua mods
 
 Added in 0.9.0. It lists the mods in `scripts\` next to ViceMenu.asi, each with its pages. It also has Reload Lua
-mods. See [Lua mods in the README](../README.md#lua-mods).
+mods, and since 0.12.0 Time per frame, which shows how long each mod takes a frame. See [Lua mods in the README](../README.md#lua-mods).
 
 ## Settings (ViceMenu.ini)
 
@@ -266,6 +343,9 @@ F13=Go to Home           ; a saved position named Home
 [teleports]              ; since 0.8.0: N=x y z heading name, in order; no limit
 1=-2349.900 -5538.300 6.950 1.571 Home   ; heading in radians, as the game gives it
 2=-2950.000 -6374.394 3.631 0.000 Lab Fees parking
+[profile: Driving]       ; since 0.12.0: a profile, with [menu]'s keys
+god=0
+vehGod=1
 ```
 
 The `;` notes in that example are only there for reading. In the real file a comment has to be a whole line starting
@@ -276,11 +356,63 @@ defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works too
 `p1`..`p3` become the saved positions "Position 1".."Position 3". Its hotkeys on "Go to position N" and "Save
 position N" move to those positions and to "Save this position now".
 
+## Mods
+
+Main → Mods lists every Lua mod and every .asi plugin, each with its time per frame or its state. Select one for its
+page:
+
+- **On** switches it off or on without leaving the game. A Lua mod switched off stays off (ViceMenu.ini `[mods]
+  off=`), and the Lua mods load again. A plugin is renamed to `<name>.asi.off`, the name install.bat also keeps off,
+  and the plugins reload. That reloads ViceMenu too.
+- Its version, its time per frame, and why it stopped when it did.
+- **Open its page** and **Its settings** for a Lua mod.
+- **Check for a newer version**, for a mod whose manifest.ini names its GitHub repo (`repo = owner/name`). Nothing is
+  asked until you pick it. Then it's one request to GitHub, as ViceHook's own update check.
+- **Remove** puts the mod's folder or the .asi in the Recycle Bin, so you can get it back.
+
+**Install from a zip** lists the zips in your Downloads folder and beside ViceMenu.asi, newest first. Select one to
+install it. ViceMenu checks every file in it first, with the same rules as install.bat. Then Windows' tar.exe takes it
+apart. A Lua mod goes to `scripts\<id>\` (files the mod saved there are kept). A package's plugins go beside
+ViceMenu.asi, and a file they replace is backed up in `ViceHook-backup` next to the mods folder. A package also gets
+its record in `ViceHook-mods\<id>.json`, so `install.bat -RemoveMod <id>` takes it out again.
+
+A package with game data (a `data/` folder) is not installed here. vicerpf rebuilds the game's files for it, and it
+can't do that while the game has them open. Use `install.bat -Mod` with the game closed. Data mods put here by
+install.bat are listed at the bottom of Mods.
+
+## Profiles
+
+Misc → Profiles keeps named sets of every setting: each toggle and choice that ViceMenu.ini keeps, the accent and
+the layout too. Up to 8.
+
+1. Set things up the way you want them.
+2. Select "Save these settings as a profile" and type a name, such as Driving.
+3. Later, select "Use Driving". Every setting changes at once, as if you'd set each one in the menu.
+
+"Save these settings to Driving" updates it. "Turn everything off" turns off every saved toggle. Choices keep their
+values. "Reset every setting" puts every saved setting back to how a first start has it. "Use Driving" can have a
+hotkey like any other option.
+
 ## Language
 
-ViceMenu follows the Windows display language. It's Simplified Chinese if Windows is in Chinese, and English
-otherwise. Misc → Language or `language=` changes it. The Chinese texts in [menu/lang_zh.h](../menu/lang_zh.h) are
-machine-made. Corrections from native speakers are welcome. YorangSama's
+ViceMenu follows the Windows display language, and Misc → Language or `language=` changes it. It has English,
+Arabic, Chinese (Simplified and Traditional), French, German, Japanese, Korean, Polish, Portuguese (Brazil),
+Russian, Spanish and Turkish. Every language but English is machine-made, and says so in the Language list.
+Corrections from native speakers are welcome: each language is one file in [lang/](../lang), the English text, a
+tab and the translation on each line.
+
+To add a language, or to change one, put its file in a `ViceMenu-lang` folder beside `ViceMenu.asi`. ViceMenu reads
+that folder when the game starts, so no rebuild is needed. A file there with the code of a built-in language
+replaces it. Its first lines name it:
+
+```
+# language: Nederlands
+# code: nl
+# machine-made: no
+Player	Speler
+```
+
+`python tools/langcheck.py --list` prints every English text to translate. YorangSama's
 [vicehook-zh](https://github.com/YorangSama/vicehook-zh) fork has its own translation. Model and colour names stay
 the way the game names them. Log lines stay in English.
 
