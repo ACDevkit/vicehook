@@ -175,8 +175,9 @@ Then `\\.\pipe\ViceHook` takes console lines, one per line, and answers each wit
 {"ok":true,"lines":["PLAYER_PED_ID() -> entity  [verified-medium]","1 found"]}
 ```
 
-`ok` is false when a line the command printed was an error. Each line runs on the script thread, as if typed into
-the console, so `reload`, native calls and `flow` all work. Only programs of your own Windows user on this PC can
+`ok` is false when a line the command printed was an error. Each line runs in the console's own script, as if typed
+into the console, the console open or closed, so `reload`, native calls and `flow` all work. Before 0.15.0 the lines
+ran outside any script, and native calls through the pipe were refused. Only programs of your own Windows user on this PC can
 connect; the pipe refuses other users and other computers. From PowerShell:
 
 ```powershell
@@ -184,3 +185,21 @@ $p = New-Object IO.Pipes.NamedPipeClientStream '.', 'ViceHook', 'InOut'
 $p.Connect(2000); $w = New-Object IO.StreamWriter $p; $r = New-Object IO.StreamReader $p
 $w.WriteLine('reload'); $w.Flush(); $r.ReadLine()
 ```
+
+### Checking a plugin in a running game
+
+`tools/live.py` uses the pipe to check a plugin without starting the game again. Start the game once with the pipe on
+and a test plugin whose word file says `hold` (`ViceHookTest.selftest` or `ViceMenu.selftest`). Then, after each
+build:
+
+```
+python tools/live.py run <mods folder> pipe --asi build\Release\ViceHookTest.asi
+```
+
+It copies the plugin in, writes the part's word to the word file, sends `reload`, and reads the part's `selftest`
+lines from `ViceHook.log` until it says done. It answers what the part asks for on the way: overlay and frame
+pictures through the pipe, window pictures with PrintWindow, key presses and pipe lines. Then it puts `hold` back.
+It exits 0 when the part passed. Plugins load from copies, so the file in the mods folder can be overwritten while the
+game runs. A changed `ViceHook.dll` still needs a restart.
+
+`python tools/live.py pipe GET_ENTITY_COORDS me false` sends one line and prints the answer.

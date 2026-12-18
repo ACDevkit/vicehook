@@ -883,6 +883,7 @@ void runFile() {
 void consoleMain() {
     print("ViceHook console: type help. Calls and results also go to ViceConsole.log.", kDim);
     for (;;) {
+        pipeRun();  // the control pipe's lines, in this script so natives work: the console open or not
         runFile();
         if (g_open) {
             repeatKeys();

@@ -35,14 +35,25 @@ jobs:
         run: build\Release\shvitest.exe build\Release\shvistub.asi
       - name: presenttest
         run: build\Release\presenttest.exe
+      - name: hidpadtest
+        run: build\Release\hidpadtest.exe
       - name: loadergen selftest
         run: python tools/loadergen.py selftest
       - name: shotcheck selftest
         run: python tools/shotcheck.py selftest
       - name: runsummary selftest
         run: python tools/runsummary.py selftest
+      - name: live selftest
+        run: python tools/live.py selftest
       - name: previews selftest
         run: python tools/previews.py selftest
+      - name: cliplist selftest
+        run: python tools/cliplist.py selftest
+      # The site's API reference: every export and every vh function has a page with a description.
+      - name: apidocs
+        run: |
+          python tools/apidocs.py selftest
+          python tools/apidocs.py check
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.
@@ -50,6 +61,8 @@ jobs:
         run: build\Release\crashtest.exe build\Release\testplugin.asi
       - name: dirtytest
         run: build\Release\dirtytest.exe
+      - name: animtest
+        run: build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf
       - name: settingstest
         run: build\Release\settingstest.exe
       - name: picturetest

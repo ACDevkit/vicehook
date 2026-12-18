@@ -174,6 +174,8 @@ public:
     bool keyPressed(int vk) const { return vk > 0 && vk < 256 && pressed_[vk]; }
     // An event from the bus (or vh.emit without one), for vh.on handlers in the next frame.
     void event(const std::string& name, const std::string& json);
+    // A running mod has a vh.on handler for NAME, or for "*".
+    bool wantsEvent(const std::string& name) const;
     void frame();                         // events and keys since the last frame, timers, then every vh.on_frame
     // Reloads one mod from its files. While its last version runs, an edit that fails to load is dropped and that
     // version keeps running (false). Called by frame() when a mod's .lua files change (checked twice a second).

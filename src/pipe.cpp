@@ -1,6 +1,7 @@
 // The control pipe (docs/CONSOLE.md "Control pipe"): off unless ViceHook.ini has [pipe] on = 1. Then
 // \\.\pipe\ViceHook takes console lines, one per line, from programs of the same Windows user on this PC (an editor, a
-// macro pad, a script), runs each on the script thread as if typed into ViceHook's console ("pad" and "key" at once,
+// macro pad, a script), runs each in the console's script as if typed into ViceHook's console, so natives work, the
+// console open or not ("pad" and "key" at once,
 // on the pipe's thread, as they only set input), and answers each with one
 // line of JSON: {"ok":true,"lines":["..."]}. ok is false when a line it printed was an error.
 #include <windows.h>
@@ -97,8 +98,9 @@ void pipeStart(const std::wstring& name) {
     vhLog("pipe: listening on %ls ([pipe] on = 1 in ViceHook.ini)", name.c_str());
 }
 
-// The tick: each waiting line runs as a console line; its printed lines go back.
-void pipeTick() {
+// Each waiting line runs as a console line; its printed lines go back. Called from the console's script (console.cpp,
+// consoleMain), a script fiber: the frame tick ran them before 0.15.0, where every native was refused.
+void pipeRun() {
     std::deque<Request*> q;
     {
         std::lock_guard<std::mutex> lock(g_lock);

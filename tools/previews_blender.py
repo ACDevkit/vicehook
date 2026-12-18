@@ -2,7 +2,9 @@
 
     blender -b --factory-startup -P tools/previews_blender.py -- LIST.tsv
 
-LIST.tsv: one line per model, "<model .glb>\t<picture .png>". A model that fails to import or has no mesh is skipped
+LIST.tsv: one line per model, "<model .glb>\t<picture .png>"; several models joined by "|" go in one picture (a weapon:
+its frame and a part of each kind, which sit in place on it). A third column "x,y,z" looks from that direction (the
+default is a three-quarter view from the front left, a little above). A model that fails to import or has no mesh is skipped
 and named on standard output ("skip <glb>: <why>"); every picture written is named too ("done <png>").
 """
 import math
@@ -42,7 +44,7 @@ def clear_models(keep):
                 coll.remove(block)
 
 
-def frame(cam, meshes):
+def frame(cam, meshes, direction=Vector((-0.6, -1.0, 0.55))):
     # the vertices themselves, not the bound boxes: a skinned part's box can be far larger than its mesh
     pts = [ob.matrix_world @ v.co for ob in meshes for v in ob.data.vertices]
     # 1st to 99th percentile on each axis: a few stray vertices (a part parked far off) mustn't shrink the model
@@ -56,7 +58,7 @@ def frame(cam, meshes):
     # the narrower (vertical) field of view
     fov = 2 * math.atan(cam.data.sensor_width / 2 / cam.data.lens) * 225 / 400
     dist = radius / math.tan(fov / 2) * 1.1
-    direction = Vector((-0.6, -1.0, 0.55)).normalized()
+    direction = direction.normalized()
     cam.location = centre + direction * dist
     cam.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_start, cam.data.clip_end = dist / 100, dist * 4
@@ -66,18 +68,20 @@ def main(listing):
     scene, cam = setup_scene()
     keep = {cam}
     for line in open(listing, encoding="utf-8"):
-        glb, png = line.rstrip("\n").split("\t")
+        glbs, png, *view = line.rstrip("\n").split("\t")
+        glb = glbs.split("|")[0]
         clear_models(keep)
         try:
-            bpy.ops.import_scene.gltf(filepath=glb)
+            for one in glbs.split("|"):
+                bpy.ops.import_scene.gltf(filepath=one)
         except Exception as e:  # a model this importer can't read: named, not fatal
             print(f"skip {glb}: {e}".replace("\n", " "), flush=True)
             continue
         # the model's own parts are named after its entry (dzy.zft_0_skinned); other meshes in the file (a Cube or an
         # Icosphere as big as a car beside a small drone) are left out of the picture
-        stem = glb.replace("\\", "/").rsplit("/", 1)[-1][:-len(".glb")]
+        stems = tuple(g.replace("\\", "/").rsplit("/", 1)[-1][:-len(".glb")] for g in glbs.split("|"))
         meshes = [ob for ob in bpy.data.objects if ob.type == "MESH"]
-        own = [ob for ob in meshes if ob.name.startswith(stem)]
+        own = [ob for ob in meshes if ob.name.startswith(stems)]
         if own:
             for ob in meshes:
                 if ob not in own:
@@ -86,7 +90,7 @@ def main(listing):
         if not meshes:
             print(f"skip {glb}: no mesh", flush=True)
             continue
-        frame(cam, meshes)
+        frame(cam, meshes, *([Vector(float(v) for v in view[0].split(","))] if view else []))
         scene.render.filepath = png
         bpy.ops.render.render(write_still=True)
         print(f"done {png}", flush=True)

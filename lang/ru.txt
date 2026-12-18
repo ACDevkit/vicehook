@@ -725,3 +725,13 @@ Relationship: %d of 4	Отношения: %d из 4
 Siren	Сирена
 Lights only	Только огни
 Lights and sound	Огни и звук
+Clips	Клипы
+The game didn't load that animation	Игра не загрузила эту анимацию
+Who plays it	Кто играет
+You	Вы
+The nearest person	Ближайший человек
+No one near you	Рядом никого нет
+Rounds for the weapon in hand	Патроны оружия в руках
+Standard	Обычные
+Rubber or non-lethal	Резиновые или нелетальные
+This weapon has one kind of round	У этого оружия один вид патронов

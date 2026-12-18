@@ -95,6 +95,38 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html) from `data/natives-1794606036.json`. The
   build runs it. The `nativedb_page` target writes `build/natives.html`. It writes it again whenever the data or the
   script changes.
+- `python tools/apidocs.py [OUT]` builds the site's
+  [API reference](https://projects.ethanaldrich.net/vicehook/api.html): `api.html` and the pages in `api/`, under
+  `build/site` by default. There is a page for each export, made from `sdk/abi/exports.txt` and the comments in
+  `sdk/inc/main.h`, a page for each Lua `vh` function, from `tools/vh.d.lua` and `docs/lua-api.md`, and the cookbook.
+  `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
+
+## ViceHook's self-test
+
+`build\Release\ViceHookTest.asi` tests ViceHook's exports in the game without ViceMenu. It is never in the release
+zip. Put it next to `ViceHook.dll` with a file named `ViceHookTest.selftest`, and leave ViceMenu out. Once you're in the
+world it logs PASS/FAIL lines to `ViceHook.log`, the same way as ViceMenu's self-test, and ends with
+`selftest: done: N PASS (M accepted), F FAIL; ...`.
+
+With an empty file it checks that natives answer, spawns a prop, a person and a car by their keys, measures and draws
+text on the overlay, watches a native, hooks a game function by pattern and takes the hook off, and reads, stops and
+starts the story flow (last). With `vh-slow.asi` and `vh-fault.asi` next to it, it also checks that a slow plugin is
+timed and that a plugin that faults three times is switched off.
+
+A word in the file runs only part of it:
+
+- `phone`: a tile of `phoneAppAdd` on the phone, which it opens itself
+- `marker`: the map markers of `mapMarkerAdd`, which stay for 20 s so you can look at them
+- `draw`: the drawing calls added in 0.11.0, each drawn for 2 s
+- `hud`: the game's objective line, hints, subtitles, notices and prompts from plugins
+- `helpers`: money, giving an item, time-cycle modifiers, outfits and `worldGetAll`
+- `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
+- `lock`: a native that faults while it holds the natives' lock
+- `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
+- `others KEY`: another project's plugin on the VISE or ScriptHook VI host, opened with KEY
+- `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
+- `crash`: `vh-crash.asi` crashes the game, for its crash report
+- `hold`: no checks, only in the world, for the console and the pipe
 
 ## ViceMenu's self-test
 
@@ -108,7 +140,6 @@ First it drives the Garage Lua mod's own menu items. Then, in order, it:
 - writes and reads `ViceMenu.ini`, and searches
 - saves the vehicle to the garage and spawns it again
 - gives a weapon and then every pistol
-- asks the story flow for its status
 - saves a position and goes back to it, and teleports to a landmark
 - moves and turns a prop, saves it as a set, deletes it and loads the set back
 - adds a performance part
@@ -122,6 +153,3 @@ A word in the file runs only part of it:
 
 - `garage`: only the Garage mod's menu items
 - `model`: only Change model, and what dying as the other model does
-- `phone`: only a tile of `phoneAppAdd` on the phone, which it opens itself
-- `marker`: only the map markers of `mapMarkerAdd`, which stay for 20 s so you can look at them
-- `draw`: only the drawing calls added in 0.11.0, each drawn for 2 s

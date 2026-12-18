@@ -68,6 +68,11 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // VH_BLOCK_MOUSE (since ViceHook 0.12.0): mouse clicks and wheel turns over the game's window. A release whose press
 // the game got still reaches it. getMouseState still sees them.
 #define VH_BLOCK_MOUSE 4
+// VH_BLOCK_MOUSE_POINTER (since ViceHook 1.0.0): VH_BLOCK_MOUSE, and while a layer holds the cursor for its camera
+// (GetClipCursor gives a box of a few pixels at most: larp's keyboard-and-mouse mode hides the cursor and pins it to the
+// window's centre) mouse moves are kept from the game too, and getMouseState's x and y follow the mouse from the
+// window's centre: draw a pointer of your own there. Without such a layer it is VH_BLOCK_MOUSE.
+#define VH_BLOCK_MOUSE_POINTER 8
 VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.9.0 (ViceMenu keeps its own keys from the game with it).
@@ -143,12 +148,14 @@ VH_API float getTextWidth(const char* utf8, float size);
 // never spin or pass a negative id to drawImage. -1 means unavailable.
 // ViceHook 0.11.0 and earlier only accept file paths.
 VH_API int createTexture(const char* utf8Path);
-// h <= 0 keeps the image's aspect ratio. opacity 0..1.
+// h <= 0 keeps the image's aspect ratio. opacity 0..1. Newer than ViceHook 0.14.2: a GIF of several frames plays, as
+// browsers play it, and drawImageAdd plays it too (getImageInfo, drawImageFrame below).
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);
 // A picture from memory, no file: premultiplied BGRA pixels (0xAARRGGBB as a uint32), width * height of them, row
 // after row. Copied; drawn with drawImage like a file's. setTexturePixels gives such a texture new pixels (any size),
-// drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). Any thread. Newer than
-// ViceHook 0.13.0 (not in upstream yet): look them up with GetProcAddress.
+// drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). -1 for no pixels, a
+// width or height of 0 or below, or over 8192. Each call makes a new texture: make one and give it new pixels with
+// setTexturePixels. Any thread. Newer than ViceHook 0.14.2 (GetProcAddress for older ones).
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height);
 VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height);
 // A message in the corner of the screen for a few seconds; up to five stack.
@@ -158,9 +165,9 @@ VH_API void showNotification(const char* utf8);
 // preloadTextures and releaseTexture too. A call with a NaN, an infinity or a
 // number past 1e6 either way in any coordinate or size draws nothing.
 // drawText in another font: 0 Segoe UI SemiBold (drawText's), 1 Impact, 2 Bahnschrift Bold Condensed, 3 Bahnschrift
-// SemiBold SemiCondensed, 4 Bahnschrift Light, 5 Georgia; any other number is 0. A font Windows lacks falls back to
-// another. Where the overlay draws in software (Wine), the fonts are GDI's and may not be these. getTextWidth measures
-// font 0 only.
+// SemiBold SemiCondensed, 4 Bahnschrift Light, 5 Georgia; newer than 0.14.2, also a number from createFont; any other
+// number is 0. A font Windows lacks falls back to another. Where the overlay draws in software (Wine), the fonts are
+// GDI's and may not be these. getTextWidth measures font 0 only (getTextWidthFont, newer than 0.14.2, any of them).
 VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_t rgba, int align, int font);
 // A filled polygon of n points (3 to 64), xy as x,y pairs in 0..1 of the window. A shape that crosses itself fills
 // even-odd. The points are copied.
@@ -189,6 +196,28 @@ VH_API void preloadTextures(const int* ids, int n);
 // Frees a texture's decoded image. The id stays valid: drawn again, it is decoded again. createTexture gives one path
 // one id, so a texture created twice from the same path is released for both. An unknown id is ignored.
 VH_API void releaseTexture(int texture);
+// The four below: newer than ViceHook 0.14.2 (GetProcAddress for older ones). Any thread.
+// A font for drawTextFont and getTextWidthFont: a font file (.ttf, .otf, .ttc; relative to ViceHook's folder unless
+// absolute), or a family installed in Windows by its name ("Arial Black"). WEIGHT 1 to 999 (100 thin, 400 regular, 700
+// bold, 900 black; 0: a file's own, else 400) and ITALIC choose a face of the family; one the font lacks is made from
+// the nearest (bolder or slanted). Returns its font number (64 and up), the same one again for the same file or family,
+// weight and italic; or -1: no such file or family, not a TrueType or OpenType font, or 64 fonts made already
+// (ViceHook.log says which). A file's font is this process's alone; nothing is installed. Where the overlay draws in
+// software (Wine) the text is GDI's, as for the other fonts.
+VH_API int createFont(const char* utf8PathOrFamily, int weight, BOOL italic);
+// getTextWidth in drawTextFont's font FONT (0 to 5, or a number from createFont; any other draws and measures as 0).
+VH_API float getTextWidthFont(const char* utf8, float size, int font);
+// A picture's size in pixels, its frames (1 for a still picture) and how long one play of them takes in ms (0 for a
+// still picture); any pointer may be NULL. Reads the file's header if it isn't decoded yet. FALSE for an id that
+// isn't a texture, a file that can't be read, or a game picture not drawn yet. A GIF's frames last as browsers show
+// them (a delay under 20 ms is 100 ms). It plays from the first time it is drawn after it is decoded, as many times as
+// the file says (most GIFs: forever), then stays on its last frame. At most 64 MB of its frames are kept: a longer or
+// bigger one plays the frames that fit, and getImageInfo counts only those.
+VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int* durationMs);
+// drawImage of frame FRAME (0 is the first; past the last it counts round again) of an animated GIF, for a plugin that
+// plays it on its own clock (restarts it, pauses it, plays it backwards, ties it to a value). Any other picture: as
+// drawImage. A negative FRAME draws nothing.
+VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls

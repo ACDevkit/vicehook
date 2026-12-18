@@ -725,3 +725,13 @@ Relationship: %d of 4	関係：4 段階中 %d
 Siren	サイレン
 Lights only	ライトのみ
 Lights and sound	ライトと音
+Clips	クリップ
+The game didn't load that animation	ゲームがそのアニメーションを読み込みませんでした
+Who plays it	誰が演じるか
+You	自分
+The nearest person	一番近い人
+No one near you	近くに誰もいません
+Rounds for the weapon in hand	手持ちの武器の弾
+Standard	標準
+Rubber or non-lethal	ゴム弾または非致死弾
+This weapon has one kind of round	この武器の弾は一種類だけです

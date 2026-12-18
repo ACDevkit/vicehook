@@ -99,7 +99,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
@@ -187,7 +187,7 @@ install(CODE [[
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
@@ -205,29 +205,37 @@ foreach(kind slow fault crash)
   target_link_libraries(vh-${kind} PRIVATE ViceHook)
   set_target_properties(vh-${kind} PROPERTIES SUFFIX ".asi")
 endforeach()
+# ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
+add_library(ViceHookTest SHARED tests/vhtest.cpp)
+target_link_libraries(ViceHookTest PRIVATE ViceHook)
+set_target_properties(ViceHookTest PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceHookTest PRIVATE /W4 /utf-8)
+target_compile_definitions(ViceHookTest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
 # The VISE plugin host without the game: build/Release/visetest.exe build/Release/visestub.asi
 add_library(visestub SHARED tests/visestub.cpp)
 set_target_properties(visestub PROPERTIES SUFFIX ".asi")
-add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(visetest PRIVATE minhook psapi gamepictures)
 target_compile_options(visetest PRIVATE /EHa)
 add_dependencies(visetest visestub)
 add_library(shvistub SHARED tests/shvistub.cpp)
 set_target_properties(shvistub PROPERTIES SUFFIX ".asi")
-add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
 target_link_libraries(shvitest PRIVATE minhook psapi gamepictures)
 target_compile_options(shvitest PRIVATE /EHa)
 add_dependencies(shvitest shvistub)
 
 # The game's frame (src/present.cpp) on a WARP swap chain: presentRegister, the overlay in the frame, a resize
 add_executable(presenttest tests/presenttest.cpp src/present.cpp)
+# PlayStation pads' HID reports to XInput (src/hidpad.h): build/Release/hidpadtest.exe
+add_executable(hidpadtest tests/hidpadtest.cpp)
 target_link_libraries(presenttest PRIVATE minhook)
 target_compile_options(presenttest PRIVATE /EHa)
 
@@ -248,6 +256,10 @@ target_compile_options(overlaytest PRIVATE /EHa)
 
 # The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe
 add_executable(dirtytest tests/dirtytest.cpp)
+
+# Animated GIFs' frames and timing (src/overlay_anim.h) and font files' names (src/fontfile.h) on their own:
+# build/Release/animtest.exe [font files]
+add_executable(animtest tests/animtest.cpp)
 
 # Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
 # The vicerpf mod exports (src/rpfmods.cpp) against a stand-in vicerpf.exe: rpfmodtest build\Release\fakevicerpf.exe

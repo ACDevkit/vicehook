@@ -58,7 +58,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (also while the game is in plain view behind another program) (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
 | `flowRun(line, out, cap)` | the console's `flow` command (`line` is what follows `flow`); output lines in `out`; 1 when none is an error; build 1.0.2.1, script thread only; since 0.6.0 |
 | `getFlowState(&flow)`, `setFlowRunning(run)`, `getFlowActiveNodes(out, cap)` | the story flow without reading `flowRun`'s text: IsRunning, whether the runner ticks (it doesn't while a mission is in progress), whether a jump is busy, the active nodes' count and ids (-1 when it can't tell); StopFlow / StartFlow, refused while a jump runs and, for a start, while the runner doesn't tick unless `setFlowRunning` itself stopped the flow; each call searches the script heaps, so not every frame; build 1.0.2.1, script thread only; since 0.10.0 |
-| `getMouseState(&mouse)` | the cursor over the game's window (`x`, `y` 0 to 1, `inside`), the buttons held and a running wheel total; it counts clicks kept from the game too; set `mouse.size` first; any thread; since 0.12.0. `blockGameInput(VH_BLOCK_MOUSE)` keeps clicks and the wheel over the game's window from it for a frame (a release whose press the game got still reaches it); since 0.12.0 |
+| `getMouseState(&mouse)` | the cursor over the game's window (`x`, `y` 0 to 1, `inside`), the buttons held and a running wheel total; it counts clicks kept from the game too; set `mouse.size` first; any thread; since 0.12.0. `blockGameInput(VH_BLOCK_MOUSE)` keeps clicks and the wheel over the game's window from it for a frame (a release whose press the game got still reaches it); since 0.12.0. `VH_BLOCK_MOUSE_POINTER` does the same, and while a layer pins the hidden cursor for its camera (larp's keyboard and mouse) it keeps mouse moves from the game too and `x`, `y` follow the mouse from the window's centre, for a pointer you draw; since 1.0.0 |
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `getPadKind()` | the kind of pad used last, for button prompts: `VH_PAD_XBOX`, `VH_PAD_PLAYSTATION`, `VH_PAD_OTHER`, 0 before any pad; script thread only; since 0.12.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
@@ -69,10 +69,13 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | File images or game pictures (see below). Only ids >= 0 are valid. `h <= 0` keeps the aspect ratio. |
+| `createTextureFromPixels(bgra, w, h)`, `setTexturePixels(id, bgra, w, h)` | a picture from pixels in memory (premultiplied BGRA, row after row), no file; `setTexturePixels` gives it new ones (any size) from the next frame; up to 8192 a side; any thread; newer than 0.14.2 |
 | `drawTextFont(text, x, y, size, rgba, align, font)` | `drawText` in font 0 Segoe UI SemiBold (drawText's), 1 Impact, 2-4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia; any thread; since 0.11.0 |
 | `drawPoly(xy, n, rgba)`, `drawLine(x1, y1, x2, y2, width, rgba)` | a filled polygon of 3 to 64 points (even-odd), and a line with flat ends, `width` a fraction of the window's height (0: the thinnest line, half a pixel, or one pixel in software); any thread; since 0.11.0 |
 | `beginMask(grid, w, h)`, `endMask()` | what is drawn between them shows only where a `w` x `h` opacity grid (up to 512 x 512, 0 hidden, 255 shown) stretched over the window lets it through; masks nest; any thread; since 0.11.0 |
 | `drawImageAdd(id, x, y, w, h, tint)` | adds an image's light to what is under it (a glow): times the tint `0xRRGGBBSS`, `SS` 128 as is; not inside a mask; any thread; since 0.11.0 |
+| `createFont(pathOrFamily, weight, italic)`, `getTextWidthFont(text, size, font)` | a font for `drawTextFont`: a `.ttf`, `.otf` or `.ttc` file (relative to ViceHook's folder) or a family installed in Windows by its name, at a weight (100 to 900; 0: the file's own, else 400) and italic; its number is 64 or more (the same one again for the same font), or -1 (`ViceHook.log` says why); up to 64; the file's font is this process's alone. `getTextWidthFont` is `getTextWidth` in any of them. Any thread; newer than 0.14.2 |
+| `getImageInfo(id, &w, &h, &frames, &ms)`, `drawImageFrame(id, frame, x, y, w, h, opacity)` | a GIF of several frames plays when drawn with `drawImage` (and `drawImageAdd`), as browsers play it, from the first time it is drawn; `getImageInfo` gives a picture's size, frames and the length of one play (reading the file's header if it isn't decoded yet); `drawImageFrame` draws one frame, for a plugin that plays it on its own clock. Up to 64 MB of frames are kept. Any thread; newer than 0.14.2 |
 | `preloadTextures(ids, n)`, `releaseTexture(id)` | decode textures on a worker thread before they are first drawn (up to 64 waiting), and free one (its id stays valid: drawn again, it is decoded again); any thread; since 0.11.0 |
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
@@ -223,7 +226,8 @@ game=D:\Games\GTA VI
 ```
 
 The game folder is the one with `game_scarlett_master.exe`. Without `game=`, ViceHook uses `VICEHOOK_GAME_DIR`, then
-the folder its game pictures come from, then the one install.bat asked for.
+the folder its game pictures come from (beside the game's executable, VODKA's launcher settings, or `LARP_GAME_DIR`,
+which VODKA's Linux launcher sets), then the one install.bat asked for.
 
 Limits:
 - Replacing a file the game already has open fails. That happens when a mod changes an archive another mod already

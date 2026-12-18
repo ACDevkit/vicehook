@@ -15,6 +15,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -94,12 +95,24 @@ struct Seen {
     int mission = -1;  // -1 unknown
     int saving = -1;
     ULONGLONG flowAt = 0;
+    ULONGLONG flowEvery = 500;  // the mission check's interval: 20 times what the last one took, at least 0.5 s
 } g_seen;
+
+// The mission check (getFlowState) searches the script heaps: up to 1 GB, 100 to 300 ms on a heap of a long session.
+// Twice a second, that made the game stutter whenever ViceMenu was loaded (0.12.0 to 0.14.0). So it runs only while
+// a subscriber names mission_started or mission_ended: "*" alone (ViceMenu's, which hands events on to Lua mods)
+// doesn't start it.
+bool missionWanted(const std::vector<Sub>& subs) {
+    for (const Sub& s : subs)
+        if (s.name == "mission_started" || s.name == "mission_ended") return true;
+    return false;
+}
 
 void emit(const char* name, const std::string& json = "{}") { eventEmit(name, json.c_str()); }
 
-// On the script thread, as ViceHook's own script. Only while something is subscribed.
-void poll(void*) {
+// On the script thread, as ViceHook's own script. Only while something is subscribed. ARG: a bool, missionWanted.
+void poll(void* arg) {
+    const bool wantMission = *static_cast<const bool*>(arg);
     const Ped ped = PLAYER::PLAYER_PED_ID();
     if (!ped.valid()) return;
     const bool dead = PED::IS_PED_DEAD_OR_DYING(ped, TRUE) != FALSE;
@@ -111,10 +124,18 @@ void poll(void*) {
         logged = saving;
     }
     int mission = g_seen.mission;
-    if (storyLayoutKnown() && GetTickCount64() - g_seen.flowAt >= 500) {  // getFlowState searches the heaps: twice a second
-        g_seen.flowAt = GetTickCount64();
+    if (!wantMission) {
+        mission = g_seen.mission = -1;  // nobody asks: a later subscriber starts from a fresh check, not a stale state
+    } else if (storyLayoutKnown() && GetTickCount64() - g_seen.flowAt >= g_seen.flowEvery) {
+        const double t0 = perfMs();
         VhFlow f{};
         if (getFlowState(&f) && f.running && !f.busy) mission = f.ticking ? 0 : 1;
+        const double ms = perfMs() - t0;
+        g_seen.flowAt = GetTickCount64();
+        g_seen.flowEvery = std::clamp<ULONGLONG>(static_cast<ULONGLONG>(ms * 20), 500, 60000);  // at most 5% of the time
+        if (static bool told; ms > 50 && !std::exchange(told, true))
+            vhLog("events: the mission check took %.0f ms (it searches the script heaps): one every %.1f s from now",
+                  ms, g_seen.flowEvery / 1000.0);
     }
     if (g_seen.have) {
         if (ped != g_seen.ped || (g_seen.dead && !dead)) emit("player_spawned");
@@ -148,7 +169,8 @@ void eventsTick(bool game) {
         g_queue.clear();
         return;
     }
-    if (game) asScriptOf(nullptr, poll, nullptr);
+    bool wantMission = missionWanted(subs);
+    if (game) asScriptOf(nullptr, poll, &wantMission);
     std::deque<Event> events;
     {
         std::lock_guard<std::mutex> lock(g_lock);
@@ -174,6 +196,11 @@ void eventsTick(bool game) {
             }
         }
     }
+}
+
+bool eventsWantMission() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return missionWanted(g_subs);
 }
 
 // A plugin is unloaded: its subscriptions go.

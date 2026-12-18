@@ -15,6 +15,17 @@
 
 namespace vm {
 
+// The menu's own health regeneration (M15): RATE points a second, DT seconds since the last frame (at most half a
+// second counts, so a pause gives no burst). CARRY keeps the fraction between frames; the health to set is returned,
+// never above MAX.
+inline int regenStep(float& carry, float rate, float dt, int health, int max) {
+    if (rate <= 0.f || health >= max) return carry = 0.f, health;
+    carry += rate * (dt < 0.5f ? dt : 0.5f);
+    const int add = static_cast<int>(carry);
+    carry -= static_cast<float>(add);
+    return health + add < max ? health + add : max;
+}
+
 // A small ini: [section] then key=value lines, ; or # comments. Unknown and malformed lines are counted in
 // `bad` and skipped, so a damaged file never stops the menu: every value it lacks keeps its default.
 struct Ini {
@@ -497,6 +508,16 @@ inline std::string joinNames(const std::vector<std::string>& names) {
     for (auto& n : names) s += (s.empty() ? "" : "|") + n;
     return s;
 }
+// The game's 32-bit name hash (joaat) of TEXT, lowercase: how scripts name an animation dictionary and a clip.
+inline uint32_t joaat(const char* text) {
+    uint32_t h = 0;
+    for (; *text; text++) {
+        const char c = *text >= 'A' && *text <= 'Z' ? *text + 32 : *text;
+        h += static_cast<uint8_t>(c), h += h << 10, h ^= h >> 6;
+    }
+    h += h << 3, h ^= h >> 11;
+    return h + (h << 15);
+}
 // The menu's rows on screen. menuRowAt: the row under height Y (rows start at TOP, ROW high, FIRST shown first, SHOWN of
 // them), -1 for none. menuFirstRow: the row shown first, WANTED by the mouse's scrolling (-1: none, the cursor centred);
 // a cursor the keys moved out of view centres it again.
@@ -509,6 +530,14 @@ inline int menuFirstRow(int wanted, int cur, int n, int rows) {
     if (n <= rows) return 0;
     int first = wanted >= 0 && cur >= wanted && cur < wanted + rows ? wanted : cur - rows / 2;
     return std::max(0, std::min(first, n - rows));
+}
+// The wheel over the rows, NOTCHES turned (up is more than 0): a long page scrolls 3 rows a notch and the cursor stays
+// in view; a page that fits moves the cursor a row a notch, as it has nothing to scroll. FIRST is the row shown first.
+inline void menuWheel(int notches, int& first, int& cur, int n, int rows) {
+    if (n <= 0 || !notches) return;
+    if (n <= rows) return void(cur = std::max(0, std::min(cur - notches, n - 1)));
+    first = std::max(0, std::min(first - notches * 3, n - rows));
+    cur = std::max(first, std::min(cur, first + rows - 1));
 }
 // A language file (lang/<code>.txt, or ViceMenu-lang\<code>.txt beside ViceMenu.asi): "# key: value" header lines
 // (language, code, machine-made), then the English text, a tab and the translation on each line. False without a

@@ -725,3 +725,13 @@ Relationship: %d of 4	العلاقة: %d من 4
 Siren	صفارة الإنذار
 Lights only	الأضواء فقط
 Lights and sound	الأضواء والصوت
+Clips	مقاطع
+The game didn't load that animation	لم تحمّل اللعبة تلك الحركة
+Who plays it	من يؤديها
+You	أنت
+The nearest person	أقرب شخص
+No one near you	لا أحد بالقرب منك
+Rounds for the weapon in hand	ذخيرة السلاح في يدك
+Standard	عادية
+Rubber or non-lethal	مطاطية أو غير قاتلة
+This weapon has one kind of round	لهذا السلاح نوع واحد من الذخيرة

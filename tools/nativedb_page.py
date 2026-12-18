@@ -73,7 +73,8 @@ ul.ns {{ columns: 14rem; padding-left: 1.2rem; font-size: 14px; }}
 mods.</p>
 
 <label for="q" class="dim">Search by name (<code>set_entity_health</code>, <code>ENTITY::</code>) or hash
-(<code>0x742054EA53D89812</code>, or part of one)</label>
+(<code>0x742054EA53D89812</code>, or part of one). A link to one native:
+<code>natives.html#ENTITY::GET_ENTITY_COORDS</code>.</label>
 <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus placeholder="Name or hash">
 <p id="status" class="dim" aria-live="polite">{count_text} natives</p>
 <table>
@@ -97,19 +98,25 @@ mods.</p>
 <script>
 const q = document.getElementById("q"), status = document.getElementById("status");
 const rows = [...document.getElementById("rows").rows].map(r => [r, r.cells[0].textContent.toUpperCase(), r.cells[1].textContent.slice(2)]);
-function show() {{
+function show(exact) {{
   const s = q.value.trim().toUpperCase(), h = s.replace(/^0X/, "");
   const byHash = h !== "" && /^[0-9A-F]+$/.test(h);
-  let n = 0;
+  // A link (natives.html#ENTITY::GET_ENTITY_COORDS, #GET_ENTITY_COORDS or #0x...) shows that one native when it
+  // names one exactly; typing in the box always searches.
+  const one = exact && rows.some(([, name, hash]) => name === s || name.endsWith("::" + s) || hash === h);
+  let n = 0, first = null;
   for (const [r, name, hash] of rows) {{
-    const hit = !s || name.includes(s) || (byHash && hash.includes(h));
+    const hit = !s || (one ? name === s || name.endsWith("::" + s) || hash === h
+                           : name.includes(s) || (byHash && hash.includes(h)));
     r.hidden = !hit;
     n += hit;
+    if (hit && !first) first = r;
   }}
   status.textContent = s ? n.toLocaleString("en") + " of " + rows.length.toLocaleString("en") + " match"
                          : rows.length.toLocaleString("en") + " natives";
+  if (one && first) first.scrollIntoView({{block: "center"}});
 }}
-function fromHash() {{ q.value = decodeURIComponent(location.hash.slice(1)); show(); }}
+function fromHash() {{ q.value = decodeURIComponent(location.hash.slice(1)); show(true); }}
 q.addEventListener("input", () => {{
   show();
   history.replaceState(null, "", q.value.trim() ? "#" + encodeURIComponent(q.value.trim()) : location.pathname);

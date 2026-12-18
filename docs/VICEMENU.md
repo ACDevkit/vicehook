@@ -60,9 +60,11 @@ doesn't know, or a bad value, is skipped and counted in ViceHook.log.
 ## The mouse
 
 With the menu open, the mouse works on it too. The row under the cursor is highlighted, and a click uses it. On a
-choice a click moves to the next option, and dragging left or right moves through them. The wheel scrolls, and a
-right click goes back. Clicks and the wheel over the menu don't reach the game. The search page and the name page
-take typing from the keyboard as before.
+choice a click moves to the next option, and dragging left or right moves through them. The wheel scrolls a long page
+(on a short one it moves the selection), and a right click goes back. Clicks and the wheel over the menu don't reach
+the game. The search page and the name page take typing from the keyboard as before. Under larp's keyboard and mouse
+controls, larp hides the cursor for its camera, so the open menu draws a pointer of its own and the camera stops until
+the menu closes.
 
 ## Keys page
 
@@ -161,7 +163,14 @@ stand, lean, lie down, carry, with a prop, use an item and more, plus birds, mam
 `tools/scenariolist.py` reads them from the game's scenario files, and leaves out the 187 that only start at a spot of their own (a self-test tried every one where the player stands), Mechanic among them. A scenario has no name in the files, so each one
 is named after the first anim scene it plays (scenario@sit@chair@drink@male@coreanimscene is "sit chair drink male").
 You play it where you stand, and "Stop the animation" ends it. The animal ones only play when you are that animal
-(Change model). Playing a single animation clip isn't there yet: no native of the 6,829 is known to play one.
+(Change model).
+
+Clips (on the Animations page) plays the game's animations one by one: 37,525 clips from 6,959 animation
+dictionaries, in six groups (dances, gestures, faces, club, sports, and the loops of the scenarios). Pick a group, then
+a dictionary, then a clip: it plays again and again until "Stop the animation". "Who plays it" picks you or the
+nearest person (the one you aim at, else the nearest within 30 m), for the scenarios too. `tools/cliplist.py` reads
+the names from the game's clip files (anim.rpf), where each clip is named as pack:/<clip>.clip. It plays through
+PLAY_ENTITY_SCRIPTED_ANIM, with the settings block the game's own scripts fill in for it.
 
 Some player values can't be read on 1.0.2.1, so the page leaves them out:
 
@@ -210,6 +219,11 @@ the pause menu isn't held. So go back before you save there.
 Explosive bullets and one-shot kills work on the target you're aiming at. There's also infinite ammo with no
 reload. Gun mode (since 0.14.0) picks what a shot does to the target: delete it, push it away, freeze it in place,
 set it on fire, or teleport you to it.
+
+Rounds for the weapon in hand picks its ammo: standard, or the game's other kind for the same guns: rubber rounds for
+pistols and assault rifles, non-lethal rounds for sniper rifles. You get 30 of them if you have fewer. A weapon with
+one kind of round says so. These are the ammo kinds of the game's item list, set the way the story scripts set the
+Laird 350 to non-lethal rounds.
 
 Give weapons has 117 weapons by category (pistols to golf clubs), with the names the game uses. They're given the
 same way the game's own weapon cheats give them (`giveWeapon` in [PLUGINS.md](PLUGINS.md#exports)). You can give one
@@ -280,7 +294,8 @@ game's own pictures where available. The overlay reads them from `data/ttdb/ui/t
 The current catalog has built-in pictures for all 475 rims, 278 vehicles, 26 props and 113 inventory entries on
 game build 1.0.2.1. These previews need no download and write no pictures to disk. Use the matching ViceHook.dll and ViceMenu.asi.
 If the game is in a separate folder and the overlay cannot find it, set the `VICEHOOK_GAME_DIR`
-environment variable to the game folder before starting the launcher.
+environment variable to the game folder before starting the launcher. VODKA's Linux launcher (`linux/run.sh`) sets
+`LARP_GAME_DIR`, which ViceHook also reads.
 
 For vehicles, props and inventory entries without pictures, you can still put a `VicePreviews` folder beside `ViceMenu.asi`. Put
 `vehicles/<model>.webp`, `props/<model>.webp` or `weapons/<key>.webp` in it.

@@ -13,9 +13,13 @@
 #include <windows.h>
 #include <xinput.h>
 
+#include <algorithm>
+#include "hidpad.h"
+
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "MinHook.h"
 #include "core.h"
@@ -329,6 +333,12 @@ void pollPadsNow(ULONGLONG now) {
         }
         if (bits || !g_padKind) g_padKind = g_sdlKind[i];
     }
+    // PlayStation pads from their HID reports (src/hidpad.cpp): larp builds that read them without SDL
+    XINPUT_GAMEPAD hid[4];
+    for (int i = 0, n = hidPadsRead(hid, 4); i < n; i++) {
+        merge(hid[i]);
+        if (hid[i].wButtons || !g_padKind) g_padKind = VH_PAD_PLAYSTATION;
+    }
 }
 
 
@@ -347,6 +357,19 @@ bool overGameWindow(POINT pt) {
     return pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
 }
 bool (*g_overGame)(POINT) = overGameWindow;  // a test puts its own here
+// A layer holds the cursor for its camera: pinned to a box of a few pixels (larp's keyboard-and-mouse mode: 1x1 at the
+// window's centre, put back every 50 ms). AT: where the cursor is.
+// A hidden cursor counts too: larp puts its clip back only while its own window is in front, so with another window
+// of the game's in front (ViceHook's overlay) the cursor is free but still hidden (M3 under larp, 2026-12-17).
+bool cursorHeldNow(POINT* at) {
+    RECT c{};
+    CURSORINFO ci{sizeof(ci)};
+    const bool pinned = GetClipCursor(&c) && c.right - c.left <= 4 && c.bottom - c.top <= 4;
+    const bool hidden = GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING);
+    return (pinned || hidden) && GetCursorPos(at);
+}
+bool (*g_held)(POINT*) = cursorHeldNow;  // a test puts its own here
+std::atomic<int32_t> g_ptrDx, g_ptrDy;  // VH_BLOCK_MOUSE_POINTER: mouse moves kept from the game, in pixels, not yet applied
 LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, msg, l);
     const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
@@ -362,8 +385,27 @@ LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
     }
     if (bit) down ? g_mouseButtons.fetch_or(bit) : g_mouseButtons.fetch_and(~bit);
     if (msg == WM_MOUSEWHEEL) g_mouseWheel += static_cast<short>(HIWORD(m->mouseData));
+    // A held cursor doesn't move: a move's point is where it would have gone, so the step is from where it is
+    if (msg == WM_MOUSEMOVE && blocked(VH_BLOCK_MOUSE_POINTER) && g_held == cursorHeldNow) {  // the log, not under a test
+        static ULONGLONG said = 0;
+        if (GetTickCount64() - said > 5000) {
+            said = GetTickCount64();
+            RECT r{};
+            POINT c{};
+            GetClipCursor(&r), GetCursorPos(&c);
+            CURSORINFO ci{sizeof(ci)};
+            GetCursorInfo(&ci);
+            vhLog("input: pointer: a move to %ld %ld; cursor at %ld %ld (shown %d), clip %ld %ld to %ld %ld; held %d, over the game %d",
+                  m->pt.x, m->pt.y, c.x, c.y, (ci.flags & CURSOR_SHOWING) != 0, r.left, r.top, r.right, r.bottom, cursorHeldNow(&c),
+                  g_overGame(c));
+        }
+    }
+    if (POINT c{}; msg == WM_MOUSEMOVE && blocked(VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_held(&c) && g_overGame(c)) {
+        g_ptrDx += m->pt.x - c.x, g_ptrDy += m->pt.y - c.y;
+        return 1;
+    }
     if (!bit && msg != WM_MOUSEWHEEL) return CallNextHookEx(nullptr, code, msg, l);
-    const bool eat = blocked(VH_BLOCK_MOUSE) && !stoodDown() && g_overGame(m->pt) && !(bit && !down && (g_gameSaw & bit));
+    const bool eat = blocked(VH_BLOCK_MOUSE | VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_overGame(m->pt) && !(bit && !down && (g_gameSaw & bit));
     if (eat) return 1;
     if (bit) g_gameSaw = down ? g_gameSaw | bit : g_gameSaw & ~bit;
     return CallNextHookEx(nullptr, code, msg, l);
@@ -379,12 +421,27 @@ DWORD WINAPI mouseThread(void*) {
 }  // namespace
 
 // For selftest: the hook's message handling without a real mouse, and where the game's window is
-LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT)) {
+LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), bool (*held)(POINT*)) {
     auto was = g_overGame;
+    auto wasHeld = g_held;
     g_overGame = over;
+    if (held) g_held = held;
     LRESULT r = mouseProc(HC_ACTION, msg, reinterpret_cast<LPARAM>(m));
-    g_overGame = was;
+    g_overGame = was, g_held = wasHeld;
     return r;
+}
+// VH_BLOCK_MOUSE_POINTER under a layer holding the cursor (ACTIVE): a pointer the kept moves move, from the centre of a
+// W by H client area, into X and Y (0 to 1). False, the kept moves dropped, when not active.
+// shortcut: the pointer's place is kept without a lock, so one thread at a time should ask (ViceMenu's tick does)
+bool pointerStep(bool active, LONG w, LONG h, float* x, float* y) {
+    static bool on = false;
+    static float px = 0.5f, py = 0.5f;
+    if (!active || w <= 0 || h <= 0) return on = false, g_ptrDx = 0, g_ptrDy = 0, false;
+    if (!on) on = true, px = py = 0.5f;
+    px = std::clamp(px + static_cast<float>(g_ptrDx.exchange(0)) / w, 0.f, 1.f);
+    py = std::clamp(py + static_cast<float>(g_ptrDy.exchange(0)) / h, 0.f, 1.f);
+    *x = px, *y = py;
+    return true;
 }
 
 void inputStart() {
@@ -399,6 +456,7 @@ void inputStart() {
         vhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
     }
     sdlFind(GetTickCount64());
+    hidPadsStart();
     if (HANDLE t = CreateThread(nullptr, 0, mouseThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
@@ -422,6 +480,9 @@ VH_API BOOL getMouseState(VhMouse* out) {
         return FALSE;
     out->x = static_cast<float>(p.x) / cr.right, out->y = static_cast<float>(p.y) / cr.bottom;
     out->inside = p.x >= 0 && p.y >= 0 && p.x < cr.right && p.y < cr.bottom;
+    POINT c{};
+    if (pointerStep(blocked(VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_held(&c), cr.right, cr.bottom, &out->x, &out->y))
+        out->inside = TRUE;
     return TRUE;
 }
 
@@ -466,6 +527,8 @@ DWORD inputPadHookForTest(DWORD slot, void* state, void* original) {
 
 // selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }
+PadSourceForTest inputPadSourceForTest(PadSourceForTest fn) { return std::exchange(g_pad, fn); }
+void inputPadPollForTest(ULONGLONG now) { pollPadsNow(now); }
 
 WORD padButtonsRaw() {
     pollPads();

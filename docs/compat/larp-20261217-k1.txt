@@ -1,0 +1,61 @@
+larp (H:\GTA6\layers\larp build), 2026-12-17, one run (owner's rule: larp only, one run per part); ViceHook dev build ec6e462 (K1 on main 2be45e7), self-test part pipe. Test changed after a failure: the first run (56a60b3, 23:32) failed only because the check took the 1 of the answer's $1 as the first coordinate, though the pipe answered $1 = (-5.43, -938.07, 193.52); ec6e462 reads the numbers after the parenthesis.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[23:37:08.366] ViceHook 0.14.2 (dev ec6e462) in <mods>
+[23:37:08.857] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[23:37:08.857] natives bound: 6820
+[23:37:08.877] pattern pin: game+0x381A110
+[23:37:08.893] pattern unpin: game+0x205D410
+[23:37:08.908] pattern script_call: game+0x3DE1F10
+[23:37:08.921] pattern newobj: game+0x7CD470
+[23:37:08.934] pattern young_space: game+0xABCE178
+[23:37:08.934] pattern old_space: game+0xABCE1E8
+[23:37:08.958] pattern autosave_job: game+0x78B2680
+[23:37:08.973] pattern outfit_request: game+0x27993D0
+[23:37:09.013] pattern pay_credit: game+0x11FC930
+[23:37:09.052] pattern no_transaction: game+0xAB3CD80
+[23:37:09.061] pattern local_inventory: game+0x2EDE700
+[23:37:09.077] pattern pay_out: game+0x11FC840
+[23:37:09.102] pattern ped_pool: game+0xABB6918
+[23:37:09.118] pattern vehicle_pool: game+0xABBE8C8
+[23:37:09.134] pattern object_pool: game+0xABBE2E8
+[23:37:09.141] pattern entity_handle: game+0x2A6520
+[23:37:09.154] pattern pickup_resolve: game+0x5897A00
+[23:37:09.177] pattern item_definition: game+0x3338D40
+[23:37:09.191] pattern objective_set: game+0x44CD584
+[23:37:09.206] pattern objective_clear: game+0x44BC7A0
+[23:37:09.216] pattern hint_builder: game+0x44F2520
+[23:37:09.228] pattern subtitle_add: game+0x27F76F0
+[23:37:09.253] pattern subtitle_remove: game+0x27F7D40
+[23:37:09.274] pattern subtitle_data: game+0xAB83DC8
+[23:37:09.284] pattern tip_ctor: game+0x237EA50
+[23:37:09.295] pattern toast_ctor: game+0x5A7A130
+[23:37:09.306] pattern prompt_lookup: game+0x29E8D30
+[23:37:09.326] pattern prompt_set_text: game+0x508D30
+[23:37:09.342] pattern blip_pool: game+0x7BC6828
+[23:37:09.437] tick on PLAYER_PED_ID at game+0x4504480
+[23:37:10.105] plugin ViceMenu.asi loaded
+[23:37:57.620] selftest: waiting for the player ped
+[23:37:57.620] selftest: player ped found, checking in 15 s
+[23:37:57.632] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[23:37:57.632] selftest: the start: 12:00, weather sunny
+[23:38:12.643] selftest: pipeask pipeask-1 GET_ENTITY_COORDS me false
+[23:38:12.868] selftest PASS [strict]: K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates (the console closed; the pipe answered 1: {"ok":true,"lines":["$1 = (-5.43, -938.07, 193.52)"]}
+[23:38:12.868] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ec6e462; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[23:38:12.868] ViceMenu: ViceHook 0.14.2 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

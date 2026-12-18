@@ -639,6 +639,26 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     tendTextures(nullptr);
     expect(!tex(idb).cpu && !tex(idb).bitmap, "a texture released while it preloads ends up released");
 
+    // Pictures from memory: createTextureFromPixels draws the pixels it was given; setTexturePixels replaces them from
+    // the next draw (any size); bad input and ids it didn't make are refused.
+    auto red = [](uint32_t p) { return ((p >> 16) & 0xFF) > 200 && ((p >> 8) & 0xFF) < 60 && (p & 0xFF) < 60; };
+    auto blue = [](uint32_t p) { return (p & 0xFF) > 200 && ((p >> 16) & 0xFF) < 60 && ((p >> 8) & 0xFF) < 60; };
+    const std::vector<uint32_t> reds(64 * 32, 0xFFFF0000u), blues(16 * 8, 0xFF0000FFu);
+    const int idp = createTextureFromPixels(reds.data(), 64, 32);
+    const auto drawnRed = paintImage(idp);
+    expect(idp >= 0 && !drawnRed.empty() && red(drawnRed[16 * 64 + 32]), "createTextureFromPixels: drawn from the pixels given");
+    const bool swapped = setTexturePixels(idp, blues.data(), 16, 8) == TRUE;
+    const auto drawnBlue = paintImage(idp);
+    expect(swapped && !drawnBlue.empty() && blue(drawnBlue[16 * 64 + 32]), "setTexturePixels: new pixels (another size) from the next draw");
+    int gw = 0, gh = 0;
+    const auto glow = texturePixels(wic, idp, &gw, &gh);
+    expect(glow && gw == 16 && gh == 8 && blue((*glow)[0]) && !tex(idp).failed,
+           "drawImageAdd (a glow) of a texture from pixels uses its pixels, the newest");
+    expect(createTextureFromPixels(nullptr, 4, 4) == -1 && createTextureFromPixels(reds.data(), 0, 4) == -1 &&
+               createTextureFromPixels(reds.data(), 4, 9000) == -1 && setTexturePixels(ida, reds.data(), 64, 32) == FALSE &&
+               setTexturePixels(-1, reds.data(), 64, 32) == FALSE && setTexturePixels(bad, reds.data(), 64, 32) == FALSE,
+           "bad pixels and sizes are refused, and setTexturePixels only takes a texture made from pixels");
+
     // A cap on the work queued, and preloaded pixels count against kDecodedMax: past it, tendTextures lets them go.
     std::vector<std::wstring> copies;
     std::vector<int> ids;
@@ -752,6 +772,271 @@ bool renderList(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, 
 
 // ViceMenu's page in each of theme.h's five layouts, to menu-<layout>.png in DIR: the panel and the highlighted row
 // are where the layout says, in the theme's colours; then the same page with a theme file's accent.
+// A 4 x 2 GIF of four frames (tests/animtest.cpp checks the same ways of drawing frames over each other): frame 0 all
+// red (100 ms, left); 1 a green column at x 1 (200 ms, then cleared); 2 blue at x 2 and a transparent pixel at x 3 (a
+// delay of 1/100 s, so 100 ms; then put back); 3 one transparent pixel (300 ms). Its NETSCAPE2.0 count is 1: it plays
+// twice. Made by hand (a clear code before every two pixels keeps every code 3 bits), and checked against Pillow.
+const unsigned char kAnimGif[] = {
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x04, 0x00, 0x02, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00,
+    0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x21, 0xFF, 0x0B, 0x4E, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2E,
+    0x30, 0x03, 0x01, 0x01, 0x00, 0x00, 0x21, 0xF9, 0x04, 0x04, 0x0A, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00,
+    0x04, 0x00, 0x02, 0x00, 0x00, 0x02, 0x05, 0x4C, 0x98, 0x30, 0x61, 0x52, 0x00, 0x21, 0xF9, 0x04, 0x08, 0x14, 0x00,
+    0x00, 0x00, 0x2C, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x00, 0x02, 0x02, 0x94, 0x0A, 0x00, 0x21, 0xF9,
+    0x04, 0x0D, 0x01, 0x00, 0x00, 0x00, 0x2C, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0x02, 0x03, 0x1C,
+    0x38, 0x14, 0x00, 0x21, 0xF9, 0x04, 0x01, 0x1E, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01,
+    0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3B
+};
+
+// createFont and getTextWidthFont, animated GIFs, drawImageFrame and getImageInfo, on a 64 x 32 picture through both
+// paint paths.
+int fontsAndFramesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic) {
+    const int w = 64, h = 32;
+    DcPicture pic;
+    if (!pic.make(d2d, w, h)) { printf("FAIL no DC picture\n"); return 1; }
+    const dirty::Box whole{0, 0, float(w), float(h)};
+    bool painted = true;
+    auto d2dPaint = [&](const std::vector<Item>& items) {
+        std::vector<dirty::Box> boxes;
+        for (auto& it : items) boxes.push_back(itemBox(pic.rt, dw, wic, it, w, h));
+        g_texFrame++;
+        painted = paintDc(pic.rt, dw, wic, pic.mem, pic.px, items, boxes, w, h, whole) && painted;
+        GdiFlush();
+        return std::vector<uint32_t>(pic.px, pic.px + size_t(w) * h);
+    };
+    Soft sw;
+    sw.dc = CreateCompatibleDC(nullptr);
+    auto softPaintList = [&](const std::vector<Item>& items) {
+        std::vector<uint32_t> px(size_t(w) * h);
+        sw.px = px.data();
+        sw.w = sw.fw = w;
+        sw.h = sw.fh = h;
+        sw.ox = sw.oy = 0;
+        g_texFrame++;
+        softPaint(sw, wic, items);
+        return px;
+    };
+    int failed = 0;
+    auto expect = [&](bool ok, const char* what) {
+        printf("%s %s\n", ok ? "pass" : "FAIL", what);
+        failed += !ok;
+    };
+    auto tex = [](int id) -> Texture& { return g_textures[id]; };
+    // Within 24 of 255 per channel: Direct2D's linear filtering takes about 3% from the next block at a block's middle.
+    auto near24 = [](uint32_t a, uint32_t b) {
+        for (int s = 0; s < 32; s += 8)
+            if (std::abs(int((a >> s) & 0xFF) - int((b >> s) & 0xFF)) > 24) return false;
+        return true;
+    };
+    // The GIF stretched over the picture: each of its pixels is a 16 x 16 block; look at the blocks' middles.
+    constexpr uint32_t R = 0xFFFF0000u, G = 0xFF00FF00u, B = 0xFF0000FFu, O = 0;
+    const uint32_t want[4][4] = {{R, R, R, R}, {R, G, R, R}, {R, O, B, R}, {R, O, R, R}};
+    auto shows = [&](const std::vector<uint32_t>& px, int frame) {
+        for (int y = 0; y < 2; ++y)
+            for (int x = 0; x < 4; ++x)
+                if (!near24(px[size_t(8 + 16 * y) * w + 8 + 16 * x], want[frame][x])) return false;
+        return true;
+    };
+
+    const std::wstring gifPath = tempFile(L"vh-overlaytest-anim.gif");
+    if (FILE* f = _wfopen(gifPath.c_str(), L"wb")) {
+        fwrite(kAnimGif, 1, sizeof kAnimGif, f);
+        fclose(f);
+    }
+    const int gif = createTexture(utf8Of(gifPath).c_str());
+    int iw = 0, ih = 0, frames = 0, ms = 0;
+    const bool told = getImageInfo(gif, &iw, &ih, &frames, &ms) == TRUE;
+    printf("  getImageInfo before it was drawn: %d x %d, %d frames, %d ms\n", iw, ih, frames, ms);
+    expect(gif >= 0 && told && iw == 4 && ih == 2 && frames == 4 && ms == 700 && !tex(gif).bitmap,
+           "getImageInfo reads an animated GIF's header before it is drawn: 4 x 2, 4 frames, 700 ms (a 1/100 s delay "
+           "lasts 100 ms), nothing decoded");
+    expect(tex(gif).info && tex(gif).info->loops == 2, "a NETSCAPE2.0 count of 1 plays twice, as browsers play it");
+    bool d2dFrames = true, softFrames = true;
+    for (int f = 0; f < 4; ++f) {
+        const auto items = listOf([&] { drawImageFrame(gif, f, 0, 0, 1, 1, 1.f); });
+        const bool a = shows(d2dPaint(items), f), b = shows(softPaintList(items), f);
+        if (!a) printf("  Direct2D: frame %d is not as the file draws it\n", f);
+        if (!b) printf("  software: frame %d is not as the file draws it\n", f);
+        d2dFrames = d2dFrames && a;
+        softFrames = softFrames && b;
+    }
+    expect(d2dFrames && softFrames, "drawImageFrame: each frame drawn over the ones before it as browsers show them "
+                                    "(left, cleared, put back, a transparent pixel), on both paint paths");
+    expect(shows(d2dPaint(listOf([&] { drawImageFrame(gif, 5, 0, 0, 1, 1, 1.f); })), 1) &&
+               listOf([&] { drawImageFrame(gif, -1, 0, 0, 1, 1, 1.f); }).empty(),
+           "drawImageFrame past the last frame counts round again (5 is 1); a negative frame draws nothing");
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        expect(tex(gif).bitmap && tex(gif).more.size() == 3 && tex(gif).more[0] && !tex(gif).cpu &&
+                   !tex(gif).framePx[2] && tex(gif).framePx.size() == 4,
+               "Direct2D keeps a bitmap per frame drawn, and lets go of that frame's pixels");
+    }
+
+    // Playing: frame 0 until it was decoded; then it starts at the next drawImage and goes by the clock.
+    auto frameOf = [&] { return listOf([&] { drawImage(gif, 0, 0, 1, 1, 1.f); }).at(0).font; };
+    g_textures[gif].start = 0;
+    const int first = frameOf();
+    const ULONGLONG started = g_textures[gif].start;
+    g_textures[gif].start = GetTickCount64() - 150;
+    const int later = frameOf();
+    g_textures[gif].start = GetTickCount64() - 350;
+    const int third = frameOf();
+    g_textures[gif].start = GetTickCount64() - 750;
+    const int round2 = frameOf();
+    g_textures[gif].start = GetTickCount64() - 1500;
+    const int last = frameOf();
+    g_textures[gif].start = GetTickCount64() - 86400000;
+    const int dayLater = frameOf();
+    printf("  drawImage's frame: %d at the start, %d at 150 ms, %d at 350 ms, %d at 750 ms, %d at 1500 ms, %d a day on\n",
+           first, later, third, round2, last, dayLater);
+    expect(started && first == 0 && later == 1 && third == 2 && round2 == 0 && last == 3 && dayLater == 3,
+           "drawImage plays it from its first draw: each frame for its delay, round again, and after its two plays it "
+           "stays on its last frame");
+    g_textures[gif].start = GetTickCount64() - 150;
+    const auto now1 = listOf([&] { drawImage(gif, 0, 0, 1, 1, 1.f); });
+    const auto now2 = listOf([&] { drawImage(gif, 0, 0, 1, 1, 1.f); });
+    g_textures[gif].start = GetTickCount64() - 350;
+    const auto now3 = listOf([&] { drawImage(gif, 0, 0, 1, 1, 1.f); });
+    expect(now1 == now2 && !(now2 == now3),
+           "the same frame draws the same item (no repaint); a new frame is a changed item (its box is repainted)");
+    const auto addItems = listOf([&] { drawImageAdd(gif, 0, 0, 1, 1, 0xFFFFFF80u); });
+    int pw = 0, ph = 0;
+    const auto glow = texturePixels(wic, gif, &pw, &ph, 2);
+    expect(addItems.size() == 1 && addItems[0].font == 2 && glow && pw == 4 && ph == 2 && (*glow)[2] == B &&
+               (*glow)[1] == 0 && (*glow)[3] == R,
+           "drawImageAdd plays it too, from that frame's pixels (decoded again, as Direct2D had let them go)");
+
+    // Released, then preloaded: all frames on the worker, drawn from them.
+    releaseTexture(gif);
+    tendTextures(&sw);
+    expect(!tex(gif).bitmap && tex(gif).more.empty() && tex(gif).framePx.empty() && tex(gif).info,
+           "releaseTexture lets go of every frame; what it plays stays known");
+    preloadTextures(&gif, 1);
+    bool loaded = false;
+    for (ULONGLONG end = GetTickCount64() + 5000; !loaded && GetTickCount64() < end; Sleep(5)) {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        loaded = tex(gif).framePx.size() == 4 && !tex(gif).loading;
+    }
+    expect(loaded && shows(d2dPaint(listOf([&] { drawImageFrame(gif, 3, 0, 0, 1, 1, 1.f); })), 3),
+           "preloadTextures decodes every frame of an animated GIF; drawn from them");
+
+    // Other application blocks before NETSCAPE2.0 (XMP, ICC profiles, content credentials: a file that passed through
+    // an editor or an upload often has them): the loop count is still found. Here an XMP block and a C2PA one, with a
+    // count of 0 (forever) and of 1 (twice).
+    auto withBlocks = [&](const wchar_t* name, unsigned char count) {
+        std::vector<unsigned char> g(kAnimGif, kAnimGif + 25);  // header and colours
+        const unsigned char xmp[] = {0x21, 0xFF, 0x0B, 'X', 'M', 'P', ' ', 'D', 'a', 't', 'a', 'X', 'M', 'P', 0x02, 'h', 'i', 0x00};
+        const unsigned char c2pa[] = {0x21, 0xFF, 0x0B, 'C', '2', 'P', 'A', '_', 'G', 'I', 'F', 0x01, 0x00, 0x00, 0x01, 0x07, 0x00};
+        g.insert(g.end(), xmp, xmp + sizeof xmp);
+        g.insert(g.end(), c2pa, c2pa + sizeof c2pa);
+        g.insert(g.end(), kAnimGif + 25, kAnimGif + sizeof kAnimGif);
+        g[sizeof xmp + sizeof c2pa + 41] = count;  // the NETSCAPE2.0 count's low byte, moved along by the two blocks
+        const std::wstring path = tempFile(name);
+        if (FILE* f = _wfopen(path.c_str(), L"wb")) {
+            fwrite(g.data(), 1, g.size(), f);
+            fclose(f);
+        }
+        const int id = createTexture(utf8Of(path).c_str());
+        int n = 0;
+        const bool read = getImageInfo(id, nullptr, nullptr, &n, nullptr) == TRUE && n == 4;
+        std::lock_guard<std::mutex> lock(g_texLock);
+        const int loops = read && tex(id).info ? tex(id).info->loops : -9;
+        DeleteFileW(path.c_str());
+        return loops;
+    };
+    const int forever = withBlocks(L"vh-overlaytest-blocks0.gif", 0), twice = withBlocks(L"vh-overlaytest-blocks1.gif", 1);
+    printf("  with XMP and C2PA blocks first: a count of 0 plays %d times (0: forever), a count of 1 %d times\n", forever,
+           twice);
+    expect(forever == 0 && twice == 2, "the loop count is found behind other application blocks (XMP, C2PA)");
+
+    // A still picture, and ids that aren't pictures.
+    const std::wstring white = tempFile(L"vh-overlaytest-still.bmp");
+    writeBmp(white.c_str(), 6, 3, 0xFFFFFF);
+    const int still = createTexture(utf8Of(white).c_str());
+    int sw6 = 0, sh3 = 0, one = 0, none = -1;
+    expect(getImageInfo(still, &sw6, &sh3, &one, &none) == TRUE && sw6 == 6 && sh3 == 3 && one == 1 && none == 0 &&
+               getImageInfo(still, nullptr, nullptr, nullptr, nullptr) == TRUE && getImageInfo(-1, &sw6, 0, 0, 0) == FALSE &&
+               getImageInfo(1 << 20, &sw6, 0, 0, 0) == FALSE,
+           "getImageInfo of a still picture: its size, 1 frame, 0 ms; NULL pointers are fine; not a texture: FALSE");
+    expect(listOf([&] { drawImage(still, 0, 0, 1, 1, 1.f); }).at(0).font == 0 &&
+               d2dPaint(listOf([&] { drawImageFrame(still, 3, 0, 0, 1, 1, 1.f); })) ==
+                   d2dPaint(listOf([&] { drawImage(still, 0, 0, 1, 1, 1.f); })),
+           "a still picture is frame 0, and drawImageFrame draws it as drawImage");
+    const std::wstring oneFrame = tempFile(L"vh-overlaytest-one.gif");
+    if (FILE* f = _wfopen(oneFrame.c_str(), L"wb")) {  // the same GIF cut after its first frame
+        const unsigned char end = 0x3B;
+        fwrite(kAnimGif, 1, 13 + 12 + 19 + 8 + 10 + 8, f);  // header, colours, NETSCAPE2.0, frame 0
+        fwrite(&end, 1, 1, f);
+        fclose(f);
+    }
+    const int single = createTexture(utf8Of(oneFrame).c_str());
+    int f1 = 0;
+    expect(getImageInfo(single, nullptr, nullptr, &f1, nullptr) == TRUE && f1 == 1 &&
+               shows(d2dPaint(listOf([&] { drawImage(single, 0, 0, 1, 1, 1.f); })), 0),
+           "a GIF of one frame is a still picture, drawn as before");
+
+    // Fonts. Georgia is font 5; the same font from its file, or by its name, draws the same pixels.
+    wchar_t fonts[MAX_PATH];
+    GetWindowsDirectoryW(fonts, MAX_PATH);
+    const std::string georgia = utf8Of(std::wstring(fonts) + L"\\Fonts\\georgia.ttf");
+    const int fromFile = createFont(georgia.c_str(), 0, FALSE);
+    const int byName = createFont("Georgia", 0, FALSE), byNameLower = createFont("georgia", 400, FALSE);
+    const int bold = createFont("Georgia", 700, FALSE), italic = createFont("Georgia", 0, TRUE);
+    printf("  createFont: Georgia's file %d, by name %d (%d lowercase), bold %d, italic %d\n", fromFile, byName,
+           byNameLower, bold, italic);
+    expect(fromFile >= 64 && createFont(georgia.c_str(), 0, FALSE) == fromFile && byName >= 64 && byName != fromFile &&
+               byNameLower == byName && bold >= 64 && bold != byName && italic >= 64 && italic != bold,
+           "createFont: a font file and an installed family each get a number, the same one again for the same font "
+           "(any case), another for another weight or italic");
+    auto text = [&](int font) { return listOf([&] { drawTextFont("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0, font); }); };
+    auto lit = [](const std::vector<uint32_t>& px) { return std::count_if(px.begin(), px.end(), [](uint32_t c) { return c >> 24; }); };
+    const auto g5 = d2dPaint(text(5)), gFile = d2dPaint(text(fromFile)), gName = d2dPaint(text(byName));
+    const auto gBold = d2dPaint(text(bold)), gItalic = d2dPaint(text(italic)), g0 = d2dPaint(text(0));
+    expect(lit(g5) > 20 && gFile == g5 && gName == g5, "Direct2D: Georgia from its file and by its name draws as font 5");
+    expect(lit(gBold) > lit(g5) && gItalic != g5 && gBold != g5, "Direct2D: bold has more ink, italic differs");
+    expect(softPaintList(text(fromFile)) == softPaintList(text(5)) && softPaintList(text(byName)) == softPaintList(text(5)) &&
+               softPaintList(text(bold)) != softPaintList(text(5)),
+           "software (GDI): Georgia from its file and by its name draws as font 5, bold differs");
+    expect(text(127).at(0).font == 0 && d2dPaint(text(127)) == g0 && text(63).at(0).font == 0,
+           "a font number createFont didn't give draws as font 0");
+    const float wFile = textWidthPx(L"Hamburg", 0.5f, 100, false, fromFile), w5 = textWidthPx(L"Hamburg", 0.5f, 100, false, 5);
+    const float w0 = textWidthPx(L"Hamburg", 0.5f, 100, false, 0), sFile = textWidthPx(L"Hamburg", 0.5f, 100, true, fromFile);
+    const float s5 = textWidthPx(L"Hamburg", 0.5f, 100, true, 5);
+    printf("  widths at 50 px: Georgia's file %.1f, font 5 %.1f, font 0 %.1f; GDI %.0f and %.0f\n", wFile, w5, w0, sFile, s5);
+    expect(wFile > 0 && wFile == w5 && w0 != w5 && sFile == s5 && getTextWidthFont("W", 0.5f, fromFile) == 0,
+           "getTextWidthFont measures in that font (DirectWrite and GDI); 0 without a game window, as getTextWidth");
+    expect(createFont("No Such Family Here", 0, FALSE) == -1 && createFont(utf8Of(white).c_str(), 0, FALSE) == -1 &&
+               createFont(utf8Of(gifPath).c_str(), 0, FALSE) == -1 && createFont(nullptr, 0, FALSE) == -1 &&
+               createFont("", 0, FALSE) == -1,
+           "createFont refuses a family Windows doesn't have, files that aren't fonts, and no name");
+    // A family name GDI knows and DirectWrite files under another family: Arial Black is Arial at weight 900.
+    const int arialBlack = createFont("Arial Black", 0, FALSE), arial900 = createFont("Arial", 900, FALSE);
+    const int arial = createFont("Arial", 0, FALSE);
+    if (arialBlack < 0) {
+        printf("  (no Arial Black on this Windows: skipped)\n");
+    } else {
+        const auto black = d2dPaint(text(arialBlack)), heavy = d2dPaint(text(arial900)), plainArial = d2dPaint(text(arial));
+        expect(black == heavy && lit(black) > lit(plainArial) && softPaintList(text(arialBlack)) != softPaintList(text(arial)),
+               "\"Arial Black\" by name draws as Arial at weight 900 (Direct2D), and heavier than Arial on both paths");
+    }
+    int made = 0;
+    for (int weight = 101; weight < 400 && createFont("Georgia", weight, FALSE) >= 0; ++weight) ++made;
+    size_t count = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_fontLock);  // let go before createFont, which takes it
+        count = g_ownFonts.size();
+    }
+    printf("  fonts made: %zu (%d in the loop)\n", count, made);
+    expect(count == size_t(kOwnFontMax) && createFont("Georgia", 450, FALSE) == -1 &&
+               createFont("Georgia", 0, FALSE) == byName,
+           "at most 64 fonts: then -1 for a new one, while those made keep their numbers");
+    expect(painted, "every Direct2D paint above succeeded");
+    DeleteDC(sw.dc);
+    DeleteFileW(gifPath.c_str());
+    DeleteFileW(white.c_str());
+    DeleteFileW(oneFrame.c_str());
+    return failed;
+}
+
 int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir) {
     vm::menuTextWidth = +[](const char* s, float size) { return textWidthPx(wide(s), size, 720, false) / 1280; };
     vm::MenuView view;
@@ -991,6 +1276,8 @@ int wmain(int argc, wchar_t** argv) {
     const bool kindsOk = newKindsCheck(d2d, dw, wic) == 0;
     const bool texturesOk = texturesCheck(d2d, dw, wic, argv[1]) == 0;
     ok = ok && kindsOk && texturesOk;
+    // Fonts from files and by name, and animated GIFs (after 0.14.2).
+    ok = fontsAndFramesCheck(d2d, dw, wic) == 0 && ok;
     // Lua drawing, through this overlay, to lua-hud.png beside the output.
     std::wstring hudPng = argv[2];
     const size_t slash = hudPng.find_last_of(L"\\/");

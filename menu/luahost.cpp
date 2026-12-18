@@ -1897,6 +1897,14 @@ void Host::event(const std::string& name, const std::string& json) {
     if (eventQueue_.size() < 1024) eventQueue_.push_back({name, json});
 }
 
+bool Host::wantsEvent(const std::string& name) const {
+    for (auto& mp : mods_)
+        if (mp->on)
+            for (auto& s : mp->eventSubs)
+                if (s.name == "*" || s.name == name) return true;
+    return false;
+}
+
 bool Host::reloadMod(size_t index) {
     if (index >= mods_.size()) return false;
     Mod& old = *mods_[index];

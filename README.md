@@ -27,16 +27,20 @@ what to do after that.
 
 1. Run the game under your layer once, then close it.
 2. Download the [latest release](https://github.com/0x000NULL/vicehook/releases/latest) and unzip it.
-3. Run `install.bat`. It finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and `ViceMenu.asi`
-   there.
-4. Start the game and press F4 to open ViceMenu. On a pad it's RB + d-pad right.
+3. Run `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` there. It asks
+   which menu you want: Kerosene (press Enter), ViceMenu or none. Kerosene is downloaded from
+   [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.
+4. Start the game and press F4 to open the menu.
+
+Kerosene doesn't run Lua mods. If you want Lua mods, pick ViceMenu (`install.bat -Menu ViceMenu`). An update of a
+folder that already has ViceMenu keeps ViceMenu.
 
 To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
 `%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
-To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
+To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
 what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
@@ -61,7 +65,7 @@ What's in it:
 
 - Player: god mode, heal, wanted level, heat, no ragdoll, invisible, fast run, super jump, walk on water, add cash,
   health regeneration, focus, stamina, wallet, stash and bank, switching character, changing your player model, and
-  1,212 animations (the game's scenarios)
+  1,212 animations (the game's scenarios) and 37,525 animation clips
 - Weapons: 117 weapons by category, saved loadouts and presets, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts, flying, auto drive, siren stages
 - Spawn: 325 vehicles, 26,566 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
@@ -250,8 +254,11 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 
 - Project page, changelog and a mirror with checksums:
   [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)
+- Where it's going: [ROADMAP.md](ROADMAP.md)
 - All 6,829 natives, searchable by name or hash:
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
+- Every plugin export and Lua function, one page each, and the Lua cookbook:
+  [API reference](https://projects.ethanaldrich.net/vicehook/api.html)
 - How the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 - Mods and tools tagged `vicehook`: [github.com/topics/vicehook](https://github.com/topics/vicehook). I don't check
   these. Some of them ship their own `ViceHook.dll`.

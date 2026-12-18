@@ -1,0 +1,114 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, F1: one live game, plugins checked through ViceHook's reload and the control pipe, no reboot between checks. ViceHook.dll and ViceHookTest.asi built from ed3364b (K2, branch k2-vhtest); ViceMenu.asi beside it; both on the word hold. Runner: tools/live.py run (started by the local script live.ps1, which boots the game once and takes turns).
+
+== The boot: once, at 00:05:19 (one game, pid 94796, up until 00:16:50, closed with WM_CLOSE)
+[00:05:21.009] ViceHook 0.14.2 (dev ed3364b) in <mods>
+[00:05:22.024] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[00:05:22.024] natives bound: 6820
+[00:05:23.170] plugin ViceHookTest.asi loaded
+[00:05:23.486] plugin ViceMenu.asi loaded
+[00:06:11.141] selftest: hold: in the world, no checks (for the console and the pipe)
+[00:06:11.165] selftest: hold: in the world, no checks (for the console and the pipe)
+[00:06:11.165] ViceMenu: ViceHook 0.14.2 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== A changed plugin, from its build to its check
+00:09:44 to 00:09:51: tests/vhtest.cpp changed (no 15 s wait when loaded into a running world) and only ViceHookTest built (cmake --build --target ViceHookTest), 7 s.
+00:10:06 to 00:10:08: live.ps1 run -Part pipe -Asi <the new ViceHookTest.asi>: copied in, reloaded through the pipe, the part ran: PASS, 2.9 s for the command, 17 s from the end of the build to the result.
+
+== Ten runs in a row on the same game (no restart), 00:10:21 to 00:13:45
+
+-- 20261218-001021: part pipe: PASS, 1 PASS, 0 FAIL, 1 asks answered, 1.5 s from reload to done
+[00:10:23.218] selftest PASS [strict]: K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates (the console closed; the pipe answered 1: {"ok":true,"lines":["$4 = (-5.92, -937.31, 194.04)"]}; the player at -5.9 -937.3 194.0)
+[00:10:23.218] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001024: part draw: PASS, 6 PASS, 0 FAIL, 0 asks answered, 13.2 s from reload to done
+[00:10:28.173] selftest PASS [strict]: draw: drawTextFont, fonts 0 to 5 (drawn for 2 s)
+[00:10:30.173] selftest PASS [strict]: draw: drawPoly, a blue star (drawn for 2 s)
+[00:10:32.173] selftest PASS [strict]: draw: drawLine, an orange X and a white hairline (drawn for 2 s)
+[00:10:34.173] selftest PASS [strict]: draw: beginMask and endMask, a white panel fading in from the left (drawn for 2 s)
+[00:10:36.174] selftest PASS [strict]: draw: drawImageAdd, a red glow on a dark panel (drawn for 2 s)
+[00:10:38.172] selftest PASS [strict]: draw: preloadTextures and releaseTexture, the white picture (drawn for 2 s)
+[00:10:38.172] selftest: done (part): 6 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001039: part marker: PASS, 7 PASS, 0 FAIL, 0 asks answered, 22.9 s from reload to done
+[00:10:40.841] selftest PASS [strict]: marker: mapMarkerAdd gives an id, and the game has the marker there (id 16899, 0.0 m from where it was put)
+[00:10:40.841] selftest PASS [strict]: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[00:10:41.640] selftest PASS [strict]: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 2051, 0.0 m from the ped)
+[00:10:42.140] selftest PASS [strict]: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[00:10:42.140] selftest PASS [strict]: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 9219, said 1; a name for an id not given said 0)
+[00:10:42.342] selftest PASS [strict]: B15: mapMarkerSprite changes the marker's sprite, read back from the game (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 0; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[00:11:02.341] selftest PASS [strict]: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[00:11:02.341] selftest: done (part): 7 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001103: part helpers: FAIL, 9 PASS, 1 FAIL, 2 asks answered, 14.6 s from reload to done
+[00:11:05.009] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20000, checking $0, savings $0)
+[00:11:05.078] selftest PASS [strict]: B18: giveItem gives an item by its key (item 0x63701876: giveItem 1, HAS_PED_GOT_WEAPON 1)
+[00:11:05.674] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $5919 -> $6169)
+[00:11:05.773] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6169 -> $5919)
+[00:11:05.840] selftest PASS [strict]: B18: moneyAdd deposits $100 into the stash (moneyAdd 1: the stash $20000 -> $20100; wallet $5919)
+[00:11:06.375] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[00:11:09.709] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0xCA680042, the ped's 0x00EF0043; mine on the ped 1, theirs on me 1, mine back 1)
+[00:11:10.015] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[00:11:13.502] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 236 -> 238 (player 1, new 1, not a live ped 0); vehicles 234 -> 235 (new 1, bad 0); objects 72 -> 73 (new 1, bad 0); pickups 0)
+[00:11:18.276] selftest FAIL [strict]: B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows (0 pickups before, 0 after the drop, 0 after the ped died, 0 not known to DOES_PICKUP_EXIST)
+[00:11:18.276] selftest: done (part): 9 PASS (0 accepted), 1 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001121: part pipe: PASS, 1 PASS, 0 FAIL, 1 asks answered, 1.5 s from reload to done
+[00:11:22.650] selftest PASS [strict]: K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates (the console closed; the pipe answered 1: {"ok":true,"lines":["$5 = (-5.92, -937.31, 194.04)"]}; the player at -5.9 -937.3 194.0)
+[00:11:22.650] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001123: part hud: FAIL, 5 PASS, 1 FAIL, 6 asks answered, 15.3 s from reload to done
+[00:11:27.442] selftest PASS [strict]: B11: hudObjective puts a line in the game's objective, read back from the game (before ""; hudObjective 1; the line holds "ViceHook test: reach the marker" (31 bytes); picture 1)
+[00:11:27.442] selftest PASS [strict]: B11: hudObjectiveClear takes it away (hudObjectiveClear 1; the line holds "")
+[00:11:30.974] selftest PASS [strict]: B11: hudHint posts a hint the game takes, and its status changes when it is cleared (hudHint id 1; message status 0x4 while up, 0x6 after hudHintClear; picture 1)
+[00:11:33.044] selftest PASS [strict]: B11: hudSubtitle shows a subtitle through the game's renderer (its count goes up by one), hudSubtitleClear takes it down (hudSubtitle handle 2; the renderer's count 1 -> 2; cleared 1; picture 1)
+[00:11:37.241] selftest FAIL [strict]: B11: hudNotice posts a tip and a toast the game takes (an id each) (tip id 2 (picture 1), toast id 0 (picture 1))
+[00:11:39.275] selftest PASS [strict]: B11: hudPrompt makes a prompt the game has, and hudPromptDelete removes it (hudPrompt handle 21518; the game has it 1; after hudPromptDelete gone 1; picture 1)
+[00:11:39.275] selftest: done (part): 5 PASS (0 accepted), 1 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001145: part phone: FAIL, 2 PASS, 1 FAIL, 0 asks answered, 75.2 s from reload to done
+[00:12:06.594] selftest PASS [strict]: phone: phoneAppAdd takes a tile (added, shown 0 times)
+[00:13:00.311] selftest FAIL [strict]: phone: the tile is in the list once the phone is open (shown 0 times; INPUT_PHONE 4CF871D0 set on pad 2 (try 6), the native said 1)
+[00:13:00.311] selftest PASS [strict]: phone: phoneAppRemove takes it off ()
+[00:13:00.311] selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001302: part draw: PASS, 6 PASS, 0 FAIL, 0 asks answered, 13.7 s from reload to done
+[00:13:06.645] selftest PASS [strict]: draw: drawTextFont, fonts 0 to 5 (drawn for 2 s)
+[00:13:08.641] selftest PASS [strict]: draw: drawPoly, a blue star (drawn for 2 s)
+[00:13:10.643] selftest PASS [strict]: draw: drawLine, an orange X and a white hairline (drawn for 2 s)
+[00:13:12.644] selftest PASS [strict]: draw: beginMask and endMask, a white panel fading in from the left (drawn for 2 s)
+[00:13:14.644] selftest PASS [strict]: draw: drawImageAdd, a red glow on a dark panel (drawn for 2 s)
+[00:13:16.643] selftest PASS [strict]: draw: preloadTextures and releaseTexture, the white picture (drawn for 2 s)
+[00:13:16.644] selftest: done (part): 6 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001317: part marker: PASS, 7 PASS, 0 FAIL, 0 asks answered, 22.8 s from reload to done
+[00:13:19.343] selftest PASS [strict]: marker: mapMarkerAdd gives an id, and the game has the marker there (id 15620, 0.0 m from where it was put)
+[00:13:19.343] selftest PASS [strict]: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[00:13:20.177] selftest PASS [strict]: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 16901, 0.0 m from the ped)
+[00:13:20.677] selftest PASS [strict]: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[00:13:20.677] selftest PASS [strict]: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 2052, said 1; a name for an id not given said 0)
+[00:13:20.879] selftest PASS [strict]: B15: mapMarkerSprite changes the marker's sprite, read back from the game (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 0; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[00:13:40.879] selftest PASS [strict]: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[00:13:40.879] selftest: done (part): 7 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- 20261218-001342: part pipe: PASS, 1 PASS, 0 FAIL, 1 asks answered, 1.4 s from reload to done
+[00:13:44.054] selftest PASS [strict]: K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates (the console closed; the pipe answered 1: {"ok":true,"lines":["$6 = (-5.92, -937.31, 194.04)"]}; the player at -5.9 -937.3 194.0)
+[00:13:44.054] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== The failures above, rerun once (rule: one rerun to tell flaky from real)
+hud and phone failed again at 00:14:31 and 00:14:52, the same checks (toast id 0; the phone never opened). Then the game was closed and booted again (00:17:09, in the world in 51 s, no Safe Mode):
+001813: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 29.7 s
+001848: ViceHookTest part phone: FAIL, 3 PASS, 1 FAIL, 82.1 s; selftest FAIL [strict]: phone: the tile takes focus, and ITEM_FOCUSED carries its id (focus 7CB8673B after: DOWN>7CB8673B DOWN>7CB8673B DOWN>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B RIGHT>7CB8673B)
+002029: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 32.7 s
+002107: ViceHookTest part helpers: FAIL, 9 PASS, 1 FAIL, 28.1 s; selftest FAIL [strict]: B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows (0 pickups before, 0 after the drop, 0 after the ped died, 0 not known to DOES_PICKUP_EXIST)
+002137: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 30.1 s
+002227: ViceHookTest part marker: PASS, 7 PASS, 0 FAIL, 41.0 s
+002309: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 30.0 s
+002345: ViceHookTest part draw: PASS, 6 PASS, 0 FAIL, 27.3 s
+002413: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 30.1 s
+002506: ViceHookTest part helpers: FAIL, 8 PASS, 2 FAIL, 14.2 s; selftest FAIL [strict]: B18: giveItem gives an item by its key (item 0x29EB8AE0: giveItem 1, HAS_PED_GOT_WEAPON 0) | selftest FAIL [strict]: B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows (0 pickups before, 0 after the drop, 0 after the ped died, 0 not known to DOES_PICKUP_EXIST)
+002522: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 16.6 s
+002544: ViceHookTest part hud: PASS, 6 PASS, 0 FAIL, 16.1 s
+002635: ViceMenu part weather: PASS, 5 PASS, 0 FAIL, 91.3 s
+002814: ViceMenu part keys: PASS, 19 PASS, 0 FAIL, 43.0 s
+
+Reading: hud passed in every run of the second game (6 times, after helpers, marker and draw too), and phone's tile was in the list once the phone opened (it failed later, on the tile taking focus with d-pad presses; not looked into yet). So both failures belong to the state the first game had reached, not to the runner: the runner took every run to its done line and answered every ask. B5 (worldGetAll and pickups) fails on fresh boots too (12 of 16 earlier runs). ViceMenu's parts run the same way through ViceMenu.asi (weather, keys with 66 asks answered).

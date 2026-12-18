@@ -725,3 +725,13 @@ Relationship: %d of 4	Relacionamento: %d de 4
 Siren	Sirene
 Lights only	Só luzes
 Lights and sound	Luzes e som
+Clips	Clipes
+The game didn't load that animation	O jogo não carregou essa animação
+Who plays it	Quem faz
+You	Você
+The nearest person	A pessoa mais próxima
+No one near you	Ninguém perto de você
+Rounds for the weapon in hand	Munição da arma na mão
+Standard	Padrão
+Rubber or non-lethal	De borracha ou não letal
+This weapon has one kind of round	Esta arma tem um só tipo de munição

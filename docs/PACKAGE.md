@@ -77,12 +77,15 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 - **Keystone's `mod.json`** (at the top of the zip, or in one folder): a `plugin` mod for `vicehook`, `scripthook-vi`
   or `vise`. Its `entry` goes into the mods folder, since ViceHook runs all three kinds of plugin.
 - **VISE's `mods.json`** (`"schema": "vise.mod_package.v1"`): the `.asi` files its `files` list names.
+- **VISE's `.vmod`** (`vmod.json` on top, `"schema": "vise.vmod.v1"`): the `.asi` and `.dll` files in its
+  `plugins/` folder. Every file's SHA-256 must be the one `vmod.json` lists. Since 0.15.0.
 
 The installer refuses, and says why: a Keystone `script`, `framework` or `data` mod, a `native` plugin (that needs
-Keystone's own loader), a VISE Luau mod (that needs VISE's Luau runtime), and a package with other files beside the
+Keystone's own loader), a VISE Luau mod (that needs VISE's Luau runtime), a `.vmod` with Luau scripts, files for
+VISE's file overlay, menu translations or other mods it depends on, and a package with other files beside the
 plugin (this installer places only the plugin). A README, LICENSE or `.md` and `.txt` files are fine. The install is
 recorded under `ViceHook-mods` like any package, so `-RemoveMod <id>` takes it out. A Keystone id's dot becomes `_`
 there (`someone.horn` is `someone_horn`).
 
 VISE's `vise.mod.json` and Nerr's `.vmod` are not read yet. Neither format is published anywhere this installer could
-be checked against.
+be checked against. A `.vmod` without VISE's `vmod.json` is taken as Nerr's and refused.

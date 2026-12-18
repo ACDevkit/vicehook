@@ -15,6 +15,7 @@ build\Release\picturetest.exe                                     # preview keys
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
 build\Release\dirtytest.exe                                       # the overlay's changed-part repaints
+build\Release\animtest.exe                                        # animated GIFs' frames and timing, font files' names
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
 build\Release\oldhost.exe                                         # ViceMenu under an older ViceHook.dll or another project's build
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release   # the installer, on made-up mods folders
@@ -27,8 +28,9 @@ python tools/langcheck.py                                         # the zh-CN ta
 ```
 
 CI runs the same things on every push and pull request. It builds `template/` too. Anything that needs the game
-gets checked in game with ViceMenu's self-test. Put an empty `ViceMenu.selftest` file next to `ViceMenu.asi`. It logs
-PASS/FAIL lines to `ViceHook.log` ([docs/BUILDING.md](docs/BUILDING.md#vicemenus-self-test)). Say in the pull request
+gets checked in game. ViceHook's own exports: put `ViceHookTest.asi` and an empty `ViceHookTest.selftest` next to
+`ViceHook.dll`, without ViceMenu. ViceMenu: put an empty `ViceMenu.selftest` file next to `ViceMenu.asi`. Both log
+PASS/FAIL lines to `ViceHook.log` ([docs/BUILDING.md](docs/BUILDING.md#vicehooks-self-test)). Say in the pull request
 what you ran in game, and on which layer and build.
 
 Releases are built by GitHub Actions from the tag (`.github/workflows/release.yml`), and every file is attested.

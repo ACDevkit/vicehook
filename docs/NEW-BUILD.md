@@ -107,9 +107,9 @@ To see what a build ViceHook doesn't know looks like before one exists, put this
     [debug]
     pretend_build = 1
 
-ViceHook then takes the game for build 1. Run the self-test with `drill` in `ViceMenu.selftest`. It checks that
-spawning, giving a weapon, phone tiles and the story tools are off, that ViceHook.log says why, and that natives and
-the menu still work. Take the line out afterwards.
+ViceHook then takes the game for build 1. Run ViceHook's self-test with `drill` in `ViceHookTest.selftest`
+([BUILDING.md](BUILDING.md#vicehooks-self-test)). It checks that spawning, giving a weapon, phone tiles and the story
+tools are off, that ViceHook.log says why, and that natives still work. Take the line out afterwards.
 
 ## 9. In game
 

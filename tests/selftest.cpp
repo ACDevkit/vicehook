@@ -424,6 +424,25 @@ void inputTests() {
         inputEndFrame(), inputEndFrame();
         expect(mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0, "mouse: the block lapses the next frame");
         mouseHookForTest(WM_LBUTTONUP, &m, over);
+        // VH_BLOCK_MOUSE_POINTER: under a layer holding the cursor at 640 360, a move to 650 355 is kept from the game and
+        // moves getMouseState's own pointer 10 right and 5 up from the centre; not held, moves reach the game
+        auto held = +[](POINT* c) { return c->x = 640, c->y = 360, true; };
+        auto free = +[](POINT* c) { return c->x = 640, c->y = 360, false; };
+        float px = 0, py = 0;
+        pointerStep(false, 1000, 500, &px, &py);
+        blockGameInput(VH_BLOCK_MOUSE_POINTER);
+        inputEndFrame();
+        m.pt = {650, 355};
+        const bool moveEaten = mouseHookForTest(WM_MOUSEMOVE, &m, over, held) == 1;
+        const bool freeThrough = mouseHookForTest(WM_MOUSEMOVE, &m, over, free) == 0;
+        const bool clickEaten = mouseHookForTest(WM_LBUTTONDOWN, &m, over, held) == 1;
+        mouseHookForTest(WM_LBUTTONUP, &m, over, held);
+        const bool stepped = pointerStep(true, 1000, 500, &px, &py) && std::fabs(px - 0.51f) < 1e-4f && std::fabs(py - 0.49f) < 1e-4f;
+        const bool offDrops = !pointerStep(false, 1000, 500, &px, &py);
+        inputEndFrame(), inputEndFrame();
+        const bool lapsed = mouseHookForTest(WM_MOUSEMOVE, &m, over, held) == 0;
+        expect(moveEaten && freeThrough && clickEaten && stepped && offDrops && lapsed,
+               "mouse: VH_BLOCK_MOUSE_POINTER keeps moves of a held cursor from the game and moves the pointer by them; a free cursor's moves reach the game");
     }
     {
         const int kind = getPadKind();  // 0 on a machine with no pad, else the kind seen last
@@ -455,6 +474,33 @@ void inputTests() {
     copyUtf8(cut, 4, "a\xE4\xB8\xAD");  // a and a three-byte Chinese character, room for three bytes
     whole = whole && !strcmp(cut, "a");
     expect(whole, "keyToText's cut: never half a UTF-8 character");
+}
+
+ULONGLONG g_padNow, g_padAsked[XUSER_MAX_COUNT], g_padGap;
+int g_padFrameAsks;
+DWORD WINAPI noPad(DWORD slot, _XINPUT_STATE*) {
+    g_padFrameAsks++;
+    if (g_padAsked[slot]) g_padGap = (std::max)(g_padGap, g_padNow - g_padAsked[slot]);
+    g_padAsked[slot] = g_padNow;
+    return ERROR_DEVICE_NOT_CONNECTED;
+}
+
+// Issue #57: with no pad plugged in, the empty slots are asked one per frame at most (each costs about a
+// millisecond), and each is still asked often enough that a pad plugged in is seen within 3.5 s.
+void padSpreadTests() {
+    auto old = inputPadSourceForTest(&noPad);
+    const ULONGLONG start = GetTickCount64() + 10000, frame = 33;  // past any retry time a real poll left behind
+    int worst = 0, frames = 0;
+    for (g_padNow = start; g_padNow < start + 10000; g_padNow += frame, frames++) {
+        g_padFrameAsks = 0;
+        inputPadPollForTest(g_padNow);
+        if (frames) worst = (std::max)(worst, g_padFrameAsks);
+    }
+    inputPadSourceForTest(old);
+    bool all = true;
+    for (ULONGLONG at : g_padAsked) all = all && at + 3500 + frame > g_padNow;
+    expect(worst == 1, "pads: after the first frame no frame asks more than one empty slot");
+    expect(all && g_padGap <= 3500 + frame, "pads: each empty slot is asked again within 3.5 s");
 }
 
 // ViceHook.ini with [keys] console_key and reload_key by key name and [debug] perf_log,
@@ -765,6 +811,11 @@ void eventTests() {
                g_got[3].rfind("a ping  ", 0) == 0 && g_got[3].size() == 7 + 32 * 1024,
            "events: delivered at the tick, in order, to the name's and to \"*\" subscribers; null is \"null\"");
     g_got.clear();
+    // The mission check searches the heaps: only a subscriber naming a mission event starts it, never "*" alone
+    expect(!eventsWantMission(), "events: \"*\" and other names don't start the mission check");
+    const int mission = eventSubscribe(a, "mission_ended", onEvent, nullptr);
+    expect(eventsWantMission(), "events: a mission_ended subscriber starts the mission check");
+    expect(eventUnsubscribe(mission) && !eventsWantMission(), "events: unsubscribed, the mission check stops");
     expect(eventUnsubscribe(one) && !eventUnsubscribe(one), "events: unsubscribe once");
     const int bad = eventSubscribe(a, "ping", onEventFault, nullptr);
     eventEmit("ping", "1"), eventEmit("ping", "2");
@@ -808,7 +859,7 @@ void pipeTests() {
     pipeStart(name);
     std::string got;
     std::thread client([&] { got = pipeAsk(name, "find PLAYER_PED_ID\nfind NO_SUCH_NATIVE_X\nnosuchcommand 1\n", 3); });
-    for (int i = 0; i < 300 && got.empty(); i++) pipeTick(), Sleep(10);
+    for (int i = 0; i < 300 && got.empty(); i++) pipeRun(), Sleep(10);
     client.join();
     printf("  %s", got.c_str());
     const size_t a = got.find('\n'), b = got.find('\n', a + 1);
@@ -1040,7 +1091,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    cutoffTests();    markerThreadTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();
     eventTests();
     memoryTests();
     pipeTests();

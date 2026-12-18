@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.15.0 (2026-12-18)
+
+- **Kerosene is the default menu in the installer.** `install.bat` asks: Kerosene (Enter), ViceMenu or none.
+  `-Menu Kerosene|ViceMenu|None` picks without asking. Kerosene comes from its latest release on GitHub, checked
+  against the release's SHA256SUMS file. Only `Kerosene.asi` and the `Kerosene` folder are copied. If the download
+  or the check fails, ViceMenu is installed instead. A folder that has ViceMenu keeps it on an update. Kerosene
+  doesn't run Lua mods, so pick ViceMenu for those.
+- **The installer leaves VISE's own ViceHook.dll alone.** A mods folder with VISE's `ViceHook.dll` is kept as it is
+  unless you give `-Replace`. VISE installed next to a layer's program is named and left as it is.
+- **ViceHook's self-test runs without ViceMenu.** Its checks of ViceHook's own exports moved out of ViceMenu into a
+  test plugin, `ViceHookTest.asi`, built with the repo and never in the zip. ViceMenu's self-test keeps its own checks
+  (Lua mods, Garage, pages, keys). See docs/BUILDING.md.
+- **Checks in a running game:** `tools/live.py` reloads a test plugin through the control pipe and runs one of its
+  parts, so a changed plugin is checked in the game in seconds, with no restart between checks. See docs/CONSOLE.md.
+- **Fixed: native calls through the control pipe** were refused ("called outside a script fiber"). The pipe's lines now
+  run in the console's script, the console open or closed, so `GET_ENTITY_COORDS me false` sent through the pipe
+  answers with the coordinates.
+- **An API reference on the site:** a page for each export and each Lua `vh` function, made from the SDK's header and
+  the Lua stubs by `tools/apidocs.py`, and the Lua cookbook as a page. CI fails when one has no page. A link such as
+  `natives.html#ENTITY::GET_ENTITY_COORDS` now shows just that native.
+- **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
+  and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
+- **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).
+- **Animation clips:** Animations > Clips plays 37,525 of the game's animations one by one, in six groups
+  (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them. "Who plays it" gives a clip or
+  a scenario to the nearest person instead of you.
+- **Fixed: no PlayStation pad under larp builds without SDL.** LarpCity's larp reads the DualSense through Windows' HID
+  driver, so ViceHook, which listened to XInput and SDL only, saw no pad there: ViceMenu didn't open with RB + d-pad
+  right and Lua widgets got no pad. ViceHook now also reads DualSense, DualSense Edge and DualShock 4 pads from their HID
+  reports, over USB or Bluetooth.
+- **Fonts from files, and any installed font.** `createFont` makes a font for `drawTextFont` from a `.ttf`, `.otf` or
+  `.ttc` file, or from a family installed in Windows by its name, at any weight and italic; nothing is installed, and
+  the file's font is the game's alone. `getTextWidthFont` measures text in it. On the software path (Wine) too.
+  By ACDevkit (#82).
+- **Animated GIFs.** A GIF of several frames plays when drawn, as browsers play it: each frame drawn over the last
+  with the file's delays, disposal and loop count. A new frame repaints only the picture's own box. `getImageInfo`
+  gives a picture's size, frame count and length; `drawImageFrame` draws one frame, for plugins that play it on their
+  own clock. Checked in `overlaytest` on both paint paths, and in the new `animtest`. By ACDevkit (#82).
+- **Fixed: the mouse did nothing in ViceMenu under larp's keyboard and mouse controls.** larp hides the cursor and
+  pins it to the window's centre for its camera. While the menu is open there, the mouse now moves a pointer the menu
+  draws, and the camera stops until the menu closes. Plugins get the same with `VH_BLOCK_MOUSE_POINTER`.
+- **Fixed: a bodyguard that fell behind** only walked back, and late. More than 8 m behind, it now runs to you.
+- **Fixed: the mouse wheel did nothing on short pages** in ViceMenu. It only scrolled a page longer than the menu.
+  On a page that fits, the wheel now moves the selection a row a notch.
+- **Fixed: a place teleport could leave you in the water** where a place's point lies at the water's edge. When the
+  ground there is under water, you now go to the nearest dry ground within 150 m.
+- **Fixed: going into a far interior** sometimes gave up before it loaded. It now waits up to 15 s.
+- **Fixed: `install.bat -Mod` with two mods.** The installer's help showed `-Mod a.zip -Mod b.zip`, which stops with an
+  error. `install.bat -Mod a.zip,b.zip` now installs both.
+
+## 0.14.2 (2026-12-17)
+
+The same fixes as the 0.14.1 tag, which has no release: its release build stopped on a stale version in the
+plugin template's NOTICE.md.
+
+- **Fixed: the game stuttered with ViceMenu loaded** (since 0.12.0). ViceMenu subscribes to every event for its Lua
+  mods, and ViceHook then checked for a mission twice a second by searching the game's script heaps, which takes 100
+  to 300 ms on a long session. The check now runs only while a plugin or Lua mod listens for `mission_started` or
+  `mission_ended`, and then at most 5% of the time.
+  Thanks to the three players who sent their logs.
+- **Drawing in the game's frame:** with `[overlay] in_frame=1`, ViceHook now hooks the game's frames once its hooks
+  are ready, and draws there whichever window is in front.
+
 ## 0.14.0 (2026-12-17)
 
 - **Drawing in the game's frame.** With `[overlay] in_frame=1` in `ViceHook.ini` the overlay is drawn into the game's

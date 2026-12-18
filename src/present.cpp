@@ -492,11 +492,17 @@ HRESULT STDMETHODCALLTYPE hkResize1(IDXGISwapChain3* sc, UINT n, UINT w, UINT h,
     return g_resize1(sc, n, w, h, f, fl, mask, queues);
 }
 
-std::once_flag g_hookOnce;
 std::atomic<bool> g_hooked{false};
+std::mutex g_hookLock;
+ULONGLONG g_hookTried;
+int g_hookFails;
 
+// A hook made by an earlier try that failed later on is enabled again (its trampoline is kept)
 bool hookAt(void* target, void* detour, void** orig) {
-    return MH_CreateHook(target, detour, orig) == MH_OK && MH_EnableHook(target) == MH_OK;
+    const MH_STATUS made = MH_CreateHook(target, detour, orig);
+    if (made != MH_OK && made != MH_ERROR_ALREADY_CREATED) return false;
+    const MH_STATUS on = MH_EnableHook(target);
+    return on == MH_OK || on == MH_ERROR_ENABLED;
 }
 
 // The queue's ExecuteCommandLists (d3d12's code, the same for every queue), from a WARP device of our own
@@ -550,17 +556,29 @@ void installHooks() {
     if (w) DestroyWindow(w);
     ok = ok && hookExecute();
     g_hooked = ok;
-    vhLog(ok ? "frame: the swap chain's Present is hooked" : "frame: could not hook the swap chain's Present");
+    if (ok) vhLog("frame: the swap chain's Present is hooked");
+    else if (g_hookFails++ < 3) vhLog("frame: could not hook the swap chain's Present (tried again in 5 s)");
+}
+
+// Hooks once MinHook runs: not from ViceHook's start, which reads the setting before it (a try that fails is made
+// again 5 s later)
+bool ensureHooks() {
+    if (g_hooked) return true;
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    if (g_hooked) return true;
+    const ULONGLONG now = GetTickCount64();
+    if (g_hookTried && now - g_hookTried < 5000) return false;
+    g_hookTried = now;
+    installHooks();
+    return g_hooked;
 }
 
 }  // namespace
 
 // ---- for overlay.cpp
-void frameInFrameSetting(bool on) {
-    g_inFrame = on;
-    if (on) std::call_once(g_hookOnce, installHooks);
-}
+void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
 bool frameInFrameNow() {
+    if (g_inFrame && !g_hooked) ensureHooks();
     return g_inFrame && g_hooked && GetTickCount64() - g_lastPresent.load() < 2000 && !g_chain.overlayBroken;
 }
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch) {
@@ -575,8 +593,7 @@ void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch) 
     g_picSerial++;
 }
 bool frameShot() {
-    std::call_once(g_hookOnce, installHooks);
-    if (g_hooked) g_shotAsked = true;
+    if (ensureHooks()) g_shotAsked = true;
     return g_hooked;
 }
 void frameDrop(HMODULE module) {
@@ -592,8 +609,7 @@ VH_API int presentRegister(VhPresentFn fn, void* ctx) {
     HMODULE m = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(fn), &m);
-    std::call_once(g_hookOnce, installHooks);
-    if (!g_hooked) return 0;
+    if (!ensureHooks()) return 0;
     std::lock_guard<std::recursive_mutex> lock(g_cbLock);
     g_callbacks.push_back({g_nextId, m, fn, ctx});
     return g_nextId++;

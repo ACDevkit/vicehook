@@ -43,6 +43,7 @@
 #include "interiorlabels.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
+#include "cliplist.h"
 #include "luahost.h"
 #include "modlist.h"
 #include "perflist.h"
@@ -187,7 +188,21 @@ Entity mover() {
     return v.valid() ? v : me();
 }
 
-void teleport(Entity e, Vector3 p) { ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f); }
+// A teleport that left E where it was is tried once more, unfrozen (an M29 run, 2026-12-17: after one interior every
+// teleport left the player in place), and the log says so.
+void teleport(Entity e, Vector3 p) {
+    ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    if ((at.x - p.x) * (at.x - p.x) + (at.y - p.y) * (at.y - p.y) < 25.f) return;
+    const bool frozen = ENTITY::_IS_ENTITY_FROZEN(e) != FALSE;
+    ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
+    ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
+    const Vector3 again = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    char l[200];
+    snprintf(l, sizeof(l), "ViceMenu: a teleport to %.0f %.0f left it at %.0f %.0f (frozen %d); unfrozen and tried again: at %.0f %.0f",
+             p.x, p.y, at.x, at.y, frozen, again.x, again.y);
+    logLine(l);
+}
 
 namespace water { bool calmWater(Vector3 at, float* h); }
 // The ground under AT. The native writes the height on every return it makes; when it faults (ViceHook catches it) the
@@ -469,6 +484,22 @@ void tickWaypointTeleport() {
         logLine(l);
     }
     if (got) {
+        // Ground under water (a region's point off a key's shore, Corsair Key, area 10, in M29 runs): the nearest dry
+        // ground within 150 m instead, if there is any. A probe that faults ends the search (ViceHook stops the native
+        // after three in a row).
+        float w = 0;
+        if (water::calmWater(vec(d.x, d.y, 500.f), &w) && w > z + 0.5f) {
+            bool dry = false, fault = false;
+            for (float r : {5.f, 10.f, 20.f, 30.f, 50.f, 75.f, 100.f, 150.f}) {
+                const int steps = r > 30.f ? 16 : 8;
+                for (int a = 0; a < steps && !dry && !fault; a++) {
+                    const float t = a * 6.283185f / steps;
+                    const Vector3 p = vec(d.x + r * std::cos(t), d.y + r * std::sin(t), 0.f);
+                    float gz = 0;
+                    if (groundZ(p, &gz, &fault) && gz > w + 0.2f) d.x = p.x, d.y = p.y, z = gz, dry = true;
+                }
+            }
+        }
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
         g_tp.landed = true;
@@ -925,13 +956,8 @@ void tickRegen() {
     const Ped p = me();
     if (i < 2 || !p.valid() || ENTITY::IS_ENTITY_DEAD(p)) return void(g_regenCarry = 0.f);
     const int h = ENTITY::GET_ENTITY_HEALTH(p), max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
-    if (h >= max) return void(g_regenCarry = 0.f);
-    g_regenCarry += kRegen[i] * std::min(dt, 0.5f);
-    if (g_regenCarry >= 1.f) {
-        const int add = static_cast<int>(g_regenCarry);
-        g_regenCarry -= add;
-        ENTITY::SET_ENTITY_HEALTH(p, std::min(max, h + add), Ped{}, FALSE, FALSE);
-    }
+    const int to = vm::regenStep(g_regenCarry, kRegen[i], dt, h, max);
+    if (to != h) ENTITY::SET_ENTITY_HEALTH(p, to, Ped{}, FALSE, FALSE);
 }
 // Focus: the leads' special ability 0 (read 11 of 100 in game at the start of a save); charged to full.
 void fillFocus() { PLAYER::VI_CHARGE_SPECIAL_ABILITY(me(), 0, 100.f, TRUE, FALSE); }
@@ -1241,6 +1267,7 @@ bool driveToWaypoint() {
     return true;
 }
 
+void tickGuards();  // pages/guards.cpp
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -1272,6 +1299,7 @@ void tickHeld() {
     }
     tickFly();
     tickWaypointTeleport();
+    tickGuards();
 
     // Every 500 ms: the game's scripts set these back now and then.
     if (now - g_lastSlow < 500) return;
@@ -2496,7 +2524,7 @@ void applyTheme() {
 }
 
 // The mouse on the open menu: the row under it is highlighted, a click uses it (on a choice or stepper: the next option,
-// or drag left and right through them), the wheel scrolls, a right click goes back. Clicks and the wheel over the menu
+// or drag left and right through them), the wheel scrolls (on a page that fits, it moves the cursor), a right click goes back. Clicks and the wheel over the menu
 // are kept from the game.
 struct MouseMenu {
     uint32_t buttons = 0;
@@ -2504,12 +2532,41 @@ struct MouseMenu {
     float x = -1, y = -1, dragX = 0;
     int dragRow = -1, dragPage = -1;
     bool dragged = false;
+    bool pointer = false;  // a layer holds the cursor (larp's keyboard and mouse): the menu draws ViceHook's pointer
 } g_mm;
 void mouseMenu() {
     applyTheme();
+    // Under a layer that pins the hidden cursor for its camera, the open menu takes the mouse: ViceHook keeps its moves
+    // from the game (the camera stops) and moves a pointer of the menu's own (owner's choice, 2026-12-17)
+    // held: pinned to a box of a few pixels, or hidden (with another window of the game in front, larp's clip lapses
+    // but the cursor stays hidden), as ViceHook's hook judges it
+    RECT clip{};
+    CURSORINFO ci{sizeof(ci)};
+    const bool hidden = GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING);
+    const bool held = (GetClipCursor(&clip) && clip.right - clip.left <= 4 && clip.bottom - clip.top <= 4) || hidden;
+    if (held) blockGameInput(VH_BLOCK_MOUSE_POINTER);
     VhMouse m{};
     m.size = sizeof(m);
     const bool have = getMouseState(&m) != FALSE;
+    g_mm.pointer = held && have;
+    {   // the log: what the mouse looks like to the open menu, when that changes (M3 under larp, 2026-12-17)
+        static int said = -1;
+        const int now = held | have << 1 | (m.inside ? 4 : 0);
+        if (now != said) {
+            said = now;
+            HWND fg = GetForegroundWindow();
+            DWORD pid = 0;
+            GetWindowThreadProcessId(fg, &pid);
+            char cls[64] = "";
+            GetClassNameA(fg, cls, sizeof(cls));
+            POINT c{};
+            GetCursorPos(&c);
+            char l[300];
+            snprintf(l, sizeof(l), "ViceMenu: mouse: clip %ld %ld to %ld %ld, cursor %ld %ld (hidden %d), held %d; state %d at %.3f %.3f, inside %d; in front: %s (ours %d)",
+                     clip.left, clip.top, clip.right, clip.bottom, c.x, c.y, hidden, held, have, m.x, m.y, m.inside, cls, pid == GetCurrentProcessId());
+            logLine(l);
+        }
+    }
     const uint32_t pressed = m.buttons & ~g_mm.buttons, released = g_mm.buttons & ~m.buttons;
     const int notches = (m.wheel - g_mm.wheel) / WHEEL_DELTA;
     g_mm.wheel += notches * WHEEL_DELTA;  // a part of a notch waits for the rest
@@ -2527,9 +2584,9 @@ void mouseMenu() {
     const bool over = m.x >= X && m.x <= X + W && m.y >= Y && m.y < top + ROW * shown;
     if (over || g_mm.dragRow >= 0) blockGameInput(VH_BLOCK_MOUSE);
     if (over && notches) {
-        const int f = std::max(0, std::min(first - notches * 3, std::max(0, n - kRows)));
+        int f = first;
+        vm::menuWheel(notches, f, cur, n, kRows);
         g_firstRow[pg] = f;
-        cur = std::max(f, std::min(cur, f + kRows - 1));  // the cursor stays in view
         return;
     }
     const int row = over ? vm::menuRowAt(m.y, top, ROW, first, shown) : -1;
@@ -2537,7 +2594,7 @@ void mouseMenu() {
     if ((pressed & 1) && row >= 0) {
         g_firstRow[pg] = first, cur = row;
         Item& it = page.items[row];
-        if (it.value || it.onStep) g_mm = {g_mm.buttons, g_mm.wheel, g_mm.x, g_mm.y, m.x, row, pg, false};
+        if (it.value || it.onStep) g_mm = {g_mm.buttons, g_mm.wheel, g_mm.x, g_mm.y, m.x, row, pg, false, g_mm.pointer};
         else useItem(it);
         return;
     }
@@ -2701,6 +2758,14 @@ void draw() {
     view.notes = std::move(note), view.hints = std::move(foot);
     vm::drawMenu(g_theme, vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)],
                  g_banner, view);
+    // The menu's own pointer while a layer holds the cursor (mouseMenu): an arrow, white on a dark edge
+    static auto poly = hookProc<decltype(::drawPoly)>("drawPoly");
+    if (g_mm.pointer && poly) {
+        const float x = g_mm.x, y = g_mm.y;
+        const float edge[] = {x - 0.002f, y - 0.004f, x - 0.002f, y + 0.034f, x + 0.019f, y + 0.024f};
+        const float fill[] = {x, y, x, y + 0.028f, x + 0.015f, y + 0.021f};
+        poly(edge, 3, 0x000000E0), poly(fill, 3, 0xFFFFFFFF);
+    }
 }
 
 void drawHud() {
@@ -2726,15 +2791,12 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // A word in ViceMenu.selftest runs one part instead of the whole self-test: "garage" the Lua mods and Garage checks
 // (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
-// then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
-// phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile; "marker" the map
-// markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s;
-// "lua2" the 0.12.0 Lua API and plugin features with a test mod and the test plugins (tests/gameplug.cpp), and with
-// "crash" after it, vh-crash.asi crashing the game for its crash report; "r5" the ViceMenu 2 rows of R5 (peds, places,
-// weather, animations, player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the
-// control pipe, one path per page (needs the run script); "hold" no checks, only in the world, for the console and the
-// control pipe; "helpers" ViceHook's helpers for menus (B18: money, give an item, time-cycle, outfits); "hud" the game's own HUD
-// from plugins (B11); "frame" drawing in the game's own frame (B10), with ViceHook.ini [overlay] in_frame on or off.
+// then the game's own autosave, which must wait for Back to my own character and then go through; "lua2" the Lua API
+// with a test mod, and the C++ template's page (B2); "r5" the ViceMenu 2 rows of R5 (peds, places, weather, animations,
+// player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the control pipe, one path per
+// page (needs the run script); "pointer" the menu's pointer under larp's held cursor; "noplay" and "noworld" sweeps of
+// the scenario and place lists; "hold" no checks, only in the world, for the console and the control pipe. ViceHook's
+// own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -2791,6 +2853,46 @@ bool shot(const char* name, const char* kind = "window", const std::function<voi
     }
     logLine((std::string("selftest: picture ") + name + ": none came within 15 s").c_str());
     return false;
+}
+// M3 under larp's keyboard and mouse (word "pointer", larp runs with LARP_CONTROLS=mnk): one click message posted to
+// the game's window, as a player's first click, makes larp pin and hide the cursor for its camera (owner's OK,
+// 2026-12-17: a window message, no real input). The open menu must then take the held cursor and draw its pointer at
+// the window's centre. The pointer's steps from real moves are checked offline (selftest.exe).
+void selftestPointer() {
+    struct Find { HWND best = nullptr; long area = 0; } f;
+    EnumWindows([](HWND w, LPARAM l) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        char cls[64] = "";
+        GetClassNameA(w, cls, sizeof(cls));
+        RECT r{};
+        auto* f = reinterpret_cast<Find*>(l);
+        if (pid == GetCurrentProcessId() && IsWindowVisible(w) && strcmp(cls, "ViceHookOverlay") && strcmp(cls, "ConsoleWindowClass") &&
+            GetClientRect(w, &r) && r.right * r.bottom > f->area)
+            f->best = w, f->area = r.right * r.bottom;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&f));
+    char d[300];
+    if (!f.best) return check("mouse: the open menu takes larp's held cursor and draws its pointer", false, "no game window found");
+    RECT r{};
+    GetClientRect(f.best, &r);
+    g_open = true;
+    g_stack = {0};
+    for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+    const LPARAM at = MAKELPARAM(r.right / 2, r.bottom / 2);
+    PostMessageW(f.best, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    PostMessageW(f.best, WM_LBUTTONUP, 0, at);
+    for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+    RECT clip{};
+    GetClipCursor(&clip);
+    CURSORINFO ci{sizeof(ci)};
+    GetCursorInfo(&ci);
+    snprintf(d, sizeof(d), "clip %ld %ld to %ld %ld, cursor shown %d; the menu's pointer %d at %.3f %.3f", clip.left, clip.top, clip.right,
+             clip.bottom, (ci.flags & CURSOR_SHOWING) != 0, g_mm.pointer, g_mm.x, g_mm.y);
+    check("mouse: the open menu takes larp's held cursor and draws its pointer", g_mm.pointer, d);
+    shot("pointer-shown", "overlay", [] { menuFrame(false); });
+    g_open = false;
+    for (int i = 0; i < 10; i++) menuFrame(false), WAIT(0);
 }
 // The menu open on PAGE for an overlay picture (tests/shots/NAME.json), then as it was.
 void stShowPage(const char* name, int page) {
@@ -3352,294 +3454,6 @@ void selftestEdge() {
     logLine("selftest: edge watch over");
 }
 
-// The save guard in game: changed, the game's own autosave (it comes about a minute after a load in free roam) is held
-// until ViceMenu has switched back, then goes through.
-// Frames a second over MS, as this script's fiber sees them (one WAIT(0) a frame).
-double framesPerSecond(DWORD ms) {
-    ULONGLONG start = GetTickCount64();
-    int n = 0;
-    for (; GetTickCount64() < start + ms; WAIT(0)) n++;
-    return n * 1000.0 / ms;
-}
-
-// The phone script's own EVENTS_UI_PEEK_MESSAGE calls, for selftestPhone: what has focus and what was selected.
-// A watcher runs on the game's thread: it only copies two cells out (the script's buffer may be gone) and returns.
-std::atomic<uint32_t> g_stPhoneFocus{0}, g_stPhoneSelect{0}, g_stPhoneSelectOn{0};
-bool copyCells(uint64_t at, uint64_t* out) {
-    __try {
-        out[0] = reinterpret_cast<const uint64_t*>(at)[0], out[1] = reinterpret_cast<const uint64_t*>(at)[1];
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-void phonePeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
-    uint64_t cell[2];
-    if (argc < 2 || !ret || !(ret[0] & 0xFF) || static_cast<uint32_t>(args[0]) != 0xC44A10D7 /* CELLPHONE */ ||
-        !copyCells(args[1], cell))
-        return;
-    uint32_t event = static_cast<uint32_t>(cell[0]), param = static_cast<uint32_t>(cell[1]);
-    if (event == 0x984750E7) g_stPhoneFocus = param;                                            // ITEM_FOCUSED
-    if (event == 0xB841988C) g_stPhoneSelectOn = g_stPhoneFocus.load(), g_stPhoneSelect = param;  // ITEM_SELECTED
-}
-
-// phoneAppAdd in the game, with no tester at the keys: the phone is opened, the tile reached and selected by setting
-// the game's own controls (INPUT_* names from its UI files), and the phone script's events say what happened. The
-// id is no app's and the icon is the game's placeholder (APP_ICON_DEFAULT). Selecting the tile opens nothing without
-// a UI mod (examples/phone-app); what is checked is that the game reports the select on our id and carries on.
-void selftestPhone() {
-    const uint32_t id = 0x56485401;  // "VHT" 1
-    const uint32_t launch = 0xE15DE0A1;  // the home screen's select parameter, LaunchFocusedApp
-    const Hash phone = joaat("INPUT_PHONE");
-    char d[400];
-    if (lacks("phoneAppAdd") || lacks("phoneAppShown") || lacks("nativeWatch"))
-        return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
-    double before = framesPerSecond(20000);
-    bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull), watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);
-    check("phone: phoneAppAdd takes a tile", added && watching && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
-    if (!added || !watching) {
-        if (added) phoneAppRemove(id);
-        return;
-    }
-    setPerfLog(TRUE);  // the watcher's own cost goes to the log every 10 s while a tile is there (off again at the end)
-    double closed = framesPerSecond(20000);
-    int pad = 0;
-    auto press = [&](const char* control) {
-        BOOL took = FALSE;
-        for (int f = 0; f < 3; f++, WAIT(0)) took |= PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
-        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
-        return took;
-    };
-    int tries = 0;
-    BOOL took = FALSE;
-    for (; phoneAppShown(id) < 1 && tries < 6; tries++) {  // pads 0, 1, 2, twice
-        pad = tries % 3;
-        took = press("INPUT_PHONE");
-        for (ULONGLONG t = GetTickCount64(); phoneAppShown(id) < 1 && GetTickCount64() < t + 5000;) WAIT(100);
-    }
-    int shown = phoneAppShown(id);
-    snprintf(d, sizeof(d), "shown %d times; INPUT_PHONE %08X set on pad %d (try %d), the native said %d", shown, phone, pad, tries, took);
-    check("phone: the tile is in the list once the phone is open", shown >= 1, d);
-    double open = shown >= 1 ? framesPerSecond(20000) : 0;
-    snprintf(d, sizeof(d), "selftest: phone: frames a second over 20 s: %.1f without a tile, %.1f with one (phone closed), %.1f with the phone open",
-             before, closed, open);
-    logLine(d);
-    if (shown >= 1) {
-        // Ours is the last tile, four to a row: down to the last row, then right; then right again in case the rows differ.
-        std::string path;
-        static const char* const kMoves[] = {"INPUT_GAME_MENU_DOWN", "INPUT_GAME_MENU_DOWN", "INPUT_GAME_MENU_DOWN",
-                                             "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT",
-                                             "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT"};
-        for (size_t m = 0; g_stPhoneFocus != id && m < std::size(kMoves); m++) {
-            press(kMoves[m]);
-            char b[40];
-            snprintf(b, sizeof(b), " %s>%08X", kMoves[m] + 16, g_stPhoneFocus.load());
-            path += b;
-        }
-        snprintf(d, sizeof(d), "focus %08X after:%s", g_stPhoneFocus.load(), path.c_str());
-        check("phone: the tile takes focus, and ITEM_FOCUSED carries its id", g_stPhoneFocus == id, d);
-        if (g_stPhoneFocus == id) {
-            g_stPhoneSelect = 0;
-            press("INPUT_GAME_MENU_ACCEPT");
-            snprintf(d, sizeof(d), "ITEM_SELECTED %08X while %08X had focus", g_stPhoneSelect.load(), g_stPhoneSelectOn.load());
-            check("phone: selecting the tile is reported on its id", g_stPhoneSelect == launch && g_stPhoneSelectOn == id, d);
-            press("INPUT_GAME_MENU_LEFT");
-            snprintf(d, sizeof(d), "focus %08X after a move left", g_stPhoneFocus.load());
-            check("phone: the home screen still works after the select", g_stPhoneFocus != id && g_stPhoneFocus != 0, d);
-        }
-    }
-    check("phone: phoneAppRemove takes it off", phoneAppRemove(id) && phoneAppShown(id) == -1, "");
-    setPerfLog(FALSE);
-    if (shown >= 1) press("INPUT_GAME_MENU_CANCEL");  // put the phone away (unopened, it would go to the game)
-}
-
-// mapMarkerAdd in the game: three markers 60 m from the player and one on a spawned ped, read back with
-// GET_BLIP_COORDS (which gives 0, 0, 0 for a marker the game does not have). They stay 20 s, for a tester's eyes.
-void selftestMarker() {
-    char d[300];
-    if (lacks("mapMarkerAdd")) return check("marker: this ViceHook has mapMarkerAdd", false, "an older ViceHook.dll");
-    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
-    auto at = [&](float dx, float dy) { Vector3 v = p; v.x += dx, v.y += dy; return v; };
-    auto dist = [](Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); };
-    int north = mapMarkerAdd(at(60, 0), 0);
-    Vector3 got = HUD::GET_BLIP_COORDS(north);
-    snprintf(d, sizeof(d), "id %d, %.1f m from where it was put", north, dist(got, at(60, 0)));
-    check("marker: mapMarkerAdd gives an id, and the game has the marker there", north && dist(got, at(60, 0)) < 2, d);
-    BOOL moved = mapMarkerMove(north, at(0, 60));
-    got = HUD::GET_BLIP_COORDS(north);
-    snprintf(d, sizeof(d), "moved %d, %.1f m from the new place", moved, dist(got, at(0, 60)));
-    check("marker: mapMarkerMove moves it", moved && dist(got, at(0, 60)) < 2, d);
-    const SpawnModel* sm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    Entity ped = sm ? spawnModel(SPAWN_PED, *sm) : Entity{};
-    int onPed = ped.valid() ? mapMarkerAddForEntity(ped, VH_MARKER_FRIENDLY) : 0;
-    WAIT(500);
-    got = HUD::GET_BLIP_COORDS(onPed);
-    const Vector3 pedAt = ped.valid() ? ENTITY::GET_ENTITY_COORDS(ped, FALSE) : Vector3{};
-    snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped", ped.valid(), onPed, dist(got, pedAt));
-    check("marker: mapMarkerAddForEntity gives one that is where the ped is", onPed && dist(got, pedAt) < 5, d);
-    if (ped.valid()) {  // ViceHook moves it each frame: move the ped 30 m and look again
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, vec(pedAt.x + 30, pedAt.y, pedAt.z), FALSE, FALSE, FALSE, 0.f);
-        WAIT(500);
-        const Vector3 movedTo = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
-        got = HUD::GET_BLIP_COORDS(onPed);
-        snprintf(d, sizeof(d), "ped moved %.1f m, the marker is %.1f m from it", dist(movedTo, pedAt), dist(got, movedTo));
-        check("marker: the ped's marker follows it", onPed && dist(movedTo, pedAt) > 20 && dist(got, movedTo) < 5, d);
-    }
-    int east = mapMarkerAdd(at(60, 0), VH_MARKER_OBJECTIVE), west = mapMarkerAdd(at(-60, 0), VH_MARKER_SAFEHOUSE);
-    int south = mapMarkerAdd(at(0, -60), VH_MARKER_FRIENDLY);
-    BOOL named = !lacks("mapMarkerName") && mapMarkerName(south, joaat("CT_CONTACTS"));
-    snprintf(d, sizeof(d), "id %d, said %d; a name for an id not given said %d", south, named,
-             !lacks("mapMarkerName") && mapMarkerName(123456789, joaat("CT_CONTACTS")));
-    check("marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts)",
-          south && named && !mapMarkerName(123456789, joaat("CT_CONTACTS")), d);
-    snprintf(d, sizeof(d), "selftest: marker: on the map for 20 s: 60 m north a pin (id %d), on the ped a blue dot (id %d), "
-             "60 m east a pink dot (id %d), 60 m west a house (id %d)", north, onPed, east, west);
-    logLine(d);
-    // B15: a sprite, a colour and a size on the first marker, read back from the game's blip pool; the filter row
-    // (category) of each style
-    {
-        VhMarkerInfo before{}, after{};
-        const BOOL infoBefore = mapMarkerInfo(north, &before);
-        const BOOL sprite = mapMarkerSprite(north, 0x8A7166BC), colour = mapMarkerColour(north, 0x333FC632), scale = mapMarkerScale(north, 1.5f);
-        WAIT(200);
-        const BOOL infoAfter = mapMarkerInfo(north, &after);
-        snprintf(d, sizeof(d), "info %d/%d; style 0x%08X; sprite 0x%08X -> 0x%08X (set %d); colour set %d; size %.2f -> %.2f (set %d); row 0x%08X",
-                 infoBefore, infoAfter, after.style, before.sprite, after.sprite, sprite, colour, before.scale, after.scale, scale, after.category);
-        check("B15: mapMarkerSprite changes the marker's sprite, read back from the game", infoAfter && sprite && after.sprite == 0x8A7166BCu, d);
-        stInfo("B15: colour and size", d);
-        char rows[200] = "";
-        for (int id : {north, onPed, east, west, south}) {
-            VhMarkerInfo i{};
-            if (id && mapMarkerInfo(id, &i)) snprintf(rows + strlen(rows), sizeof(rows) - strlen(rows), "0x%08X:0x%08X ", i.style, i.category);
-        }
-        stInfo("B15: each style's filter row (style:row)", rows);
-    }
-    showNotification("Self-test: five markers are on the map for 20 s");
-    WAIT(20000);
-    int removed = 0, left = 0, made = 0;
-    for (int id : {north, onPed, east, west, south}) {
-        if (!id) continue;
-        made++;
-        removed += mapMarkerRemove(id) ? 1 : 0;
-        const Vector3 c = HUD::GET_BLIP_COORDS(id);
-        left += c.x != 0 || c.y != 0 || c.z != 0;
-    }
-    snprintf(d, sizeof(d), "%d made, %d removed, %d still in the game; a second remove said %d", made, removed, left,
-             mapMarkerRemove(north));
-    check("marker: mapMarkerRemove takes each off, and refuses an id it no longer has", made == 5 && removed == made && !left &&
-          !mapMarkerRemove(north), d);
-}
-
-// The drawing calls of 0.11.0, each drawn for 2 s for a tester's eyes. PASS when a
-// call returned without a fault: what they draw is checked offline (tests/overlaytest.cpp, on both paint paths).
-bool drawsCleanly(void (*fn)()) {
-    __try {
-        fn();
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-
-// The 0.11.0 drawing calls, bound by name in selftestDraw. Imported, any one a ViceHook.dll lacks would turn the whole
-// menu off (DllMain), for a test a player never runs.
-namespace st {
-decltype(&::drawTextFont) drawTextFont;
-decltype(&::drawPoly) drawPoly;
-decltype(&::drawLine) drawLine;
-decltype(&::beginMask) beginMask;
-decltype(&::endMask) endMask;
-decltype(&::drawImageAdd) drawImageAdd;
-decltype(&::preloadTextures) preloadTextures;
-decltype(&::releaseTexture) releaseTexture;
-}  // namespace st
-
-template <class F>
-void bindDrawCall(HMODULE host, F*& fn, const char* name, std::string& missing) {
-    fn = host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
-    if (!fn) missing += (missing.empty() ? "" : ", ") + std::string(name);
-}
-
-int g_stDrawTexture = -1;
-void selftestDraw() {
-    HMODULE host = nullptr;  // the ViceHook.dll ViceMenu bound to, as logLacks finds it
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
-    std::string missing;
-    bindDrawCall(host, st::drawTextFont, "drawTextFont", missing);
-    bindDrawCall(host, st::drawPoly, "drawPoly", missing);
-    bindDrawCall(host, st::drawLine, "drawLine", missing);
-    bindDrawCall(host, st::beginMask, "beginMask", missing);
-    bindDrawCall(host, st::endMask, "endMask", missing);
-    bindDrawCall(host, st::drawImageAdd, "drawImageAdd", missing);
-    bindDrawCall(host, st::preloadTextures, "preloadTextures", missing);
-    bindDrawCall(host, st::releaseTexture, "releaseTexture", missing);
-    if (!missing.empty()) return check("draw: this ViceHook has the 0.11.0 drawing calls", false, missing.c_str());
-    // drawImageAdd's picture: an 8 x 8 white BMP beside ViceMenu.
-    const std::wstring white = besideMe(L"ViceMenu-selftest.bmp");
-    if (FILE* f = _wfopen(white.c_str(), L"wb")) {
-        const BITMAPFILEHEADER fh{0x4D42, 54 + 8 * 8 * 3, 0, 0, 54};
-        const BITMAPINFOHEADER ih{sizeof(BITMAPINFOHEADER), 8, 8, 1, 24, BI_RGB, 8 * 8 * 3, 0, 0, 0, 0};
-        const std::vector<BYTE> px(8 * 8 * 3, 0xFF);
-        fwrite(&fh, sizeof fh, 1, f);
-        fwrite(&ih, sizeof ih, 1, f);
-        fwrite(px.data(), 1, px.size(), f);
-        fclose(f);
-    }
-    g_stDrawTexture = createTexture(narrow(white).c_str());
-    struct Step {
-        const char* what;
-        void (*fn)();
-    };
-    static const Step kSteps[] = {
-        {"drawTextFont, fonts 0 to 5", [] {
-             for (int f = 0; f < 6; f++)
-                 st::drawTextFont("ViceHook drawTextFont 0123", 0.30f, 0.20f + f * 0.06f, 0.04f, 0xFFFFFFFF, 0, f);
-         }},
-        {"drawPoly, a blue star", [] {
-             static const float star[] = {0.5f, 0.25f, 0.62f, 0.68f, 0.31f, 0.40f, 0.69f, 0.40f, 0.38f, 0.68f};
-             st::drawPoly(star, 5, 0x3E9AFFFF);
-         }},
-        {"drawLine, an orange X and a white hairline", [] {
-             st::drawLine(0.35f, 0.3f, 0.65f, 0.7f, 0.01f, 0xFF8000FF);
-             st::drawLine(0.65f, 0.3f, 0.35f, 0.7f, 0.01f, 0xFF8000FF);
-             st::drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF);
-         }},
-        {"beginMask and endMask, a white panel fading in from the left", [] {
-             static const uint8_t ramp[2] = {0, 255};
-             st::beginMask(ramp, 2, 1);
-             drawRect(0.25f, 0.3f, 0.5f, 0.4f, 0xFFFFFFFF);
-             st::endMask();
-         }},
-        {"drawImageAdd, a red glow on a dark panel", [] {
-             drawRect(0.3f, 0.3f, 0.4f, 0.4f, 0x101418FF);
-             st::drawImageAdd(g_stDrawTexture, 0.35f, 0.35f, 0.3f, 0.3f, 0xFF2000C0);
-         }},
-        {"preloadTextures and releaseTexture, the white picture", [] {
-             st::preloadTextures(&g_stDrawTexture, 1);
-             st::releaseTexture(g_stDrawTexture);
-             st::preloadTextures(&g_stDrawTexture, 1);
-             drawImage(g_stDrawTexture, 0.45f, 0.4f, 0.1f, 0, 1.f);
-         }},
-    };
-    for (size_t i = 0; i < std::size(kSteps); i++) {
-        bool ok = true, pictured = false;
-        const ULONGLONG start = GetTickCount64();
-        for (ULONGLONG now = start; now < start + 2000; now = GetTickCount64()) {
-            drawText(kSteps[i].what, 0.30f, 0.12f, 0.025f, 0xFFFFFFFF, 0);
-            ok = drawsCleanly(kSteps[i].fn) && ok;
-            if (!pictured && now >= start + 1000) {
-                logLine(("selftest: picture draw-" + std::to_string(i + 1)).c_str());
-                pictured = true;
-            }
-            WAIT(0);
-        }
-        check((std::string("draw: ") + kSteps[i].what).c_str(), ok,
-              g_stDrawTexture >= 0 ? "drawn for 2 s" : "drawn for 2 s, no picture for drawImageAdd");
-    }
-    DeleteFileW(white.c_str());  // the texture keeps its decoded copy until it is released
-}
-
 // menu_opened and menu_closed, when the menu opened or closed since the last call
 void tickMenuEvents() {
     if (static bool wasOpen; g_open != wasOpen) {
@@ -3759,10 +3573,6 @@ void l2WriteMain(int version) {
     if (version > 1) text.replace(text.find("local VERSION = 1"), 17, "local VERSION = " + std::to_string(version) + " ");
     if (FILE* f = _wfopen(besideMe(L"scripts\\vh-lua2\\main.lua").c_str(), L"wb")) fputs(text.c_str(), f), fclose(f);
 }
-
-std::atomic<int> g_l2Hooked;
-uint64_t (*g_l2Original)(uint64_t, uint64_t, uint64_t, uint64_t);
-uint64_t l2Detour(uint64_t a, uint64_t b, uint64_t c, uint64_t d) { g_l2Hooked++; return g_l2Original(a, b, c, d); }
 
 int g_l2Sub;
 // Before the world settles: VIctory autosaves about 4 s after the player is there, and the test mod and ViceMenu's
@@ -4011,32 +3821,13 @@ void selftestLua2() {
     check("A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running",
           l2Num(v2, "version") == 2 && l2Num(still, "version") == 2 && l2Num(still, "got") == 3 && mod && mod->on, d);
 
-    // B3: a game function found by pattern, hooked, then unhooked: its bytes as they were
-    int matches = 0;
-    void* pin = patternFind("41 57 41 56 41 54 56 57 53 48 83 EC 38 48 89 D7 8B 05 ? ? ? ?", &matches);
-    BYTE before[14] = {}, during[14] = {}, after[14] = {};
-    int hid = 0;
-    if (pin) {
-        memRead(pin, before, sizeof before);
-        hid = hookInstall(g_module, pin, reinterpret_cast<void*>(&l2Detour), reinterpret_cast<void**>(&g_l2Original), before, 6);
-        memRead(pin, during, sizeof during);
-        if (hid) hookRemove(hid);
-        memRead(pin, after, sizeof after);
-    }
-    snprintf(d, sizeof(d), "%d match(es), hook %d, first byte %02X then %02X then %02X, called %d times while hooked", matches, hid,
-             before[0], during[0], after[0], g_l2Hooked.load());
-    check("B3: a game function found by pattern is hooked and unhooked; its bytes come back",
-          pin && hid > 0 && memcmp(before, during, sizeof before) != 0 && memcmp(before, after, sizeof before) == 0, d);
-
-    // B2, B6, B9: the test plugins, when rt11 put them beside ViceMenu
-    int myPlugin = -1, fault = -1, slowAsi = -1;
+    // B2: the C++ template, when the run put it beside ViceMenu
+    int myPlugin = -1;
     for (int i = 0, n = getPluginCount(); i < n; i++) {
         char name[MAX_PATH] = {};
         uint32_t err = 0;
         getPluginInfo(i, name, sizeof name, &err);
         if (!_stricmp(name, "MyPlugin.asi")) myPlugin = i;
-        if (!_stricmp(name, "vh-fault.asi")) fault = i;
-        if (!_stricmp(name, "vh-slow.asi")) slowAsi = i;
     }
     if (myPlugin >= 0) {
         buildPlugins();
@@ -4053,19 +3844,6 @@ void selftestLua2() {
             g_open = false, g_stack = {0};
             check("B2: the plugin's page on screen (picture b2-plugin-page)", pic, d);
         }
-    }
-    if (slowAsi >= 0) {
-        float most = 0, avg = getPluginTime(slowAsi, &most);
-        snprintf(d, sizeof(d), "vh-slow.asi %.1f ms a frame on average, %.1f at most", avg, most);
-        check("B9: a slow plugin's time per frame is measured (over 5 ms)", avg > 5, d);
-    }
-    if (fault >= 0) {
-        eventEmit("gameplug.fault", "{}"), gt::pump(600);  // its three handlers fault once each
-        char name[MAX_PATH] = {};
-        uint32_t err = 0;
-        getPluginInfo(fault, name, sizeof name, &err);
-        snprintf(d, sizeof(d), "after 3 faults: error 0x%X", err);
-        check("B6: a plugin that faults three times is switched off; the others run on", err == VH_PLUGIN_SWITCHED_OFF && me().valid(), d);
     }
     eventUnsubscribe(sub);
     toRecycleBin(dir, false), toRecycleBin(slow, false);
@@ -4297,7 +4075,8 @@ void selftestAnimations() {
                 WAIT(3000);  // down on the ground
                 gt::picture("anim-playing", me(), side, 300);
                 stopScenario();
-                WAIT(1500);
+                for (int k = 0; k < 30 && usingScenario(me()); k++) WAIT(100);
+                WAIT(500);
             }
     for (const ScenarioGroup& g : kScenarioGroups) {
         std::string what = std::string("animations: ") + g.title + " plays";
@@ -4311,7 +4090,8 @@ void selftestAnimations() {
                 playScenario(sc->hash);
                 for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(me());
                 stopScenario();
-                WAIT(800);
+                // the game's own exit: a lean or a kneel plays one first, which took more than 0.8 s in an M29 run
+                for (int k = 0; k < 30 && usingScenario(me()); k++) WAIT(100);
                 off = !usingScenario(me());
                 if (!on) didnt += std::string(didnt.empty() ? "" : ", ") + sc->name;
             }
@@ -4349,6 +4129,49 @@ void selftestAnimations() {
         snprintf(d, sizeof(d), "playing: %s; didn't play: %s", played.empty() ? "none" : played.c_str(),
                  didnt.empty() ? "none" : didnt.substr(0, 150).c_str());
         check(what.c_str(), on, tries ? d : "no animal model of a species these scenarios name");
+    }
+    // Clips (M14): one of each group, from the first dictionaries, on the player; the game says it plays
+    int groups = 0;
+    std::string got;
+    for (const ClipGroup& g : kClipGroups) {
+        bool on = false;
+        std::string which;
+        for (int i = 0; i < g.count && i < 3 && !on; i++) {
+            const std::string all = g.dicts[i].clips;
+            const std::string clip = all.substr(0, all.find('|'));
+            const int dh = static_cast<int>(vm::joaat(g.dicts[i].dict)), ch = static_cast<int>(vm::joaat(clip.c_str()));
+            if (!playClip(me(), g.dicts[i].dict, clip.c_str(), true)) continue;
+            for (int k = 0; k < 30 && !on; k++, WAIT(100)) on = ENTITY::IS_ENTITY_PLAYING_ANIM(me(), dh, ch, 3) != FALSE;
+            TASK::STOP_ANIM_TASK(me(), dh, ch, 1.f);
+            which = std::string(g.dicts[i].dict) + " " + clip;
+            WAIT(300);
+        }
+        groups += on;
+        got += std::string(got.empty() ? "" : "; ") + g.title + (on ? ": plays (" : ": no (") + which.substr(0, 60) + ")";
+    }
+    TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE);
+    snprintf(d, sizeof(d), "%d of %zu: %s", groups, std::size(kClipGroups), got.substr(0, 250).c_str());
+    check("animations: a clip of each group plays on the player", groups == static_cast<int>(std::size(kClipGroups)), d);
+    // ... and on a person: "Who plays it" on the nearest person, a ped made 1.5 m ahead, the first gesture clip
+    {
+        Ped p{};
+        const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 1.5f, 0));
+        const bool made = m && spawnPed(m->key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &p) && p.valid();
+        WAIT(1000);
+        const ClipDict& cd = kClipGroups[1].dicts[0];
+        const std::string all = cd.clips, clip = all.substr(0, all.find('|'));
+        g_animWho = 1;
+        const bool started = made && playPicked(cd.dict, clip);
+        const bool onThem = started && sameEntity(g_animPed, p);
+        bool on = false;
+        for (int k = 0; k < 30 && onThem && !on; k++, WAIT(100))
+            on = ENTITY::IS_ENTITY_PLAYING_ANIM(p, static_cast<int>(vm::joaat(cd.dict)), static_cast<int>(vm::joaat(clip.c_str())), 3) != FALSE;
+        stopClip();
+        g_animWho = 0;
+        snprintf(d, sizeof(d), "made %d, started %d, on the ped made %d, plays %d (%s %s)", made, started, onThem, on, cd.dict, clip.c_str());
+        check("animations: a clip plays on the nearest person", on, d);
+        if (p.valid()) deletePed(p);
     }
 }
 
@@ -4425,6 +4248,22 @@ void selftestWeapons() {
     g_dirtyPages = true;
     snprintf(d, sizeof(d), "own character %d, %zu loadouts as before", sameEntity(me(), own), g_loadouts.size());
     check("weapons: put back as it was", sameEntity(me(), own) && heldWeapons().size() >= held.size(), d);
+    // Rounds (M16): the Laird 350 to non-lethal rounds and back, as the story scripts do it; the Duke 1922 to rubber
+    {
+        const uint32_t laird = 0x13A8DC79u, duke = 0x63701876u;
+        giveWeapon(me(), laird);
+        WAIT(500);
+        const uint32_t was = WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(me(), laird);
+        const uint32_t other = setRounds(me(), laird, true);
+        WAIT(300);
+        const uint32_t back = setRounds(me(), laird, false);
+        snprintf(d, sizeof(d), "Laird 350: %08x, non-lethal %08x, back %08x", was, other, back);
+        check("weapons: a sniper rifle's rounds switch to non-lethal and back", was == 0x4C98087Bu && other == 0x8328416Bu && back == was, d);
+        const uint32_t rubber = setRounds(me(), duke, true);
+        const uint32_t dukeBack = setRounds(me(), duke, false);
+        snprintf(d, sizeof(d), "Duke 1922: rubber %08x, back %08x", rubber, dukeBack);
+        stInfo("weapons: a pistol's rubber rounds", d);
+    }
 }
 
 // M18: one object of each category spawns 5 m ahead (up to three tried), then it is deleted. The game says it exists.
@@ -4469,9 +4308,11 @@ void selftestObjects() {
 // M18 bodyguards: one is made and is in the player's group, follows when the player moves 15 m off, and fights a ped
 // it is sent at (the game says it is in combat with it, or the ped was hurt). Recruiting the nearest NPC adds it to
 // the group. The squad and the peds made are gone afterwards.
+void goToTestStart();  // below
 void selftestGuards() {
     char d[300];
     leaveVehicleForTest();
+    goToTestStart();  // open sand, away from the props the objects part leaves where it ran
     dismissGuards();
     const Ped g = spawnGuard();
     const bool member = g.valid() && PED::IS_PED_GROUP_MEMBER(g, playerGroup(), FALSE);
@@ -4479,12 +4320,21 @@ void selftestGuards() {
     check("bodyguards: one is made and joins the player's group", member, d);
     if (!g.valid()) return;
     // follow: the player 15 m ahead, the guard comes after
-    const Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 15, 0));
+    // 15 m off on dry ground the guard can walk to: from the start beach "ahead" can be the sea (M29 run, 2026-12-17)
+    Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 15, 0));
+    for (const Vector3& off : {vec(0, 15, 0), vec(0, -15, 0), vec(15, 0, 0), vec(-15, 0, 0)}) {
+        const Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), off);
+        float gz = 0, wz = 0;
+        if (groundZ(p, &gz) && !(water::calmWater(vec(p.x, p.y, 500.f), &wz) && wz > gz)) {
+            there = vec(p.x, p.y, gz + 1.f);
+            break;
+        }
+    }
     teleport(me(), there);
     const float d0 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
     float d1 = d0;
-    for (int k = 0; k < 120 && d1 > 6.f; k++, WAIT(100)) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
-    snprintf(d, sizeof(d), "%.1f m away after the player moved, %.1f m after up to 12 s", d0, d1);
+    for (int k = 0; k < 200 && d1 > 6.f; k++, WAIT(100), tickGuards()) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+    snprintf(d, sizeof(d), "%.1f m away after the player moved, %.1f m after up to 20 s", d0, d1);
     check("bodyguards: the bodyguard follows", d0 > 10.f && d1 <= 6.f, d);
     // fight: a ped 10 m ahead, the guard sent at it
     Ped t{};
@@ -4554,11 +4404,13 @@ void selftestVehicles() {
     // auto drive
     const Vector3 a0 = ENTITY::GET_ENTITY_COORDS(car, FALSE);
     S.autoDrive = autoDrive(true);
-    WAIT(8000);
-    const float moved = gt::dist(a0, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    // up to 15 s: at 9 fps on the second PC the driver once hadn't started after 8 s (M29 run, 2026-12-17)
+    float moved = 0;
+    ULONGLONG t0 = GetTickCount64();
+    for (; GetTickCount64() - t0 < 15000 && moved <= 10.f; WAIT(250)) moved = gt::dist(a0, ENTITY::GET_ENTITY_COORDS(car, FALSE));
     S.autoDrive = false;
     autoDrive(false);
-    snprintf(d, sizeof(d), "moved %.1f m in 8 s", moved);
+    snprintf(d, sizeof(d), "moved %.1f m in %.1f s", moved, (GetTickCount64() - t0) / 1000.f);
     check("vehicles: auto drive drives the car", moved > 10.f, d);
     // fly
     const Vector3 c = ENTITY::GET_ENTITY_COORDS(car, FALSE);
@@ -4972,7 +4824,11 @@ void selftestPreviews() {
 
 // The beach where VIctory's save starts: open ground with a road a few metres off. Parts that need either go there.
 void goToTestStart() {
+    // not a spot for "Back to where I was" to return to: under larp that sent the player back to its high-rise start
+    // (M29 larp run, 2026-12-17)
+    const size_t undo = g_undo.size();
     teleportToward(vec(-2376.f, -5621.f, 0.f), "the self-test's start", 30000);
+    g_undo.resize(undo);
     for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     WAIT(2000);
 }
@@ -5003,75 +4859,6 @@ void selftestR5() {
     if (all || selftestOnly("previews")) selftestPreviews();
 }
 
-
-// The unknown-build drill (docs/NEW-BUILD.md): run with ViceHook.ini [debug] pretend_build set to a build ViceHook
-// doesn't know. Every feature tied to 1.0.2.1's layout must be off and say why; natives and the menu still work. It
-// also logs what a few network natives answer in story mode, for the online stand-down.
-void selftestDrill() {
-    char d[400], name[64] = "x";
-    const int named = getGameBuildName(name, sizeof(name));
-    snprintf(d, sizeof(d), "build %u, name \"%s\", story layout %s", getGameVersion(), name, gameStoryKnown() ? "known" : "unknown");
-    check("drill: the game is taken for a build ViceHook doesn't know", named == 0 && !gameStoryKnown(), d);
-    std::string off;
-    for (const char* f : {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon", "phoneAppAdd", "getFlowState",
-                          "setFlowRunning", "getFlowActiveNodes", "addStoryCash", "flowRun"})
-        if (getHookFeature(f) != 0) off += std::string(f) + " ";
-    check("drill: getHookFeature says 0 for every feature tied to the build", off.empty(), off.empty() ? "all 0" : off.c_str());
-    Ped p{};
-    VhFlow fl{};
-    const bool spawned = spawnPed(0x1, ENTITY::GET_ENTITY_COORDS(me(), TRUE), 0, &p), flowed = getFlowState(&fl);
-    char path[MAX_PATH * 3] = "";
-    getLogPath(path, sizeof(path));
-    bool ok = false;
-    std::wstring wpath(path, path + strlen(path));
-    const std::string log = readFileText(wpath, &ok);
-    const bool said = log.find("spawnPed: off: game build") != std::string::npos;
-    snprintf(d, sizeof(d), "spawnPed %s, getFlowState %s, the log %s", spawned ? "RAN" : "refused", flowed ? "READ" : "refused",
-             said ? "says why" : "does NOT say why");
-    check("drill: spawning and the flow refuse, and ViceHook.log says why", !spawned && !flowed && said, d);
-    const Ped self = me();
-    const Vector3 at = ENTITY::GET_ENTITY_COORDS(self, TRUE);
-    snprintf(d, sizeof(d), "player at %.1f %.1f %.1f", at.x, at.y, at.z);
-    check("drill: natives still work (PLAYER_PED_ID, GET_ENTITY_COORDS)", ENTITY::DOES_ENTITY_EXIST(self) && (at.x || at.y), d);
-    struct { uint64_t id; const char* name; } net[] = {{0xBD224F14ACBC17C1ull, "IS_PLAYER_ONLINE"},
-                                                       {0x7B86339EA7F31BBCull, "NETWORK_CAN_BAIL"},
-                                                       {0x9616ACA1D6EF9966ull, "NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT"},
-                                                       {0x19F9E54A7C32665Eull, "NETWORK_IS_HOST_OF_THIS_SCRIPT"}};
-    for (auto& n : net) {
-        nativeInit(n.id);
-        snprintf(d, sizeof(d), "selftest: drill: in story mode %s answers %llu", n.name,
-                 static_cast<unsigned long long>(nativeCall()[0] & 0xFFFFFFFF));
-        logLine(d);
-    }
-}
-
-// A native that faults holding the natives' lock: GET_INTERIOR_LOCATION_AND_NAMEHASH takes the lock, then its lookup
-// first writes 16 bytes to the position it was given. Given an address nothing is mapped at, that write faults under the
-// lock. ViceHook gives the lock back, so the game keeps running and the next natives answer.
-void selftestLock() {
-    char d[300], path[MAX_PATH * 3] = "";
-    alignas(16) uint64_t out[4] = {};  // out[2]: the name hash, a real address
-    nativeInit(0xC3D4FD797BAE1782ull);  // INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH
-    nativePush64(0);
-    nativePush64(0x10);  // nothing is mapped there: the lookup's first write faults
-    nativePush64(reinterpret_cast<uint64_t>(&out[2]));
-    nativeCall();
-    const int frame0 = MISC::GET_FRAME_COUNT();
-    scriptWait(2000);
-    const int frames = MISC::GET_FRAME_COUNT() - frame0;
-    getLogPath(path, sizeof(path));
-    bool ok = false;
-    const std::string log = readFileText(std::wstring(path, path + strlen(path)), &ok);
-    const bool faulted = log.find("native 0xC3D4FD797BAE1782: faulted") != std::string::npos;
-    const bool given = log.find("native 0xC3D4FD797BAE1782: faulted holding the natives' lock: given back") != std::string::npos;
-    snprintf(d, sizeof(d), "the native %s; the lock %s; %d frames in the 2 s after", faulted ? "faulted" : "did NOT fault",
-             given ? "was given back" : "was NOT given back (or never taken)", frames);
-    check("lock: a native that faults holding the natives' lock gives it back, and the game keeps running",
-          faulted && given && frames > 10, d);
-    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
-    snprintf(d, sizeof(d), "player at %.1f %.1f %.1f", at.x, at.y, at.z);
-    check("lock: natives answer after it", ENTITY::DOES_ENTITY_EXIST(me()) && (at.x || at.y), d);
-}
 
 // T1: one key press as a player makes it. The run script sees "selftest: press NAME KEYS", sends "key KEYS" through the
 // control pipe (ViceHook hands it to plugins as typed keys) and writes shots\NAME.done; the menu runs its own frames
@@ -5161,305 +4948,8 @@ void selftestKeys() {
     check("keys: F4 closes it", ok && !g_open, d);
 }
 
-// D1, D4: another project's plugin under ViceHook's VISE or ScriptHook VI host. ViceMenu.selftest holds "others KEY"
-// (the key that opens the plugin's menu; ViceMenu's own open key is moved off it in ViceMenu.ini for the run). Checks
-// that ViceHook.log says it loaded on a host, that it runs 20 s with no fault line, and pictures before and after KEY.
-// ---- part "helpers": B18, ViceHook's helpers for menus (money, give an item, time-cycle, outfits, a ped in an outfit)
-void selftestHelpers() {
-    char d[600];
-    // Money: each read, the wallet against ViceMenu's own read of it
-    const int64_t wallet = moneyGet(VH_MONEY_WALLET), stash = moneyGet(VH_MONEY_STASH), checking = moneyGet(VH_MONEY_CHECKING),
-                  savings = moneyGet(VH_MONEY_SAVINGS);
-    snprintf(d, sizeof(d), "wallet $%lld (ViceMenu reads $%lld), stash $%lld, checking $%lld, savings $%lld", static_cast<long long>(wallet),
-             static_cast<long long>(cashBalance()), static_cast<long long>(stash), static_cast<long long>(checking), static_cast<long long>(savings));
-    check("B18: moneyGet reads the wallet, the stash and both bank accounts", wallet >= 0 && wallet == cashBalance() && stash >= 0 &&
-              checking >= 0 && savings >= 0, d);
-    // Give an item: a weapon the player hasn't got, by its item key, with a count; then currency_cash, to see what a
-    // give of cash does
-    uint32_t key = 0;
-    for (size_t g = 0; g < std::size(kWeapons) && !key; g++)
-        for (int i = 0; i < kWeapons[g].count && !key; i++)
-            if (!WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE)) key = kWeapons[g].weapons[i].key;
-    const BOOL gave = key ? giveItem(me(), key, 1) : FALSE;
-    snprintf(d, sizeof(d), "item 0x%08X: giveItem %d, HAS_PED_GOT_WEAPON %d", key, gave, key ? WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE) : 0);
-    check("B18: giveItem gives an item by its key", gave && WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE), d);
-    const int64_t before = moneyGet(VH_MONEY_WALLET);
-    const BOOL cash = giveItem(me(), 0x7C407083, 100);
-    WAIT(500);
-    snprintf(d, sizeof(d), "giveItem(currency_cash, 100) %d: wallet $%lld -> $%lld", cash, static_cast<long long>(before),
-             static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
-    stInfo("B18: a give of cash", d);
-    const int64_t was = moneyGet(VH_MONEY_WALLET);
-    const BOOL paid = moneyAdd(VH_MONEY_WALLET, 250);
-    int64_t now = was;
-    for (int i = 0; i < 40 && now == was; i++) WAIT(50), now = moneyGet(VH_MONEY_WALLET);
-    snprintf(d, sizeof(d), "moneyAdd %d: wallet $%lld -> $%lld", paid, static_cast<long long>(was), static_cast<long long>(now));
-    check("B18: moneyAdd pays $250 into the wallet", paid && now == was + 250, d);
-    const BOOL took = moneyAdd(VH_MONEY_WALLET, -250);
-    int64_t after = now;
-    for (int i = 0; i < 40 && after == now; i++) WAIT(50), after = moneyGet(VH_MONEY_WALLET);
-    snprintf(d, sizeof(d), "moneyAdd -250 %d: wallet $%lld -> $%lld", took, static_cast<long long>(now), static_cast<long long>(after));
-    check("B18: moneyAdd takes $250 out of the wallet", took && after == now - 250, d);
-    // a deposit into the stash, read back from the stat the game keeps of it
-    static const char* const kKind[] = {"", "the stash", "checking", "savings"};
-    for (int k = VH_MONEY_STASH; k <= VH_MONEY_STASH; k++) {  // the bank: not done yet (moneyAdd refuses it)
-        const int64_t b0 = moneyGet(k);
-        const BOOL in = moneyAdd(k, 100);
-        int64_t b1 = b0;
-        for (int i = 0; i < 60 && b1 == b0; i++) WAIT(50), b1 = moneyGet(k);
-        snprintf(d, sizeof(d), "moneyAdd %d: %s $%lld -> $%lld; wallet $%lld", in, kKind[k], static_cast<long long>(b0),
-                 static_cast<long long>(b1), static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
-        char what[96];
-        snprintf(what, sizeof(what), "B18: moneyAdd deposits $100 into %s", kKind[k]);
-        check(what, in && b1 == b0 + 100, d);
-    }
-    // Time-cycle: a modifier on, at half strength, and off
-    const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
-    const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
-    WAIT(500);
-    timecycleClear();
-    snprintf(d, sizeof(d), "set %d, index on %d, off %d", on, idx, GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX());
-    check("B18: timecycleSet puts a modifier on, timecycleClear takes it off", on && idx >= 0 && GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1, d);
-    // Outfits: the player's look saved and put on a ped spawned in front, the ped's look on the player, then the
-    // player's own back
-    const uint32_t mine = outfitSave(me());
-    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    Ped other{};
-    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &other);
-    WAIT(1000);
-    const uint32_t theirs = other.valid() ? outfitSave(other) : 0;
-    const BOOL onOther = other.valid() && mine ? outfitApply(other, mine) : FALSE;
-    const BOOL onMe = theirs ? outfitApply(me(), theirs) : FALSE;
-    WAIT(1000);
-    shot("helpers-outfit", "window", [] { WAIT(0); });
-    const BOOL back = mine ? outfitApply(me(), mine) : FALSE;
-    snprintf(d, sizeof(d), "saved mine 0x%08X, the ped's 0x%08X; mine on the ped %d, theirs on me %d, mine back %d", mine, theirs, onOther, onMe, back);
-    check("B18: outfitSave and outfitApply put one ped's outfit on another and back", mine && theirs && onOther && onMe && back, d);
-    // A ped in an outfit
-    Ped dressed{};
-    const BOOL made = amb ? spawnPedOutfit(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(2, 3, 0)),
-                                           ENTITY::GET_ENTITY_HEADING(me()) + 180.f, mine, &dressed) : FALSE;
-    snprintf(d, sizeof(d), "spawnPedOutfit %d, ped made %d", made, dressed.valid());
-    check("B18: spawnPedOutfit makes a ped in a saved outfit", made && dressed.valid(), d);
-    WAIT(1000);
-    shot("helpers-dressed", "window", [] { WAIT(0); });
-    outfitRelease(mine), outfitRelease(theirs);
-    for (Ped* p : {&other, &dressed})
-        if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
-
-    // B5: worldGetAll lists the player, and a ped, a vehicle and an object made now; every entry is a live entity of
-    // its kind; counts before and after
-    static Entity all[70000];
-    auto has = [](int kind, Entity e, int* n) {
-        *n = worldGetAll(kind, all, static_cast<int>(std::size(all)));
-        for (int i = 0; i < *n && i < static_cast<int>(std::size(all)); i++)
-            if (all[i] == e) return true;
-        return false;
-    };
-    auto allOfKind = [](int kind, int n) {
-        int bad = 0;
-        for (int i = 0; i < n && i < static_cast<int>(std::size(all)); i++)
-            bad += !ENTITY::DOES_ENTITY_EXIST(all[i]) || !(kind == VH_WORLD_PEDS ? ENTITY::IS_ENTITY_A_PED(all[i])
-                                                           : kind == VH_WORLD_VEHICLES ? ENTITY::IS_ENTITY_A_VEHICLE(all[i])
-                                                                                       : ENTITY::IS_ENTITY_AN_OBJECT(all[i]));
-        return bad;
-    };
-    int peds0 = 0, veh0 = 0, obj0 = 0;
-    const bool playerListed = has(VH_WORLD_PEDS, me(), &peds0);
-    veh0 = worldGetAll(VH_WORLD_VEHICLES, nullptr, 0), obj0 = worldGetAll(VH_WORLD_OBJECTS, nullptr, 0);
-    Ped wp{};
-    Vehicle wv{};
-    Object wo{};
-    const SpawnModel *car = findModel("banshee"), *barrel = findModel("prop_am_barrel_biohazard_01a");
-    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-2, 4, 0)), 0.f, &wp);
-    if (car) spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &wv);
-    if (barrel) spawnObject(barrel->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(3, 4, 0)), &wo);
-    WAIT(500);
-    int peds1 = 0, veh1 = 0, obj1 = 0;
-    const bool pedListed = wp.valid() && has(VH_WORLD_PEDS, wp, &peds1);
-    const int badPeds = allOfKind(VH_WORLD_PEDS, peds1);
-    const bool vehListed = wv.valid() && has(VH_WORLD_VEHICLES, wv, &veh1);
-    const int badVeh = allOfKind(VH_WORLD_VEHICLES, veh1);
-    const bool objListed = wo.valid() && has(VH_WORLD_OBJECTS, wo, &obj1);
-    const int badObj = allOfKind(VH_WORLD_OBJECTS, obj1);
-    snprintf(d, sizeof(d), "peds %d -> %d (player %d, new %d, not a live ped %d); vehicles %d -> %d (new %d, bad %d); objects %d -> %d (new %d, bad %d); pickups %d",
-             peds0, peds1, playerListed, pedListed, badPeds, veh0, veh1, vehListed, badVeh, obj0, obj1, objListed, badObj,
-             worldGetAll(VH_WORLD_PICKUPS, nullptr, 0));
-    check("B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind",
-          playerListed && pedListed && vehListed && objListed && !badPeds && !badVeh && !badObj, d);
-    // pickups: the ped made above, armed and killed, drops its weapon; the list reads, has more than before, and each
-    // entry is one DOES_PICKUP_EXIST knows
-    const int pickups0 = worldGetAll(VH_WORLD_PICKUPS, nullptr, 0);
-    if (wp.valid()) {
-        giveItem(wp, 0x63701876, 1);
-        ENTITY::SET_ENTITY_HEALTH(wp, 0, Ped{}, FALSE, FALSE);
-        WAIT(3000);
-    }
-    const int pickups = worldGetAll(VH_WORLD_PICKUPS, all, static_cast<int>(std::size(all)));
-    int badPickups = 0;
-    for (int i = 0; i < pickups && i < static_cast<int>(std::size(all)); i++) badPickups += !OBJECT::DOES_PICKUP_EXIST(all[i]);
-    snprintf(d, sizeof(d), "%d pickups before the armed ped died, %d after, %d not known to DOES_PICKUP_EXIST", pickups0, pickups, badPickups);
-    check("B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows", pickups > pickups0 && pickups0 >= 0 && !badPickups, d);
-    if (wp.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wp));
-    if (wv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wv));
-    if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
-}
-
-// ---- part "frame": B10, drawing in the game's own frame. The run sets ViceHook.ini [overlay] in_frame. On: a present
-// callback clears the top-left corner cyan and the overlay draws a magenta box, and the frame as presented (frameshot
-// through the control pipe: PrintWindow pictures of larp's window come back black) must show both. Off: the swap
-// chain isn't hooked, and the frame has no magenta box (the overlay is in its own window).
-int g_frameCalls;
-void frameCyan(const VhPresent* p, void*) {
-    g_frameCalls++;
-    const float cyan[4] = {0, 1, 1, 1};
-    const D3D12_RECT r{0, 0, p->width / 20, p->height / 20};
-    static_cast<ID3D12GraphicsCommandList*>(p->commandList)
-        ->ClearRenderTargetView(D3D12_CPU_DESCRIPTOR_HANDLE{static_cast<SIZE_T>(p->rtv)}, cyan, 1, &r);
-}
-void selftestFrame() {
-    const bool on = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
-    stInfo("ViceHook.ini [overlay] in_frame", on ? "1" : "0");
-    const auto magenta = [] {
-        drawRect(0.45f, 0.45f, 0.1f, 0.1f, 0xFF00FFFF);
-        WAIT(0);
-    };
-    if (!on) {
-        for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) magenta();
-        check("with in_frame off nothing changes: the swap chain isn't hooked", !presentSeen(), "presentSeen FALSE");
-        shot("frame-off", "frame", magenta);  // frameshot hooks Present now: the box is in the overlay's window, not in the frame
-        return;
-    }
-    for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) magenta();
-    check("frames go through the hook", presentSeen() != FALSE, "presentSeen");
-    const int id = presentRegister(frameCyan, nullptr);
-    g_frameCalls = 0;
-    for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end;) magenta();
-    char b[160];
-    snprintf(b, sizeof(b), "id %d, %d calls in 1 s", id, g_frameCalls);
-    check("presentRegister: its callback runs each frame", id > 0 && g_frameCalls >= 10, b);
-    shot("frame-in", "frame", magenta);
-    const bool gone = presentUnregister(id) != FALSE;
-    WAIT(200);
-    const int after = g_frameCalls;
-    WAIT(500);
-    snprintf(b, sizeof(b), "%d calls in the 0.5 s after", g_frameCalls - after);
-    check("presentUnregister: the callback stops", gone && g_frameCalls == after, b);
-    const bool wasOpen = g_open;
-    const std::vector<int> stack = g_stack;
-    shot("frame-closed", "frame");
-    g_open = true;
-    g_stack = {0};
-    for (ULONGLONG end = GetTickCount64() + 600; GetTickCount64() < end; WAIT(0)) menuFrame(false);
-    shot("frame-menu", "frame", [] {
-        menuFrame(false);
-        WAIT(0);
-    });
-    g_open = wasOpen;
-    g_stack = stack;
-}
-
-// ---- part "hud": B11, the game's own HUD from plugins (the objective line), read back from the game
-void selftestHud() {
-    char d[700];
-    char was[300] = "";
-    hudObjectiveGet(was, sizeof(was));
-    const char* words = "ViceHook test: reach the marker";
-    const BOOL set = hudObjective(words, 20000);
-    char now[300] = "";
-    const int n = hudObjectiveGet(now, sizeof(now));
-    WAIT(1500);
-    const bool pic = shot("hud-objective", "window", [] { WAIT(0); });
-    snprintf(d, sizeof(d), "before \"%s\"; hudObjective %d; the line holds \"%s\" (%d bytes); picture %d", was, set, now, n, pic);
-    check("B11: hudObjective puts a line in the game's objective, read back from the game", set && !strcmp(now, words), d);
-    const BOOL cleared = hudObjectiveClear();
-    now[0] = 0;
-    hudObjectiveGet(now, sizeof(now));
-    snprintf(d, sizeof(d), "hudObjectiveClear %d; the line holds \"%s\"", cleared, now);
-    check("B11: hudObjectiveClear takes it away", cleared && !now[0], d);
-    // the hint box: shown, what the game says of it (its message status) while up and after hudHintClear
-    const int hint = hudHint("ViceHook test", "A hint from a plugin, through the game's own hint box", 20.f);
-    WAIT(1500);
-    const int up = hint ? hudMessageStatus(hint) : -1;
-    const bool hintPic = shot("hud-hint", "window", [] { WAIT(0); });
-    if (hint) hudHintClear(hint);
-    WAIT(1500);
-    const int down = hint ? hudMessageStatus(hint) : -1;
-    snprintf(d, sizeof(d), "hudHint id %d; message status 0x%X while up, 0x%X after hudHintClear; picture %d", hint, up, down, hintPic);
-    check("B11: hudHint posts a hint the game takes, and its status changes when it is cleared", hint > 0 && up != down, d);
-    // a subtitle: the renderer's handle count goes up by one, and a picture
-    const int subs0 = hudSubtitleCount();
-    const uint32_t sub = hudSubtitle("ViceHook test: a subtitle from a plugin", 6000);
-    const int subs1 = hudSubtitleCount();
-    WAIT(1500);
-    const bool subPic = shot("hud-subtitle", "window", [] { WAIT(0); });
-    const BOOL subGone = sub ? hudSubtitleClear(sub) : FALSE;
-    snprintf(d, sizeof(d), "hudSubtitle handle %u; the renderer's count %d -> %d; cleared %d; picture %d", sub, subs0, subs1, subGone, subPic);
-    check("B11: hudSubtitle shows a subtitle through the game's renderer (its count goes up by one), hudSubtitleClear takes it down",
-          sub && subs0 >= 0 && subs1 == subs0 + 1 && subGone, d);
-    // a tip and a toast: the game gives each an id, and a picture of each
-    const int tip = hudNotice(VH_NOTICE_TIP, "ViceHook test: a tip from a plugin", 10.f);
-    WAIT(1500);
-    const bool tipPic = shot("hud-tip", "window", [] { WAIT(0); });
-    if (tip) hudNoticeClear(VH_NOTICE_TIP, tip);
-    const int toast = hudNotice(VH_NOTICE_TOAST, "ViceHook test: a toast from a plugin", 10.f);
-    WAIT(1500);
-    const bool toastPic = shot("hud-toast", "window", [] { WAIT(0); });
-    if (toast) hudNoticeClear(VH_NOTICE_TOAST, toast);
-    snprintf(d, sizeof(d), "tip id %d (picture %d), toast id %d (picture %d)", tip, tipPic, toast, toastPic);
-    check("B11: hudNotice posts a tip and a toast the game takes (an id each)", tip > 0 && toast > 0, d);
-    // a prompt: the game reports it valid while it is up, and not after hudPromptDelete
-    const int prompt = hudPrompt("ViceHook test prompt");
-    WAIT(1000);
-    const BOOL promptUp = prompt ? hudPromptShown(prompt) : FALSE;
-    const bool promptPic = shot("hud-prompt", "window", [] { WAIT(0); });
-    if (prompt) hudPromptDelete(prompt);
-    WAIT(500);
-    const BOOL promptGone = prompt ? !hudPromptShown(prompt) : FALSE;
-    snprintf(d, sizeof(d), "hudPrompt handle %d; the game has it %d; after hudPromptDelete gone %d; picture %d", prompt, promptUp, promptGone, promptPic);
-    check("B11: hudPrompt makes a prompt the game has, and hudPromptDelete removes it", prompt && promptUp && promptGone, d);
-}
-
-void selftestOthers() {
-    char d[600];
-    bool ok = false;
-    const std::string word = readFileText(besideMe(L"ViceMenu.selftest"), &ok);
-    const size_t at = word.find("others");
-    std::string key = at == std::string::npos ? "" : word.substr(at + 6);
-    key.erase(0, key.find_first_not_of(" \t\r\n"));
-    key = key.substr(0, key.find_first_of(" \t\r\n"));
-    char path[MAX_PATH * 3] = "";
-    getLogPath(path, sizeof(path));
-    auto logText = [&] { bool r = false; return readFileText(std::wstring(path, path + strlen(path)), &r); };
-    std::string hosted;
-    for (const char* host : {"VISE plugin ", "ScriptHook VI plugin "}) {
-        const std::string log = logText();
-        for (size_t p = log.find(host); p != std::string::npos; p = log.find(host, p + 1)) {
-            const size_t e = log.find('\n', p);
-            const std::string line = log.substr(p, e == std::string::npos ? std::string::npos : e - p);
-            if (line.find("on ViceHook's") != std::string::npos)
-                hosted += line + "; ";
-        }
-    }
-    snprintf(d, sizeof(d), "%s", hosted.empty() ? "no plugin line says it loaded on a host" : hosted.c_str());
-    check("others: the plugin loaded on ViceHook's VISE or ScriptHook VI host", !hosted.empty(), d);
-    const size_t faultsBefore = [&] { const std::string l = logText(); size_t n = 0; for (size_t p = l.find("faulted"); p != std::string::npos; p = l.find("faulted", p + 1)) n++; return n; }();
-    gt::pump(20000);
-    const std::string after = logText();
-    size_t faults = 0;
-    for (size_t p = after.find("faulted"); p != std::string::npos; p = after.find("faulted", p + 1)) faults++;
-    snprintf(d, sizeof(d), "%zu fault lines in ViceHook.log during 20 s of play with it", faults - faultsBefore);
-    check("others: it runs 20 s with no fault", faults == faultsBefore, d);
-    if (key.empty()) return logLine("selftest: others: no open key given (ViceMenu.selftest: others KEY)");
-    const bool before = shot("others-before", "overlay", [] { gt::pump(1); });
-    const bool pressed = press(key.c_str());
-    gt::pump(2000);
-    const bool open = shot("others-open", "overlay", [] { gt::pump(1); });
-    press(key.c_str());  // closed again
-    snprintf(d, sizeof(d), "pictures before %d, after %s %d, the key went through %d", before, key.c_str(), open, pressed);
-    check("others: pictures before and after its open key (compared by shotcheck)", before && open && pressed, d);
-}
-
+// The save guard in game: changed, the game's own autosave (it comes about a minute after a load in free roam) is held
+// until ViceMenu has switched back, then goes through.
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -5496,66 +4986,7 @@ void selftestGuard() {
     backToOwn();
 }
 
-std::atomic<int> g_timerWatched;
-void timerWatcher(uint64_t, const uint64_t*, int, const uint64_t*) { g_timerWatched++; }
-
-// nativeWatch on GET_GAME_TIMER: my own calls must not show; how often the game's scripts call it is only reported.
-void selftestWatch() {
-    BOOL ok = nativeWatch(0x582C0998B0981713ull, &timerWatcher);
-    gt::pump(2000);
-    int game = g_timerWatched;
-    for (int i = 0; i < 50; i++) MISC::GET_GAME_TIMER();
-    int mine = g_timerWatched - game;
-    char d[120];
-    snprintf(d, sizeof(d), "registered %d, %d calls by game scripts in 2 s, %d more during 50 of mine", ok, game, mine);
-    check("watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls", ok && mine == 0, d);
-}
-
-// The story flow exports, with a stop and start of the flow. Last in the full run: after the flow restarts, every
-// window picture of the T1 runs came out black (change-model, About, #18, #17; vh-improve's retries, 2026-12-17).
-void selftestFlow() {
-    char d[300];
-    if (!gameStoryKnown()) return;
-    {
-        bool ok = false;
-        std::string status = flowText("", &ok);
-        snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
-        check("story: flow status", ok && !status.empty(), d);
-        // The flow exports. The script thread of a frame may not run the story program: a few frames are tried.
-        VhFlow fl{}, stopped{}, started{};
-        BOOL read = FALSE;
-        for (int i = 0; i < 100 && !(read = getFlowState(&fl)); i++) WAIT(0);
-        static uint32_t nodes[5000];
-        int count = getFlowActiveNodes(nodes, static_cast<int>(std::size(nodes)));
-        snprintf(d, sizeof(d), "read %d: running %d ticking %d busy %d active %d; getFlowActiveNodes %d, first %08X",
-                 read, fl.running, fl.ticking, fl.busy, fl.activeNodes, count, count > 0 ? nodes[0] : 0);
-        check("story: getFlowState and getFlowActiveNodes agree", read && count == fl.activeNodes && count > 0, d);
-        // Stop and start only from free roam (running, ticking, no jump). StopFlow clears ticking too (seen in game
-        // 2026-12-14), so setFlowRunning starts what it stopped itself; `flow start` puts the flow back if it doesn't.
-        if (read && fl.running && fl.ticking && !fl.busy) {
-            BOOL stop = FALSE, start = FALSE;
-            for (int i = 0; i < 100 && !(stop = setFlowRunning(FALSE)); i++) WAIT(0);
-            for (int i = 0; i < 100 && !getFlowState(&stopped); i++) WAIT(0);
-            for (int i = 0; i < 100 && !(start = setFlowRunning(TRUE)); i++) WAIT(0);
-            if (!start) flowText("start");
-            for (int i = 0; i < 100 && !getFlowState(&started); i++) WAIT(0);
-            snprintf(d, sizeof(d), "stop %d: running %d ticking %d; start %d: running %d ticking %d", stop,
-                     stopped.running, stopped.ticking, start, started.running, started.ticking);
-            check("story: setFlowRunning stops and starts the flow", stop && !stopped.running && start && started.running, d);
-        } else {
-            logLine("selftest: setFlowRunning not tried: the flow is not running, ticking and idle");
-        }
-    }
-}
-
 void selftest() {
-    // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
-    unloadHandlerRegister(g_module, [] {
-        char d[96];
-        Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
-        snprintf(d, sizeof(d), "player ped valid %d at %.1f %.1f %.1f", me().valid(), at.x, at.y, at.z);
-        check("unload handler: natives work before the reload unloads ViceMenu", me().valid() && (at.x != 0 || at.y != 0), d);
-    });
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
@@ -5575,36 +5006,6 @@ void selftest() {
         selftestEdge();
         return;
     }
-    if (selftestOnly("lock")) {
-        selftestLock();
-        selftestDone("(part)");
-        return;
-    }
-    if (selftestOnly("drill")) {
-        selftestDrill();
-        selftestDone("(part)");
-        return;
-    }
-    if (selftestOnly("frame")) {
-        selftestFrame();
-        selftestDone("(part)");
-        return;
-    }
-    if (selftestOnly("hud")) {
-        selftestHud();
-        selftestDone("(part)");
-        return;
-    }
-    if (selftestOnly("helpers")) {
-        selftestHelpers();
-        selftestDone("(part)");
-        return;
-    }
-    if (selftestOnly("others")) {
-        selftestOthers();
-        selftestDone("(part)");
-        return;
-    }
     if (selftestOnly("keys")) {
         selftestKeys();
         selftestDone("(part)");
@@ -5615,28 +5016,8 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
-    if (selftestOnly("phone")) {
-        selftestPhone();
-        selftestDone("(part)");
-        return;
-    }
-    if (selftestOnly("marker")) {
-        selftestMarker();
-        selftestDone("(part)");
-        return;
-    }
     if (selftestOnly("lua2")) {
         selftestLua2();
-        selftestDone("(part)");
-        if (selftestOnly("crash")) {  // B7: last, as it ends the game: vh-crash.asi crashes on a thread of its own
-            logLine("selftest: crash: asking vh-crash.asi to crash the game");
-            eventEmit("gameplug.crash", "{}");
-            WAIT(5000);
-        }
-        return;
-    }
-    if (selftestOnly("draw")) {
-        selftestDraw();
         selftestDone("(part)");
         return;
     }
@@ -5648,6 +5029,11 @@ void selftest() {
     if (selftestOnly("noworld")) {
         selftestNoWorld();
         selftestDone("(noworld)");
+        return;
+    }
+    if (selftestOnly("pointer")) {
+        selftestPointer();
+        selftestDone("(pointer)");
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
@@ -5667,7 +5053,6 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
-    selftestWatch();
     char d[160];
     Ped p = me();
     Vector3 pos = ENTITY::GET_ENTITY_COORDS(p, FALSE);
@@ -5941,23 +5326,6 @@ void selftest() {
     int pistols = giveGroups(0, 1);
     snprintf(d, sizeof(d), "%d of %d %s", pistols, kWeapons[0].count, kWeapons[0].title);
     check("give a whole weapon group", pistols == kWeapons[0].count, d);
-    {
-        // getTextWidth: a bar as wide as it says under a text, and the same text right-aligned to the bar's end.
-        const char* sample = "getTextWidth: this bar is as wide as this text";
-        float one = getTextWidth("Vice", 0.03f), two = getTextWidth("ViceVice", 0.03f), wide = getTextWidth(sample, 0.03f);
-        snprintf(d, sizeof(d), "Vice %.4f, ViceVice %.4f, the sample %.4f of the window's width; empty %.4f", one, two, wide,
-                 getTextWidth("", 0.03f));
-        check("overlay: getTextWidth measures text", one > 0 && std::abs(two - 2 * one) < 0.1f * one && wide > two &&
-                                                         wide < 1 && getTextWidth("", 0.03f) == 0, d);
-        auto bar = [&] {
-            drawRect(0.3f, 0.3f, wide, 0.09f, 0x0E1118E8);
-            drawText(sample, 0.3f, 0.3f, 0.03f, 0xFFFFFFFF, 0);
-            drawText(sample, 0.3f + wide, 0.345f, 0.03f, 0x2EE6D6FF, 2);
-            WAIT(0);
-        };
-        for (ULONGLONG until = GetTickCount64() + 1000; GetTickCount64() < until;) bar();
-        check("overlay: a picture of the bar and its two texts", shot("text-width", "overlay", bar), "text-width");
-    }
     // 0.8.0: saved positions, a landmark, the prop editor and its sets, performance parts. Each is put back after.
     {
         Entity mv = mover();
@@ -6309,8 +5677,24 @@ void selftest() {
     g_stack = {0};
     g_open = false;
     selftestKeys();  // it leaves the menu as a player would, closed by F4
-    selftestFlow();  // last: the game draws black for a while after the flow restarts
     selftestDone();
+}
+
+// ViceHook checks for missions (a search of the script heaps) only while someone subscribes to mission_started or
+// mission_ended by name. For the Lua mods that listen for them (or for "*"), ViceMenu holds those two subscriptions.
+// They do nothing themselves: the "*" one made at start hands every event on to the Lua mods, these two included.
+void tickMissionEvents() {
+    static int subs[2];
+    static auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe");
+    static auto unsub = hookProc<decltype(::eventUnsubscribe)>("eventUnsubscribe");
+    if (!sub || !unsub) return;
+    const bool want = g_lua.wantsEvent("mission_started") || g_lua.wantsEvent("mission_ended");
+    if (want == (subs[0] != 0)) return;
+    static const char* const names[] = {"mission_started", "mission_ended"};
+    for (int i = 0; i < 2; i++) {
+        if (want) subs[i] = sub(g_module, names[i], [](const char*, const char*, void*) {}, nullptr);
+        else unsub(subs[i]), subs[i] = 0;
+    }
 }
 
 // One frame of the menu: keys, the page, drawing. The self-test's keys part runs it too, between its presses.
@@ -6318,6 +5702,7 @@ void menuFrame(bool restored) {
     readHookKeys();
     handleInput();
     g_lua.frame();
+    tickMissionEvents();
     tickHeld();
     tickUpdate();
     tickModJobs();

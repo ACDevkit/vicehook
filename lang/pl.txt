@@ -725,3 +725,13 @@ Relationship: %d of 4	Relacja: %d z 4
 Siren	Syrena
 Lights only	Tylko światła
 Lights and sound	Światła i dźwięk
+Clips	Klipy
+The game didn't load that animation	Gra nie wczytała tej animacji
+Who plays it	Kto ją gra
+You	Ty
+The nearest person	Najbliższa osoba
+No one near you	Nikogo w pobliżu
+Rounds for the weapon in hand	Amunicja broni w ręce
+Standard	Standardowa
+Rubber or non-lethal	Gumowa lub nieśmiercionośna
+This weapon has one kind of round	Ta broń ma jeden rodzaj amunicji

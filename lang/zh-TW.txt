@@ -725,3 +725,13 @@ Relationship: %d of 4	關係：%d / 4
 Siren	警笛
 Lights only	僅燈光
 Lights and sound	燈光和聲音
+Clips	片段
+The game didn't load that animation	遊戲沒有載入該動畫
+Who plays it	由誰來做
+You	你
+The nearest person	最近的人
+No one near you	附近沒有人
+Rounds for the weapon in hand	手中武器的彈藥
+Standard	標準
+Rubber or non-lethal	橡膠彈或非致命彈
+This weapon has one kind of round	這把武器只有一種彈藥

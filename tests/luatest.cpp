@@ -592,6 +592,13 @@ end)
               last("badjson") == "badjson nil,nil,nil,nil,nil,nil,nil,nil", last("badjson"));
         check("json: a function, a list with a hole, mixed keys, nan and 70 deep are errors to encode",
               last("bad enc") == "bad enc false,false,false,false,false", last("bad enc"));
+        check("events: a mod with a \"*\" handler wants the mission events (ViceMenu subscribes them for it)",
+              eh.wantsEvent("mission_started") && eh.wantsEvent("mission_ended"));
+        {
+            FakeGame ng;
+            lh::Host none(ng);
+            check("events: with no handlers, no mod wants the mission events", !none.wantsEvent("mission_started"));
+        }
         eh.frame();
         check("events: mod_loaded reaches the mods (without a bus, from the host itself)",
               last("got") == "got loaded json loaded talk", last("got"));

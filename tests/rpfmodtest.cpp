@@ -163,6 +163,13 @@ int wmain(int argc, wchar_t** argv) {
     j = rpfModUninstall("fake-mod");
     CHECK(wait(j) == VH_RPFMOD_DONE && output(j).find("arg: " + utf8(game) + "\n") != std::string::npos);
     SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", nullptr);
+    // VODKA's Linux launcher names the game folder in LARP_GAME_DIR: found through the picture store under it
+    std::filesystem::create_directories(game + L"\\data\\ttdb\\ui");
+    touch(game + L"\\data\\ttdb\\ui\\ttdb_ui.ttpf");
+    SetEnvironmentVariableW(L"LARP_GAME_DIR", game.c_str());
+    j = rpfModUninstall("fake-mod");
+    CHECK(wait(j) == VH_RPFMOD_DONE && output(j).find("arg: " + utf8(game) + "\n") != std::string::npos);
+    SetEnvironmentVariableW(L"LARP_GAME_DIR", nullptr);
     ini(exe, game);
     j = rpfModUninstall("--force");
     CHECK(rpfModJobState(j) == VH_RPFMOD_FAILED && output(j).find("can't start with -") != std::string::npos);

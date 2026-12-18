@@ -1,0 +1,90 @@
+larp (second PC), 2026-12-18, one run; ViceHook dev build ed3364b (K2), ViceMenu's self-test part lua2. One FAIL, reported apart: A5 (the built-in events reach a Lua mod), the game kept the wanted level at 0 so wanted_changed was not raised; it failed the same way before K2 (3 of 10 T1 lua2 runs) and K2 did not change it.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[00:20:27.532] ViceHook 0.14.2 (dev ed3364b) in <mods>
+[00:20:28.018] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[00:20:28.018] natives bound: 6820
+[00:20:28.036] pattern pin: game+0x381A110
+[00:20:28.052] pattern unpin: game+0x205D410
+[00:20:28.069] pattern script_call: game+0x3DE1F10
+[00:20:28.084] pattern newobj: game+0x7CD470
+[00:20:28.099] pattern young_space: game+0xABCE178
+[00:20:28.099] pattern old_space: game+0xABCE1E8
+[00:20:28.128] pattern autosave_job: game+0x78B2680
+[00:20:28.149] pattern outfit_request: game+0x27993D0
+[00:20:28.196] pattern pay_credit: game+0x11FC930
+[00:20:28.237] pattern no_transaction: game+0xAB3CD80
+[00:20:28.249] pattern local_inventory: game+0x2EDE700
+[00:20:28.267] pattern pay_out: game+0x11FC840
+[00:20:28.294] pattern ped_pool: game+0xABB6918
+[00:20:28.312] pattern vehicle_pool: game+0xABBE8C8
+[00:20:28.331] pattern object_pool: game+0xABBE2E8
+[00:20:28.339] pattern entity_handle: game+0x2A6520
+[00:20:28.356] pattern pickup_resolve: game+0x5897A00
+[00:20:28.381] pattern item_definition: game+0x3338D40
+[00:20:28.396] pattern objective_set: game+0x44CD584
+[00:20:28.413] pattern objective_clear: game+0x44BC7A0
+[00:20:28.426] pattern hint_builder: game+0x44F2520
+[00:20:28.439] pattern subtitle_add: game+0x27F76F0
+[00:20:28.469] pattern subtitle_remove: game+0x27F7D40
+[00:20:28.492] pattern subtitle_data: game+0xAB83DC8
+[00:20:28.509] pattern tip_ctor: game+0x237EA50
+[00:20:28.522] pattern toast_ctor: game+0x5A7A130
+[00:20:28.536] pattern prompt_lookup: game+0x29E8D30
+[00:20:28.557] pattern prompt_set_text: game+0x508D30
+[00:20:28.576] pattern blip_pool: game+0x7BC6828
+[00:20:28.638] tick on PLAYER_PED_ID at game+0x4504480
+[00:20:28.921] plugin ViceMenu.asi loaded
+[00:21:12.703] selftest: waiting for the player ped
+[00:21:12.703] selftest: player ped found, checking in 15 s
+[00:21:12.711] selftest: Lua mods loaded: 0 Garage; a last car is not waiting
+[00:21:12.728] selftest: the start: 12:00, weather sunny
+[00:21:27.722] selftest PASS [strict]: lua2: the test mod loads ()
+[00:21:29.277] selftest PASS [strict]: A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile ({"game":611,"ms":500,"frames":17})
+[00:21:29.970] selftest PASS [accepted: no pad is connected, so only the key is read (the owner OKed A3 so)]: A3: a mod reads a key held in the game (vh.key_down) (F15 held in 7 frames; a pad is not there here (vh.pad() nil))
+[00:21:29.970] selftest PASS [strict]: A1: a Lua mod draws a HUD with a picture from its folder (drew 259 frames, the picture loaded)
+[00:21:29.970] selftest: picture lua2-hud overlay
+[00:21:30.805] selftest PASS [strict]: A1: a picture of the HUD (lua2-hud)
+[00:21:30.950] selftest PASS [strict]: B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe) (pong {"got":7,"version":1})
+[00:21:31.110] selftest PASS [strict]: A8: a native that fills a pointer is read from Lua (vh.buffer) (water at -256 -687: ViceMenu 0.30, Lua {"h":0.30000001192092896,"ok":true})
+[00:21:31.391] selftest PASS [strict]: A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua ({"mem":true,"hold":true,"marker":true,"flow":true,"autosave":true,"weapon":true,"moved":true,"removed":true})
+[00:21:32.598] selftest PASS [strict]: A11, B17: a mod plays a WAV from its folder through audioPlay (the sound device took samples) ({"a":1,"out":4,"far":3,"near":2,"why":""}; played 24255 samples; volumes 0.100 0.075 0.025 0.000)
+[00:21:32.598] selftest PASS [strict]: A11, B17: play_at (audioPlayAt) gets quieter with distance (5, 15 and 40 m of a 20 m range) ({"a":1,"out":4,"far":3,"near":2,"why":""}; played 24255 samples; volumes 0.100 0.075 0.025 0.000)
+[00:21:32.747] selftest PASS [strict]: A11, B17: vh.audio.stop (audioStop) stops them ({"ok":true})
+[00:21:32.747] selftest PASS [strict]: B17: audioPlay of a file that isn't there gives 0 and audioError says why (no such file)
+[00:21:35.257] selftest PASS [strict]: A15: a mod over 5 ms a frame is named (8.1 ms a frame on average, named 1)
+[00:21:35.342] selftest: picture lua2-slow overlay
+[00:21:35.968] selftest PASS [strict]: A15: the slow mod's notice on screen (picture lua2-slow) (named again)
+[00:21:39.160] selftest: lua2: wanted level after raising it to 2: 0
+[00:21:44.036] selftest: lua2: 0 ms after queueing: autosaveRunning 0; save_started no, save_done no
+[00:22:29.082] selftest: lua2: autosave queued again
+[00:23:14.114] selftest: lua2: autosave queued again
+[00:23:59.158] selftest: lua2: autosave queued again
+[00:24:44.173] selftest: lua2: autosave queued again
+[00:25:29.199] selftest: lua2: autosave queued again
+[00:25:55.382] selftest: lua2 events: seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed save_started save_done mission_started mission_ended 
+[00:25:55.382] selftest FAIL [accepted: missions are not started by this test, and the game kept the wanted level at 0 here, so wanted_changed is not raised either]: A5: the built-in events reach a Lua mod and a plugin (seen by ViceMenu and the mod: menu_opened menu_closed entered_vehicle left_vehicle player_died player_spawned mods_reloading mod_loaded | ViceMenu only: | not raised: wanted_changed save_started save_done mission_started mission_ended )
+[00:25:55.382] selftest PASS [strict]: A6: vh.store keeps a value through a reload (loads 2 after one reload)
+[00:25:57.229] selftest PASS [strict]: A12: a Lua mod's settings page is listed under it, and a change in the menu is kept (vh-lua2: settings listed: yes, Loud off, after the switch on, after a reload on)
+[00:25:57.229] selftest: picture lua2-settings overlay
+[00:25:58.122] selftest PASS [strict]: A12: the settings page on screen (picture lua2-settings) (shown: vh-lua2 settings / Loud)
+[00:25:58.130] selftest PASS [strict]: A6: a broken store.json is set aside and the mod still loads (store.json.bad kept)
+[00:26:02.340] selftest PASS [strict]: A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running (after the edit {"version":2,"got":2}; after a syntax error {"version":2,"got":3})
+[00:26:03.657] selftest: done (part): 19 PASS (1 accepted), 1 FAIL; ViceHook 0.14.2 dev ed3364b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[00:26:03.657] ViceMenu: ViceHook 0.14.2 loaded: F4 (or RB + d-pad right) opens ViceMenu
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

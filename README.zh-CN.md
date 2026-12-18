@@ -47,6 +47,7 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 |---|---|
 | 项目页面、更新日志、带校验和的镜像 | [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/) |
 | 全部 6,829 个原生函数，可按名称或哈希搜索 | [natives.html](https://projects.ethanaldrich.net/vicehook/natives.html)（英文） |
+| 每个插件导出函数和 Lua 函数各一页，另有 Lua 示例集 | [API 参考](https://projects.ethanaldrich.net/vicehook/api.html)（英文） |
 | GTA VI 脚本虚拟机的工作原理 | [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文） |
 | 带 `vicehook` 主题的模组和工具 | [github.com/topics/vicehook](https://github.com/topics/vicehook)（本项目不做检查；其中有些自带 `ViceHook.dll`） |
 | 基于 ViceHook SDK 制作 | [Kerosene](https://github.com/ACDevkit/Kerosene)（[kerosene.gg](https://kerosene.gg)），故事模式的模组菜单和修改器 |
@@ -204,7 +205,7 @@ Garage 的 F11；两个模板的 F12；ViceHook 的 Insert 重载插件，它的
 
 - **玩家**：无敌、回血（生命值和全部六项状态）、永不通缉、清除或设置通缉等级、警察无视你、所有人无视你、
   不倒地（no ragdoll）、隐身、无限体力、可选速度的快跑、冻结、超级跳、水上行走（步行时：九块隐形方块随你停在平静水面）、向上弹射、把另一位主角带到你身边、
-  显示现金、增加现金（游戏自带的 `playercash` 作弊：+$250,000，但随身现金上限为 $20,000）。自 0.14.0 起还有：切换到另一位主角、生命恢复速度（正常、关闭、x2、x5、x10）、补满专注和无限专注、补满体力、显示钱包和藏匿现金、显示银行（支票和储蓄）、显示杰森和露西娅的关系（1 到 4）、显示热度（游戏的通缉分数）。**动作**（玩家页）有游戏自带的 1,212 个场景动作，分 20 类。护甲、训练等级和犯罪档案在 1.0.2.1 上读不到，第一人称只能读取不能设置，[docs/VICEMENU.md](docs/VICEMENU.md) 写了原因。**更换模型**（自 0.9.0
+  显示现金、增加现金（游戏自带的 `playercash` 作弊：+$250,000，但随身现金上限为 $20,000）。自 0.14.0 起还有：切换到另一位主角、生命恢复速度（正常、关闭、x2、x5、x10）、补满专注和无限专注、补满体力、显示钱包和藏匿现金、显示银行（支票和储蓄）、显示杰森和露西娅的关系（1 到 4）、显示热度（游戏的通缉分数）。**动作**（玩家页）有游戏自带的 1,212 个场景动作，分 20 类，还有 37,525 个动画片段（舞蹈、手势、表情等），一个一个播放。护甲、训练等级和犯罪档案在 1.0.2.1 上读不到，第一人称只能读取不能设置，[docs/VICEMENU.md](docs/VICEMENU.md) 写了原因。**更换模型**（自 0.9.0
   起）列出与 生成 → 人物 相同的分组；选择一个模型后你就成为这个模型，**变回我自己的角色**（可以设置快捷键）变回来。
   只能在步行时使用（“请先下车”）。你自己的角色会停放在你更换模型的地方（隐藏、无碰撞、冻结、不受伤害）；再次更换时，
   上一个模型的行人会被删除。页面第一行提醒：“请先存档：任务需要你自己的角色”。原理：`SET_PLAYER_MODEL` 在 1.0.2.1

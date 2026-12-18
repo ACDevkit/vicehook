@@ -47,8 +47,43 @@ Ped spawnGuard() {
     return addGuard(g) ? g : Ped{};
 }
 
+bool g_guardsStay = false;  // Stay was chosen: the guards keep their place until Follow
+std::vector<Ped> g_guardsRunning;  // guards the menu sent running back to the player
+ULONGLONG g_guardsAttackAt = 0;  // when Attack was chosen: the guards get 15 s to start the fight
+
+// A guard that falls more than 8 m behind runs back to the player (the game's group follow walks, and late); within
+// 4 m it walks with the group again. Not while it fights, or the squad was told to stay, or the player is in a vehicle.
+void tickGuards() {
+    static ULONGLONG next = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (g_guards.empty() || now < next) return;
+    next = now + 500;
+    dropGone();
+    const Ped p = me();
+    if (now < g_guardsAttackAt + 15000) return g_guardsRunning.clear();
+    if (g_guardsStay || !p.valid() || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) return g_guardsRunning.clear();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    for (Ped g : g_guards) {
+        auto run = std::find_if(g_guardsRunning.begin(), g_guardsRunning.end(), [&](Ped r) { return sameEntity(r, g); });
+        const Vector3 q = ENTITY::GET_ENTITY_COORDS(g, FALSE);
+        const float d = std::sqrt((q.x - at.x) * (q.x - at.x) + (q.y - at.y) * (q.y - at.y) + (q.z - at.z) * (q.z - at.z));
+        if (PED::IS_PED_IN_COMBAT(g, Entity{})) {
+            if (run != g_guardsRunning.end()) g_guardsRunning.erase(run);
+        } else if (d > 8.f && run == g_guardsRunning.end()) {
+            TASK::TASK_GO_TO_ENTITY(g, p, -1, 3.f, 3.f);  // sprint until within 3 m
+            g_guardsRunning.push_back(g);
+        } else if (d < 4.f && run != g_guardsRunning.end()) {
+            TASK::CLEAR_PED_TASKS(g, TRUE, FALSE);
+            PED::SET_PED_AS_GROUP_MEMBER(g, playerGroup());
+            g_guardsRunning.erase(run);
+        }
+    }
+}
+
 void guardsFollow() {
     dropGone();
+    g_guardsStay = false;
+    g_guardsRunning.clear();
     for (Ped g : g_guards) {
         TASK::CLEAR_PED_TASKS(g, TRUE, FALSE);
         PED::SET_PED_AS_GROUP_MEMBER(g, playerGroup());
@@ -57,6 +92,8 @@ void guardsFollow() {
 }
 void guardsStay() {
     dropGone();
+    g_guardsStay = true;
+    g_guardsRunning.clear();
     for (Ped g : g_guards) TASK::TASK_STAND_STILL(g, -1);
     notify("Staying here");
 }
@@ -66,6 +103,7 @@ bool guardsAttack(Ped target = Ped{}) {
     alignas(16) Ped t = target;  // the game writes through it with aligned stores: see groundZ
     if (!t.valid()) PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&t));
     if (!t.valid() || !ENTITY::IS_ENTITY_A_PED(t)) return notify("Aim at someone first"), false;
+    g_guardsAttackAt = GetTickCount64();
     for (Ped g : g_guards) TASK::TASK_COMBAT_PED(g, t, 0, 16, 0, 0);
     notify("Attacking");
     return true;
@@ -78,6 +116,8 @@ void dismissGuards() {
             ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&d));
         }
     g_guards.clear();
+    g_guardsRunning.clear();
+    g_guardsStay = false;
     notify("Squad dismissed");
 }
 

@@ -14,6 +14,7 @@
 #include "../menu/interiornames.h"
 #include "../menu/weatherlist.h"
 #include "../menu/scenariolist.h"
+#include "../menu/cliplist.h"
 #include "../menu/interiorlabels.h"
 
 #include <set>
@@ -354,6 +355,10 @@ int main() {
         check(!parseLanguage("Player\tSpieler\n", none) && !parseLanguage("# language: X\n", none),
               "languages: a file without a language name or a code is not a language");
     }
+    // Animation names as the game's scripts push them (M14): the kneel dictionary's clip "base"
+    check(joaat("base") == 0x44E21C90u && joaat("BASE") == 0x44E21C90u &&
+              joaat("gameplay@creatures@land@reptile@alligator@melee@attack@land") == 0x3BF978D0u,
+          "animations: names hash as the game's scripts give them");
     // The menu's rows under the mouse (M3): rows start at 0.2, 0.05 high; 14 shown from row 10
     check(menuRowAt(0.19f, 0.2f, 0.05f, 10, 14) == -1 && menuRowAt(0.2f, 0.2f, 0.05f, 10, 14) == 10 &&
               menuRowAt(0.26f, 0.2f, 0.05f, 10, 14) == 11 && menuRowAt(0.2f + 14 * 0.05f + 0.001f, 0.2f, 0.05f, 10, 14) == -1,
@@ -362,6 +367,20 @@ int main() {
               menuFirstRow(5, 10, 40, 14) == 5 && menuFirstRow(5, 30, 40, 14) == 23 && menuFirstRow(30, 35, 40, 14) == 26 &&
               menuFirstRow(3, 5, 10, 14) == 0,
           "mouse: the first row shown: centred on the cursor, where the wheel put it while the cursor is in view, never past the end");
+    {   // The wheel: a long page scrolls 3 rows a notch with the cursor kept in view; a page that fits moves the cursor
+        int f = 10, c = 12;
+        menuWheel(-1, f, c, 40, 14);
+        int f2 = 0, c2 = 3;
+        menuWheel(-2, f2, c2, 40, 14);
+        int f3 = 0, c3 = 2;
+        menuWheel(1, f3, c3, 8, 14);
+        int f4 = 0, c4 = 7;
+        menuWheel(-3, f4, c4, 8, 14);
+        int f5 = 0, c5 = 0;
+        menuWheel(2, f5, c5, 8, 14);
+        check(f == 13 && c == 13 && f2 == 6 && c2 == 6 && c3 == 1 && f3 == 0 && c4 == 7 && c5 == 0,
+              "mouse: the wheel scrolls a long page 3 rows a notch, and moves the cursor on a page that fits");
+    }
     // Favourite options (M2): the names round trip; empty names, repeats and more than the cap are dropped
     std::vector<std::string> favNames = splitNames(" God mode |Speedometer||God mode|Freeze clock", 10);
     check(favNames == std::vector<std::string>{"God mode", "Speedometer", "Freeze clock"} &&
@@ -536,6 +555,19 @@ int main() {
                     for (int i = 0; i < sh.groups[g].count; i++) bad += vm::name64(sh.groups[g].models[i].name) != sh.groups[g].models[i].key;
             check(bad == 0, "spawn by name: every prop name hashes to its key");
         }
+        // M15: the menu's own regeneration: x10 for 8 s at 60 frames a second gives 80 points, capped at the max; a
+        // frame half a minute late gives no more than half a second's worth; Off gives none
+        {
+            float carry = 0.f;
+            int h = 100;
+            for (int f = 0; f < 480; f++) h = vm::regenStep(carry, 10.f, 1.f / 60.f, h, 400);
+            float c2 = 0.f, c3 = 0.f;
+            const int late = vm::regenStep(c2, 10.f, 30.f, 100, 400), capped = vm::regenStep(c3, 10.f, 0.5f, 398, 400);
+            float c4 = 0.f;
+            const int off = vm::regenStep(c4, 0.f, 8.f, 100, 400);
+            check(h >= 179 && h <= 180 && late == 105 && capped == 400 && off == 100,
+                  "regeneration: 10 points a second, capped at the max, no burst after a pause, none when off");
+        }
         // M16: loadouts in ViceMenu.ini read back as written; a bad row is counted, not read; 20 at most
         {
             std::vector<vm::Loadout> ls = {{"Street run", {0x63701876u, 0x29EB8AE0u}}, {"Loadout 2", {}}};
@@ -581,6 +613,18 @@ int main() {
             for (int i = 0; i < g.count; i++) scen++, scenNamed &= g.items[i].name[0] != 0, scenHashes.insert(g.items[i].hash);
         check(scen >= 742 && std::size(kScenarioGroups) == 20 && scenNamed && static_cast<int>(scenHashes.size()) == scen,
               "animations: 742 or more scenarios in 20 categories, each named, no hash twice");
+    {   // Clips (M14): the game's own, by group; every dictionary has a clip and none is named twice
+        int clips = 0, dicts = 0, bad = 0;
+        std::set<std::string> seen;
+        for (const ClipGroup& g : kClipGroups)
+            for (int i = 0; i < g.count; i++, dicts++) {
+                const std::string all = g.dicts[i].clips;
+                bad += all.empty() || !seen.insert(g.dicts[i].dict).second;
+                clips += 1 + static_cast<int>(std::count(all.begin(), all.end(), '|'));
+            }
+        check(clips >= 1424 && dicts >= 6000 && std::size(kClipGroups) == 6 && bad == 0,
+              "animations: 1,424 or more clips in 6 groups, every dictionary once with a clip");
+    }
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

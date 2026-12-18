@@ -107,7 +107,8 @@ bool goIntoInterior(const FoundInterior& in) {
     rememberSpot();
     INTERIOR::PIN_INTERIOR_IN_MEMORY(in.id);
     teleport(mover(), vec(in.at.x, in.at.y, in.at.z + 1.f));
-    for (ULONGLONG end = GetTickCount64() + 5000; !INTERIOR::IS_INTERIOR_READY(in.id) && GetTickCount64() < end;) WAIT(0);
+    // a far interior can take more than 5 s to stream in (int_con_1_gfa in an M29 run, 2026-12-17)
+    for (ULONGLONG end = GetTickCount64() + 15000; !INTERIOR::IS_INTERIOR_READY(in.id) && GetTickCount64() < end;) WAIT(0);
     teleport(mover(), vec(in.at.x, in.at.y, in.at.z + 1.f));
     INTERIOR::UNPIN_INTERIOR(in.id);
     return INTERIOR::IS_INTERIOR_READY(in.id) != FALSE;

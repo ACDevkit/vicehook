@@ -1,0 +1,74 @@
+larp (second PC), 2026-12-18, one run (owner's rule: larp only, one run per part, one rerun after a failure); ViceHook dev build 7ac43a1 (K2, branch k2-vhtest on main a21db60), ViceHook + ViceHookTest.asi only (rt.ps1 -NoMenu), default part, vh-fault.asi and vh-slow.asi beside it. Test changed after a failure: the first run (ed3364b, 00:12) failed only spawnVehicle, the car reading not visible 1 s after it was made; 7ac43a1 waits up to 5 s for it (tests/test-changes.md).
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[00:30:19.925] ViceHook 0.14.2 (dev 7ac43a1) in <mods>
+[00:30:20.414] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[00:30:20.414] natives bound: 6820
+[00:30:20.430] pattern pin: game+0x381A110
+[00:30:20.445] pattern unpin: game+0x205D410
+[00:30:20.459] pattern script_call: game+0x3DE1F10
+[00:30:20.472] pattern newobj: game+0x7CD470
+[00:30:20.485] pattern young_space: game+0xABCE178
+[00:30:20.485] pattern old_space: game+0xABCE1E8
+[00:30:20.516] pattern autosave_job: game+0x78B2680
+[00:30:20.535] pattern outfit_request: game+0x27993D0
+[00:30:20.584] pattern pay_credit: game+0x11FC930
+[00:30:20.628] pattern no_transaction: game+0xAB3CD80
+[00:30:20.641] pattern local_inventory: game+0x2EDE700
+[00:30:20.660] pattern pay_out: game+0x11FC840
+[00:30:20.689] pattern ped_pool: game+0xABB6918
+[00:30:20.705] pattern vehicle_pool: game+0xABBE8C8
+[00:30:20.724] pattern object_pool: game+0xABBE2E8
+[00:30:20.733] pattern entity_handle: game+0x2A6520
+[00:30:20.749] pattern pickup_resolve: game+0x5897A00
+[00:30:20.775] pattern item_definition: game+0x3338D40
+[00:30:20.791] pattern objective_set: game+0x44CD584
+[00:30:20.808] pattern objective_clear: game+0x44BC7A0
+[00:30:20.822] pattern hint_builder: game+0x44F2520
+[00:30:20.835] pattern subtitle_add: game+0x27F76F0
+[00:30:20.866] pattern subtitle_remove: game+0x27F7D40
+[00:30:20.890] pattern subtitle_data: game+0xAB83DC8
+[00:30:20.907] pattern tip_ctor: game+0x237EA50
+[00:30:20.922] pattern toast_ctor: game+0x5A7A130
+[00:30:20.937] pattern prompt_lookup: game+0x29E8D30
+[00:30:20.959] pattern prompt_set_text: game+0x508D30
+[00:30:20.978] pattern blip_pool: game+0x7BC6828
+[00:30:21.044] tick on PLAYER_PED_ID at game+0x4504480
+[00:30:21.313] plugin vh-fault.asi loaded
+[00:30:21.352] plugin vh-slow.asi loaded
+[00:30:21.394] plugin ViceHookTest.asi loaded
+[00:31:04.382] selftest: waiting for the player ped
+[00:31:04.382] selftest: player ped found, checking in 15 s
+[00:31:04.382] selftest: the start: 12:00, weather sunny
+[00:31:19.437] selftest PASS [strict]: player ped and position (ped 3c5a9173cb667bfd:000200036b24ef45 at -5.4 -938.1 193.5)
+[00:31:19.437] selftest PASS [strict]: health (health 170 / 170)
+[00:31:20.064] selftest PASS [strict]: spawnObject: a prop (prop_am_gurney_01a 3c5a9173cb667bfd:000203af6b24ef58 visible 1)
+[00:31:20.652] selftest PASS [strict]: spawnPed: a person (a_f_m_aa_corporate_formal_mixed_high_00 3c5a9173cb667bfd:000203b16b24ef58 visible 1)
+[00:31:22.071] selftest PASS [strict]: spawnVehicle: a car (banshee 3c5a9173cb667bfd:000203b26b24ef58 visible 1)
+[00:31:22.072] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0308, ViceVice 0.0616, the sample 0.3202 of the window's width; empty 0.0000)
+[00:31:23.065] selftest: picture text-width overlay
+[00:31:23.727] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[00:31:25.776] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 130 calls by game scripts in 2 s, 0 more during 50 of mine)
+[00:31:25.879] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[00:31:25.879] selftest PASS [strict]: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.6 ms a frame on average, 8.2 at most)
+[00:31:26.511] selftest PASS [strict]: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[00:31:26.682] selftest PASS [strict]: story: flow status (program 0x300C000000  runner type rec 0x300CBDD578 (hash 0x8976664462BD8B56)  state rec 0x300CC5B9D0  provider rec 0x300CBBF428)
+[00:31:27.078] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[00:31:27.796] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[00:31:27.796] selftest: done: 14 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev 7ac43a1; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

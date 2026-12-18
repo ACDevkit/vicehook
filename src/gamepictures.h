@@ -95,6 +95,8 @@ inline std::wstring storePath(const std::wstring& mods) {
             if (auto p = under(vodkaFolder()); !p.empty()) return p;
         }
     }
+    // VODKA's Linux launcher (linux/run.sh) has no launcher-config.json; it gives the game folder in LARP_GAME_DIR
+    if (auto p = under(env(L"LARP_GAME_DIR")); !p.empty()) return p;
     n = GetCurrentDirectoryW(4096, buf);
     return n && n < 4096 ? under(buf) : std::wstring{};
 }
