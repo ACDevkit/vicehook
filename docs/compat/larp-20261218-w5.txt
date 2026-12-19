@@ -1,0 +1,26 @@
+W5 (clothing that stays with the save), self-test parts wardrobesave and wardrobeafter at 574a60a under larp, 2026-12-18
+
+A two-boot live job (homePC w5-574a60a, Ethan's OK for the extra tries and for live.ps1 -Backup). Boot 1, part
+wardrobesave: reads the locked piece 0xE3C07CEB (not owned, locked), grants award 0xA7328FCC with itemAwardGrant (the
+smallest of the game's awards that gives it), reads it again, then makes the game write its story save through the
+free-roam autosave _0xC558FB942845F764 and waits until it is written. Boot 1's game data folder was then copied to a new
+backup folder, and boot 2 started from that copy (live.ps1 -Backup); the usual save backup was not written. Boot 2,
+part wardrobeafter: reads the piece. Every check is strict.
+
+homePC's list of boot 1's save files: the profile blob Player~333dc56ddffd8ea0 v8 at 16:00:02.548 (at load, before
+the grant), the story save SARC0015~f3ad35e1a05a7da0 v7 at 16:00:09.450 (4.8 s after the grant at 16:00:04.627).
+
+Earlier tries: 1 to 4 found that giveItem is a weapon give, that the first test keys were an unlock entry and a piece
+the save owned, and where clothing comes from (an award's item list, vh-reach); 5 granted it (count 0 to 1); 6 saved
+through _QUEUE_SAVEGAME_OPERATION, an in-memory save that writes no file, so boot 2 read 0.
+
+== live-20261218-160001-wardrobesave
+[16:00:04.586] selftest PASS [strict]: W5: itemCount reads the owned piece (1 or more) and the locked one (0) (E3C07CEB count 0, unlocked 0; the owned 28B9713F count 1, unlocked 0)
+[16:00:04.627] award grant: award 0xA7328FCC (0 attributes) into inventory 3221225475: transaction 0x000B0000
+[16:00:07.656] selftest PASS [strict]: W5: itemAwardGrant puts the locked piece in the wardrobe (count 0 to 1, unlocked) (award A7328FCC: transaction 000B0000; E3C07CEB after 3 s: count 1, unlocked 1)
+[16:00:12.836] selftest PASS [strict]: W5: the game's free-roam autosave ran after the grant (autosaveRunning as it went: 1 0)
+[16:00:12.846] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 574a60a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== live-20261218-160102-wardrobeafter
+[16:01:03.366] selftest PASS [strict]: W5: the granted piece is still in the wardrobe after a save and a fresh boot (E3C07CEB after a fresh boot from the saved game: count 1, unlocked 1)
+[16:01:03.366] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 574a60a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

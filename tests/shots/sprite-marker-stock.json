@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the safehouse icon in purple, before the mod's sprite",
+   "box": [
+    0.02,
+    0.8,
+    0.18,
+    0.18
+   ],
+   "expect": "colour",
+   "colour": "#AA81DE",
+   "tol": 40,
+   "min": 0.001
+  }
+ ]
+}

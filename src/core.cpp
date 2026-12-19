@@ -21,6 +21,7 @@
 
 #include "MinHook.h"
 #include "core.h"
+#include "logwriter.h"
 #include "crash.h"
 #include "../sdk/inc/main.h"
 
@@ -42,7 +43,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000F00;  // 0.15.0
+constexpr uint32_t kHookVersion = 0x001400;  // 0.20.0
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -132,26 +133,34 @@ int cellsOf(const char* type) {
 std::deque<std::pair<uint64_t, std::string>> g_logHistory;  // under g_logLock
 uint64_t g_logSeq;
 
+LogWriter g_logWriter;  // writes ViceHook.log on its own thread (src/logwriter.h)
+
 void vhLog(const char* fmt, ...) {
-    std::lock_guard<std::mutex> lock(g_logLock);
     va_list ap;
     va_start(ap, fmt);
-    char line[2048];
+    std::string line(15, '\0');  // "[hh:mm:ss.mmm] " then the text
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    snprintf(&line[0], 16, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     va_list copy;
     va_copy(copy, ap);
-    vsnprintf(line, sizeof(line), fmt, copy);
+    const int n = vsnprintf(nullptr, 0, fmt, copy);
     va_end(copy);
-    g_logHistory.emplace_back(++g_logSeq, line);
-    if (g_logHistory.size() > 512) g_logHistory.pop_front();
-    if (g_log) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
-        vfprintf(g_log, fmt, ap);
-        fputc('\n', g_log);
-        fflush(g_log);
+    if (n > 0) {
+        line.resize(15 + n + 1);
+        vsnprintf(&line[15], n + 1, fmt, ap);
+        line.resize(15 + n);
     }
     va_end(ap);
+    {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        g_logHistory.emplace_back(++g_logSeq, line.substr(15, 2047));
+        if (g_logHistory.size() > 512) g_logHistory.pop_front();
+    }
+    if (!g_log) return;
+    if (g_logWriter.on()) return g_logWriter.add(std::move(line));
+    std::lock_guard<std::mutex> lock(g_logLock);  // no writer yet: written here, as before B21
+    fwrite(line.data(), 1, line.size(), g_log), fputc('\n', g_log), fflush(g_log);
 }
 
 uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out) {
@@ -222,7 +231,34 @@ bool namesGamePdb(uint8_t* base) {
     return false;
 }
 
+// A launcher that maps the game itself (Kelvaroq: kelvaroq/adapter.cpp) says where through gameImageSet
+std::atomic<uint8_t*> g_givenBase;
+constexpr char kGivenRule[] = "a launcher's gameImageSet";
+bool looksLikeImage(uint8_t* base, uint64_t size) {
+    __try {
+        auto nt = ntOf(base);
+        return reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_magic == IMAGE_DOS_SIGNATURE && nt->Signature == IMAGE_NT_SIGNATURE &&
+               nt->OptionalHeader.SizeOfImage == size;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+VH_API BOOL gameImageSet(void* base, uint64_t size) {
+    auto b = static_cast<uint8_t*>(base);
+    if (!b || size < (64u << 20) || !looksLikeImage(b, size))
+        return vhLog("gameImageSet: %p (%llu bytes) is not a mapped image of 64 MB or more", base, size), FALSE;
+    if (g_base) return vhLog("gameImageSet: the game image is already found"), FALSE;
+    g_givenBase = b;
+    vhLog("gameImageSet: the game image given at %p (%llu bytes)", base, size);
+    return TRUE;
+}
+
 uint8_t* findGameImage() {
+    if (uint8_t* given = g_givenBase.load()) {
+        g_imageRule = kGivenRule;
+        wcscpy_s(g_imageName, L"(mapped by the launcher)");
+        return given;
+    }
     HMODULE mods[1024];
     DWORD need = 0;
     if (!EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &need)) return nullptr;
@@ -313,14 +349,53 @@ void asScript(void (*fn)());  // below: ViceHook's own native calls outside any 
 void* g_tickFiber;
 DWORD g_tickThread;
 
-bool runScriptMain(Script* s) {  // no C++ objects here (__try)
+// Where a script faulted: the instruction, and for an access violation the address read or written (-1: not one)
+struct ScriptFault {
+    DWORD code;
+    uintptr_t at, data;
+    int write;
+};
+int scriptFaultFilter(EXCEPTION_POINTERS* e, ScriptFault* f) {
+    const EXCEPTION_RECORD* r = e->ExceptionRecord;
+    f->code = r->ExceptionCode;
+    f->at = reinterpret_cast<uintptr_t>(r->ExceptionAddress);
+    const bool av = r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2;
+    f->write = av ? static_cast<int>(r->ExceptionInformation[0]) : -1;
+    f->data = av ? static_cast<uintptr_t>(r->ExceptionInformation[1]) : 0;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+// "MyPlugin.asi+0x1A2B": the module an address is in and how far into it, else the address as it is.
+void moduleOffset(uintptr_t a, char* out, size_t cap) {
+    HMODULE m = nullptr;
+    wchar_t path[MAX_PATH];
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(a), &m) && GetModuleFileNameW(m, path, MAX_PATH)) {
+        const wchar_t* name = wcsrchr(path, L'\\');
+        snprintf(out, cap, "%ls+0x%llX", name ? name + 1 : path,
+                 static_cast<unsigned long long>(a - reinterpret_cast<uintptr_t>(m)));
+    } else {
+        snprintf(out, cap, "%p", reinterpret_cast<void*>(a));
+    }
+}
+bool runScriptMainGuarded(Script* s, ScriptFault* f) {  // no C++ objects here (__try)
     __try {
         s->main();
         return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        vhLog("script of module %p faulted (0x%08X) and was stopped", s->module, GetExceptionCode());
+    } __except (scriptFaultFilter(GetExceptionInformation(), f)) {
         return false;
     }
+}
+bool runScriptMain(Script* s) {
+    ScriptFault f{};
+    if (runScriptMainGuarded(s, &f)) return true;
+    char at[MAX_PATH + 32], mod[MAX_PATH + 32], data[48] = "";
+    moduleOffset(f.at, at, sizeof(at));
+    moduleOffset(reinterpret_cast<uintptr_t>(s->module), mod, sizeof(mod));
+    if (f.write >= 0)
+        snprintf(data, sizeof(data), ", %s 0x%llX", f.write == 1 ? "writing" : f.write == 8 ? "running" : "reading",
+                 static_cast<unsigned long long>(f.data));
+    vhLog("script of module %p (%s) faulted (0x%08lX) at %s%s and was stopped", s->module, mod, f.code, at, data);
+    return false;
 }
 
 void WINAPI scriptEntry(void* p) {
@@ -508,6 +583,9 @@ void pollKeyboard() {
 // Only while no script fiber runs: a dead script's fiber is deleted where it
 // waits (its stack objects are not destroyed, as in Script Hook V).
 }  // namespace
+
+std::string keyName(int vk) { return keyText(vk); }
+
 bool scriptKill(void (*main)()) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     bool found = false;
@@ -534,7 +612,46 @@ void purgeDead() {
     }
 }
 
+// A script that runs on without waiting holds up the whole frame, and after about 25 s the game's own hang watchdog
+// ends the game on purpose (seen 2026-12-18: a 20,000-record loop with no wait). A thread of ViceHook's own watches
+// the script running now and says so in the log before that, with the log flushed in case the game goes.
+std::atomic<ULONGLONG> g_scriptRunSince{0};  // when the running script was switched to; 0 between scripts
+std::atomic<HMODULE> g_scriptRunModule{nullptr};
+
+// The log line for a script of MODULE that has run MS without waiting: at 2 s, then at 15 s, each once a run (STAGE
+// keeps where it is); "" otherwise.
+std::string stallWarning(HMODULE module, ULONGLONG ms, int* stage) {
+    if (*stage >= 2 || ms < (*stage ? 15000u : 2000u)) return "";
+    wchar_t path[MAX_PATH] = L"";
+    const wchar_t* name = module && GetModuleFileNameW(module, path, MAX_PATH) ? wcsrchr(path, L'\\') : nullptr;
+    char who[MAX_PATH * 3] = "a plugin";
+    if (name) WideCharToMultiByte(CP_UTF8, 0, name + 1, -1, who, sizeof(who), nullptr, nullptr);
+    char line[400];
+    if ((*stage)++ == 0)
+        snprintf(line, sizeof(line), "a script of %s has run %.1f s without waiting: long work must call WAIT (vh.wait in "
+                 "Lua) every few hundred items, or the game ends itself after about 25 s", who, ms / 1000.0);
+    else
+        snprintf(line, sizeof(line), "a script of %s still hasn't waited after %.1f s: the game's hang watchdog may end "
+                 "the game soon", who, ms / 1000.0);
+    return line;
+}
+
+DWORD WINAPI stallWatch(void*) {
+    ULONGLONG run = 0;
+    int stage = 0;
+    for (;;) {
+        Sleep(250);
+        const ULONGLONG since = g_scriptRunSince.load();
+        if (!since) continue;
+        if (since != run) run = since, stage = 0;
+        const std::string line = stallWarning(g_scriptRunModule.load(), GetTickCount64() - since, &stage);
+        if (!line.empty()) vhLog("%s", line.c_str()), g_logWriter.flushNow();
+    }
+}
+
 void runScripts() {
+    static std::once_flag watch;
+    std::call_once(watch, [] { if (HANDLE t = CreateThread(nullptr, 0, stallWatch, nullptr, 0, nullptr)) CloseHandle(t); });
     {
         std::lock_guard<std::mutex> lock(g_scriptsLock);
         for (auto s : g_pending) g_scripts.push_back(s);
@@ -549,7 +666,10 @@ void runScripts() {
         if (!s->fiber) { s->dead = true; continue; }
         g_current = s;
         const double t0 = perfMs();
+        g_scriptRunModule = s->module;
+        g_scriptRunSince = GetTickCount64();
         SwitchToFiber(s->fiber);
+        g_scriptRunSince = 0;
         pluginTime(s->module, perfMs() - t0);
         g_current = nullptr;
     }
@@ -750,6 +870,8 @@ void onTick() {
     flowTick();
     asScript(mapMarkersTick);
     asScript(audioTick);
+    timecycleTick();
+    asScript(bonePosesTick);
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
@@ -984,9 +1106,14 @@ size_t loadPlugins() {
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
         }
         // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
+        // No "Entry Point Not Found" box from Windows for a plugin that lacks an import: the log says it below. The box
+        // stops the game until it is closed, and a process with no window to show it in waits for good.
+        DWORD mode = 0;
+        SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &mode);
         HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
                                    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         DWORD err = GetLastError();  // at once: a later call may change it
+        SetThreadErrorMode(mode, nullptr);
         if (!m) {
             char missing[1024] = "";
             if (err == ERROR_PROC_NOT_FOUND)
@@ -1100,12 +1227,16 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), inputClaimsDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
     asScript(mapMarkersDrop);
     audioDropAll();
+    timecycleVarsDrop();
+    asScript(shopItemsDrop);
+    bonePosesDrop();
+    asScript(picturesDrop);
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
@@ -1221,15 +1352,26 @@ DWORD WINAPI start(void*) {
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
+    // larp-more-better sometimes finishes its handlers after the game image is mapped, and then the scan misses a few,
+    // the tick's among them (#75): scan again for up to 30 s before giving up
+    auto tickNatives = [] { return g_natives.count(kPlayerPedId) && g_natives.count(kGetFrameCount) && g_natives.count(kThisThread); };
+    for (int i = 0; !tickNatives() && i < 60; i++) {
+        if (!i) vhLog("natives bound: %zu, without PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD: scanning again for up to 30 s", natives);
+        Sleep(500);
+        g_natives.clear();
+        natives = scanNatives();
+        if (known && known->remaps) remapped = applyNativeRemap(known->remap, known->remaps);
+    }
     vhLog("natives bound: %zu", natives);
-    if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", applyNativeRemap(known->remap, known->remaps), known->remaps);
+    if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", remapped, known->remaps);
     patternsResolve(g_base);
     indexTable();
 
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
          thread = g_natives.find(kThisThread);
     if (ped == g_natives.end() || frames == g_natives.end() || thread == g_natives.end()) {
-        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: ViceHook stays off");
+        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing after 30 s: ViceHook stays off");
         return 0;
     }
     g_frameCount = reinterpret_cast<Handler>(frames->second);
@@ -1519,6 +1661,7 @@ void pluginTimesTick() {
 
 // The crash report's own lines. It runs as the game dies: no waiting on a lock another thread may hold.
 std::string crashExtra() {
+    g_logWriter.flushNow();  // the log's last lines, before the game is gone
     std::string s = "ViceHook: " + std::to_string(kHookVersion >> 16) + "." + std::to_string((kHookVersion >> 8) & 0xFF) +
                     "." + std::to_string(kHookVersion & 0xFF) + "; game build " + std::to_string(g_build) + "\nPlugins loaded:";
     if (g_pluginListLock.try_lock()) {
@@ -1576,7 +1719,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -1654,6 +1797,7 @@ VH_API int getLayerName(char* out, int cap) {
     base = base ? base + 1 : exe;
     const wchar_t* layer = L"unknown layer";
     if (_wcsnicmp(base, L"vodka", 5) == 0) layer = L"VODKA";
+    else if (_wcsnicmp(base, L"kelvaroq", 8) == 0) layer = L"Kelvaroq";
     else if (_wcsnicmp(base, L"larp", 4) == 0 || _wcsnicmp(g_imageName, L"larp-image-", 11) == 0) layer = L"larp";
     else if (_wcsnicmp(g_imageName, L"darner-image-", 13) == 0) layer = L"darner";
     else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";
@@ -1711,8 +1855,17 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
+    if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
     if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
     if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
+    if (!strcmp(name, "timecycleVarGet")) return found({P_TC_VARS, P_TC_MANAGER});
+    if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
+    if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
+    if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
+    if (!strncmp(name, "pedBoneRotation", 15)) return found({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL});
+    if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
+    if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
+    if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
     if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});
@@ -1755,6 +1908,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
         log = g_dir + L"\\" + (_wcsicmp(stem.c_str(), L"ViceHook") ? stem : name) + L".log";
     }
     g_log = _wfsopen(log.c_str(), L"w", _SH_DENYNO);  // readable while the game runs
+    if (g_log) g_logWriter.start(g_log);
     vhLog("ViceHook %d.%d.%d (%s %s) in %s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
           VH_RELEASE ? "release" : "dev", VH_COMMIT, utf8(g_dir).c_str());
     if (g_off) {

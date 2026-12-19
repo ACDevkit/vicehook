@@ -2,8 +2,9 @@
 // settings, a newer version, remove), the data mods the installer put here, and installing a zip without leaving the
 // game. Included by menu.cpp after pages/mods.cpp and built as part of it.
 //
-// What a zip may hold is checked first (menu/modlist.h, the installer's rules), then Windows' own tar.exe takes it
-// apart into a folder beside ViceMenu.asi. A package with game data is left to install.bat: vicerpf rebuilds the game's
+// What a zip may hold is checked first (menu/modlist.h, the installer's rules), then it is taken apart into a folder
+// beside ViceMenu.asi: by ViceMenu's own zip reader (menu/zipread.h), else Windows' tar.exe for a zip that reader
+// can't read (ZIP64, another packing method). Wine and Proton have no tar.exe (#78). A package with game data is left to install.bat: vicerpf rebuilds the game's
 // files for it, which can't happen while the game has them open.
 
 void saveSettings(bool now);
@@ -123,10 +124,19 @@ bool moveTree(const std::wstring& from, const std::wstring& to) {
 // ViceHook-backup beside this folder), and a package's record in ViceHook-mods\<id>.json, as install.bat -Mod does,
 // so install.bat -RemoveMod takes it out again. Says how it went with modNote. Any thread.
 bool installZip(const std::wstring& zip) {
-    std::string list, json;
+    std::string list, json, bytes, why;
     const std::string name = narrow(zip.substr(zip.find_last_of(L"\\/") + 1));
-    if (!runTar(L"-tf \"" + zip + L"\"", &list)) return modNote(name + ": not installed (tar.exe could not read it)"), false;
+    if (FILE* f = _wfopen(zip.c_str(), L"rb")) {
+        char b[65536];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) bytes.append(b, n);
+        fclose(f);
+    }
+    std::vector<vm::ZipEntry> zipped;
+    const bool ours = vm::zipEntries(bytes, &zipped, &why);
     std::vector<std::string> entries;
+    for (const vm::ZipEntry& e : zipped) entries.push_back(e.name);
+    if (!ours && !runTar(L"-tf \"" + zip + L"\"", &list))
+        return modNote(name + ": not installed (" + why + "; tar.exe could not read it either)"), false;
     for (size_t at = 0; at < list.size();) {
         size_t nl = list.find('\n', at);
         std::string e = list.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
@@ -134,15 +144,41 @@ bool installZip(const std::wstring& zip) {
         while (!e.empty() && (e.back() == '\r' || e.back() == ' ')) e.pop_back();
         if (!e.empty()) entries.push_back(e);
     }
-    if (std::find(entries.begin(), entries.end(), "vicemod.json") != entries.end())
-        runTar(L"-xOf \"" + zip + L"\" vicemod.json", &json);
+    if (std::find(entries.begin(), entries.end(), "vicemod.json") != entries.end()) {
+        if (!ours) runTar(L"-xOf \"" + zip + L"\" vicemod.json", &json);
+        else for (const vm::ZipEntry& e : zipped)
+            if (e.name == "vicemod.json" && !vm::zipRead(bytes, e, &json, &why)) return modNote(name + ": not installed (" + why + ")"), false;
+    }
     const vm::ZipPlan plan = vm::planZip(entries, json);
     if (!plan.ok) return modNote(name + ": not installed (" + plan.why + ")"), false;
     if (plan.data) return modNote(name + ": it changes game data: install it with install.bat -Mod, with the game closed"), false;
     const std::wstring dir = modsDir(), tmp = dir + L"\\ViceHook-install-tmp";
     toRecycleBin(tmp, false);
     CreateDirectoryW(tmp.c_str(), nullptr);
-    bool ok = runTar(L"-xf \"" + zip + L"\" -C \"" + tmp + L"\"", nullptr);
+    bool ok = true;
+    if (!ours) ok = runTar(L"-xf \"" + zip + L"\" -C \"" + tmp + L"\"", nullptr);
+    for (const vm::ZipEntry& e : zipped) {  // planZip has checked every name: no "..", no drive, no leading '/'
+        if (!ok || e.name.empty() || e.name.back() == '/') continue;
+        std::string data;
+        if (!vm::zipRead(bytes, e, &data, &why)) {
+            toRecycleBin(tmp, false);
+            return modNote(name + ": not installed (" + why + ")"), false;
+        }
+        std::wstring out = tmp;
+        for (size_t a = 0; a < e.name.size();) {  // each folder on the way, then the file
+            const size_t b = e.name.find('/', a);
+            const std::string part = e.name.substr(a, b == std::string::npos ? std::string::npos : b - a);
+            std::wstring w(part.size(), L'\0');  // UTF-8, as zips name their files
+            w.resize(MultiByteToWideChar(CP_UTF8, 0, part.data(), static_cast<int>(part.size()), &w[0], static_cast<int>(w.size())));
+            out += L"\\" + w;
+            if (b == std::string::npos) break;
+            CreateDirectoryW(out.c_str(), nullptr);
+            a = b + 1;
+        }
+        FILE* f = _wfopen(out.c_str(), L"wb");
+        ok = f && fwrite(data.data(), 1, data.size(), f) == data.size();
+        if (f) ok = fclose(f) == 0 && ok;
+    }
     std::string record;
     if (ok && plan.scripts) {
         CreateDirectoryW((dir + L"\\scripts").c_str(), nullptr);

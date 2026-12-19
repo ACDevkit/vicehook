@@ -1,0 +1,51 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game (F1) on ViceHook 0.16.0's draft release files (tag v0.16.0, b099280; ViceHookTest from the same commit), ViceHook.ini [overlay] in_frame=1. Row B10: ViceMenu drawn in the game's own frame. Part frame once after the reload; then ViceMenu opened with the pipe's `key F4` and six `frameshot`s, the frames as the game presents them (what a game-capture recording gets).
+
+== The six frames, checked by pixel (not by eye): ViceMenu's header bar at (165,113) and its selected row at (200,151) are its pink (255,62,154) in each; six different files
+menu-1.png 1280x720 sha256 3eaeefa02f44b842 header (255, 62, 154) row (255, 62, 154): menu in the frame
+menu-2.png 1280x720 sha256 566035d650466709 header (255, 62, 154) row (255, 62, 154): menu in the frame
+menu-3.png 1280x720 sha256 4a2b167eca1607d4 header (255, 62, 154) row (255, 62, 154): menu in the frame
+menu-4.png 1280x720 sha256 d13199f1039fed6c header (255, 62, 154) row (255, 62, 154): menu in the frame
+menu-5.png 1280x720 sha256 621044e38fd09211 header (255, 62, 154) row (255, 62, 154): menu in the frame
+menu-6.png 1280x720 sha256 9b1e218ca5acf184 header (255, 62, 154) row (255, 62, 154): menu in the frame
+
+== ViceHook.log (the lines about the game, the overlay, the frame and the self-test)
+[09:17:09.086] ViceHook 0.16.0 (release b099280) in <mods>
+[09:17:09.087] overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window
+[09:17:10.115] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[09:17:10.115] natives bound: 6820
+[09:17:11.161] overlay: ready, covering the game window in front or in plain view (per-monitor DPI on, Direct2D)
+[09:17:56.434] selftest: waiting for the player ped
+[09:17:56.444] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:17:56.445] selftest: hold: in the world, no checks (for the console and the pipe)
+[09:17:56.470] selftest: waiting for the player ped
+[09:17:56.471] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:17:56.471] selftest: hold: in the world, no checks (for the console and the pipe)
+[09:17:56.471] ViceMenu: ViceHook 0.16.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[09:17:56.487] overlay: another program is in front, but the game is in plain view: the menu stays on it
+[09:17:57.319] frame: the swap chain's Present is hooked
+[09:17:57.321] frame: drawing in the game's own frame (the swap chain's queue found)
+[09:17:59.279] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[09:18:01.924] overlay: covering window 0000000004C60D2A (class sgaWindowClass, 1580x851 at 238,266, monitor 3840x2160 at 0,0, dpi 96, style 0x14CF0000); overlay 1580x851 at 238,266, visible
+[09:18:01.962] selftest: waiting for the player ped
+[09:18:01.973] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:18:01.974] selftest: the start: 12:00, weather sunny
+[09:18:02.002] selftest: waiting for the player ped
+[09:18:02.003] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:18:02.003] selftest: hold: in the world, no checks (for the console and the pipe)
+[09:18:02.003] ViceMenu: ViceHook 0.16.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[09:18:03.542] selftest INFO: ViceHook.ini [overlay] in_frame (1)
+[09:18:06.030] selftest PASS [strict]: frames go through the hook (presentSeen)
+[09:18:07.031] selftest PASS [strict]: presentRegister: its callback runs each frame (id 1, 30 calls in 1 s)
+[09:18:07.031] selftest: picture frame-in frame
+[09:18:07.153] frame: saved ViceFrame.png, 1280x720
+[09:18:08.229] selftest PASS [strict]: presentUnregister: the callback stops (0 calls in the 0.5 s after)
+[09:18:08.229] selftest: picture frame-closed frame
+[09:18:08.376] frame: saved ViceFrame.png, 1280x720
+[09:18:08.796] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 release b099280; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:18:22.477] pipe: key F4: key: pressed for 150 ms
+[09:18:26.911] frame: saved ViceFrame.png, 1280x720
+[09:18:31.741] frame: saved ViceFrame.png, 1280x720
+[09:18:37.181] frame: saved ViceFrame.png, 1280x720
+[09:18:41.578] frame: saved ViceFrame.png, 1280x720
+[09:18:46.144] frame: saved ViceFrame.png, 1280x720
+[09:18:50.615] frame: saved ViceFrame.png, 1280x720

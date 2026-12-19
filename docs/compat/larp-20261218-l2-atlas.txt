@@ -1,0 +1,47 @@
+L2 (Lua): vh.game_atlas and vh.draw.image_part on W13, self-test part lua at 592f563 under larp, 2026-12-18
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word lua), ViceHook built there from 592f563. The mods folder had
+ViceHook.dll, ViceHookTest.asi, ViceLua.asi, Kerosene 0.13.1-alpha (its Kerosene folder and Kerosene.asi only, SHA-256
+checked) and no ViceMenu.asi, with tests/luamods/vh-luatest and examples/clock-hud in scripts\, W15's mod loader and
+loose clip dictionary as in larp-20261218-l2-stream.txt, and ViceHook.ini's [vicerpf] exe and game lines (rt.ps1
+-HookIni, as W13's own run had them) so ViceHook can make the atlas. New in this run: the test mod waits for
+vh.game_atlas, checks its fonts and icons and asks for pricedown's V and H and the first icon it lists, then draws V and
+H with vh.draw.image_part on a dark box for the overlay picture. Every check is strict. One run per try.
+
+Try 1 (homePC l2at-bd00745, at bd00745) failed one check: the atlas was made and V and H were drawn (shotcheck 12 of
+12), but the test asked for an icon named Main_Button_1, which the game doesn't have. The check now asks for the first
+name the atlas lists, and the text has a dark box behind it so the picture shows it (tests/test-changes.md).
+
+Self-test lines (try 2):
+[17:59:10.259] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[17:59:10.259] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[17:59:15.919] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 46)
+[17:59:15.919] selftest PASS [strict]: lua: vh.platform (windows)
+[17:59:15.919] selftest PASS [strict]: lua: vh.screen gives the game window's size (1264x681)
+[17:59:15.919] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[17:59:15.919] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[17:59:15.919] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[17:59:15.919] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[17:59:15.919] selftest PASS [strict]: lua: vh.stream_files lists the loose clip dictionary vh_w7_dance, added (1 clip dictionaries: vh_w7_dance hash 101ED28F)
+[17:59:15.919] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[17:59:15.919] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[17:59:15.919] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[17:59:15.919] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[17:59:15.919] selftest PASS [strict]: lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game (id 12802; style 0x85C4987B sprite 0x8A7166BC row 0xE2C1401B size 1.00)
+[17:59:15.919] selftest PASS [strict]: lua: vh.game_atlas is made, with its fonts, button icons and pricedown's V and H (2048x1548, em 32, 17 fonts, 38 icons; V 19x22, icon 65x66)
+[17:59:15.919] selftest PASS [strict]: lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it (owned 1, locked 0; award id 720896; locked after 3 s 1)
+[17:59:15.919] selftest PASS [strict]: lua: vh.shop_item_add and remove change what the gun counter offers, and vh.shop_clear undoes them (91 pairs; new false>true>false, old true>false>true; add true remove true clear true)
+[17:59:15.919] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[17:59:15.919] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (17 checks reported)
+[17:59:19.138] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+[17:59:19.138] selftest: done (part): 21 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 592f563; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+ViceHook.log: gameAtlas: 2048 x 1548, 17 fonts, 7092 glyphs, 38 icons (texture 1)
+
+Picture: shotcheck on lua-draw, 12 PASS, 0 FAIL ("VH in pricedown, white on the dark box": 14.9% white; nothing past
+the two glyphs: 0.0% drawn). Looked at: the green box, the yellow outline, the red picture, the vh-luatest window, and
+the two glyphs in white on the dark box. The V and H look like a lower-case "vh": that is the font, not a mix-up.
+In gfxfontlib_efigs.gfx pricedown's H and h (V and v, A and a) are the same glyph, 17x27 with advance 16.5 at 32 px,
+while futura_book's differ as they should (H 20x26, h 14x29), per vh-world. Lua passes the codes through unchanged.
+
+Build: commit 592f563; ViceHook.dll 80A091DB5114AE8A; ViceHookTest.asi 6DA9209A240F1696 (homePC job l2at-592f563).

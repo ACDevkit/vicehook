@@ -7,9 +7,9 @@
 3. Unzip the release and double-click `install.bat`. It has been in the release since 0.7.0.
 4. Start the game like normal and press F4.
 
-The installer finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and a menu there, over any
-older ViceHook. It keeps `ViceMenu.ini`, which holds your settings, and every other mod. It skips layers
-that aren't installed. It lists the folders it changed.
+The installer finds the mods folder for each layer on the PC. It copies `ViceHook.dll`, `ViceLua.asi` (Lua mods
+without ViceMenu) and a menu there, over any older ViceHook. It keeps `ViceMenu.ini`, which holds your settings, and
+every other mod. It skips layers that aren't installed. It lists the folders it changed.
 
 Where it looks:
 
@@ -38,7 +38,7 @@ picks for every folder.
   from GitHub and checks the zip against the release's `SHA256SUMS` file. Only `Kerosene.asi` and the `Kerosene`
   folder go into the mods folder. Kerosene's own `ViceHook.dll` and `xinput1_4.dll` never do.
 - If Kerosene can't be downloaded or the check fails, the installer says so and installs ViceMenu instead.
-- Kerosene doesn't run Lua mods. Pick ViceMenu if you want those.
+- Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu.
 - A folder that already has `ViceMenu.asi` keeps ViceMenu on a plain update, so you don't lose your Lua mods.
   A folder with `Kerosene.asi` gets the latest Kerosene.
 - `-Menu Kerosene` in a folder with ViceMenu turns ViceMenu off. It becomes `ViceMenu.asi.off`. `ViceMenu.ini` and
@@ -53,6 +53,8 @@ Run these from a command prompt:
 - `install.bat -ModsFolder D:\x\mods` adds a folder
 - `install.bat -Mod my-mod.zip` installs a Lua mod or a mod package (`-Mod a.zip,b.zip` installs two), and
   `install.bat -RemoveMod <id>` removes a package ([PACKAGE.md](PACKAGE.md))
+- `install.bat -ListMods` shows the mod list, and `install.bat -FromList <id>` installs a mod from it: the author's own
+  release, checked against the size and SHA-256 the list approved ([PACKAGE.md](PACKAGE.md#from-the-mod-list))
 - `-SearchRoot D:\Games` looks there instead
 - `-Depth 7` looks deeper
 - `install.bat -Replace` installs over the cases below that it normally leaves alone, and over a newer ViceHook
@@ -92,7 +94,8 @@ each official release by its SHA-256.
 
 ## By hand
 
-Copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. Copy any other `.asi` plugins there too. For
+Copy `ViceHook.dll`, `ViceMenu.asi` and `ViceLua.asi` into the layer's mods folder. Copy any other `.asi` plugins
+there too. For
 VIctory that's `%LOCALAPPDATA%\victory\mods`. Make the `mods` folder if it isn't there. VIctory loads every DLL in
 that folder when it starts. Then ViceHook loads the `.asi` files next to it.
 

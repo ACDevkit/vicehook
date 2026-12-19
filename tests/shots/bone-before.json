@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game drew the player's left side",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

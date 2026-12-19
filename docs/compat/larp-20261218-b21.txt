@@ -1,0 +1,54 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game (F1) on ViceHook dev 5516c05 (branch b21: the log writer 66da0b1 on main's 3fc26cd), ViceMenu loaded. Row B21: ViceHook.log written on a thread of its own.
+1. ViceHook.ini [debug] perf_log=1 and a Lua mod (scripts\chatty\main.lua) that logs 100 lines a second through vh.log and times each frame's lines with os.clock: no frame's logging reached 2 ms (worst 1.0 ms, os.clock's step), and perf_log's plugins max stayed at 0.94 to 1.10 ms.
+2. Part crash with vh-crash.asi (it faults on a thread of its own when asked): the line logged just before the fault is the last line of the crashed game's ViceHook.log, and the crash report's time is the same second.
+
+== 1. ViceHook.log with the chatty mod (the version line, the mod's 30 s summaries, perf_log)
+[09:27:41.235] ViceHook 0.16.0 (dev 5516c05) in <mods>
+[09:27:41.236] perf: on (ViceHook.ini [debug] perf_log=1): the game thread's share and the overlay's repaints, every 10 s
+[09:28:28.014] ViceMenu: ViceHook 0.16.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[09:28:31.486] ViceMenu: ViceHook 0.16.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[09:28:35.893] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev 5516c05; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[09:28:37.994] perf: game thread, 10 s, 226 frames: keys and pads avg 0.330 ms, max 4.219 (of it the pads avg 0.012, max 0.331); plugins avg 14.81 ms, max 2791.96; end of frame avg 0.022 ms, max 1.632
+[09:28:41.760] ViceMenu: Lua chatty: chatty: 1026 lines in 300 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:28:47.995] perf: game thread, 10 s, 299 frames: keys and pads avg 0.400 ms, max 3.631 (of it the pads avg 0.016, max 0.298); plugins avg 0.16 ms, max 0.91; end of frame avg 0.012 ms, max 1.148
+[09:28:51.759] ViceMenu: Lua chatty: chatty: 2026 lines in 600 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:28:58.028] perf: game thread, 10 s, 301 frames: keys and pads avg 0.377 ms, max 2.679 (of it the pads avg 0.016, max 0.394); plugins avg 0.17 ms, max 1.00; end of frame avg 0.013 ms, max 0.696
+[09:29:01.760] ViceMenu: Lua chatty: chatty: 3026 lines in 900 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:29:08.060] perf: game thread, 10 s, 301 frames: keys and pads avg 0.394 ms, max 3.310 (of it the pads avg 0.018, max 0.311); plugins avg 0.17 ms, max 1.21; end of frame avg 0.011 ms, max 0.876
+[09:29:11.761] ViceMenu: Lua chatty: chatty: 4026 lines in 1200 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:29:18.060] perf: game thread, 10 s, 300 frames: keys and pads avg 0.378 ms, max 1.969 (of it the pads avg 0.017, max 0.348); plugins avg 0.17 ms, max 0.94; end of frame avg 0.021 ms, max 1.264
+[09:29:21.760] ViceMenu: Lua chatty: chatty: 5026 lines in 1500 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:29:28.093] perf: game thread, 10 s, 301 frames: keys and pads avg 0.376 ms, max 2.623 (of it the pads avg 0.017, max 0.372); plugins avg 0.17 ms, max 1.01; end of frame avg 0.016 ms, max 1.436
+[09:29:31.761] ViceMenu: Lua chatty: chatty: 6026 lines in 1800 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:29:38.094] perf: game thread, 10 s, 300 frames: keys and pads avg 0.396 ms, max 2.342 (of it the pads avg 0.018, max 0.359); plugins avg 0.18 ms, max 1.10; end of frame avg 0.014 ms, max 0.766
+[09:29:41.761] ViceMenu: Lua chatty: chatty: 7026 lines in 2100 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:29:48.127] perf: game thread, 10 s, 301 frames: keys and pads avg 0.370 ms, max 3.034 (of it the pads avg 0.018, max 0.429); plugins avg 0.17 ms, max 1.01; end of frame avg 0.023 ms, max 1.063
+[09:29:51.761] ViceMenu: Lua chatty: chatty: 8026 lines in 2400 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+[09:29:58.161] perf: game thread, 10 s, 301 frames: keys and pads avg 0.382 ms, max 3.754 (of it the pads avg 0.017, max 0.331); plugins avg 0.17 ms, max 1.03; end of frame avg 0.017 ms, max 0.806
+[09:30:01.761] ViceMenu: Lua chatty: chatty: 9026 lines in 2700 frames, worst frame's logging 1.0 ms, frames over 2 ms 0
+
+== 2. The crashed game's ViceHook.log from the reload on (live.ps1's copy, taken after the game ended)
+[09:31:02.768] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[09:31:02.776] plugins unloaded (2), loading them again
+[09:31:02.827] script registered by module <addr>
+[09:31:02.827] plugin vh-crash.asi loaded
+[09:31:02.859] script registered by module <addr>
+[09:31:02.859] plugin ViceHookTest.asi loaded
+[09:31:02.996] script registered by module <addr>
+[09:31:02.996] plugin ViceMenu.asi loaded
+[09:31:03.034] selftest: waiting for the player ped
+[09:31:03.039] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:31:03.039] selftest: the start: 12:00, weather sunny
+[09:31:03.058] ViceMenu ready on game build 1794606036, English; ViceMenu.ini: 0 values not read
+[09:31:03.058] selftest: waiting for the player ped
+[09:31:03.059] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:31:03.059] selftest: hold: in the world, no checks (for the console and the pipe)
+[09:31:03.059] ViceMenu: ViceHook 0.16.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[09:31:03.061] ViceMenu: Lua mods: 2 of 2 running
+[09:31:04.044] selftest: crash: asking vh-crash.asi to crash the game
+
+== ViceHook-crash.txt (head)
+Time: 2026-12-18 09:31:04
+Exception: 0xC0000005 at <addr>
+In module: vh-crash.asi+0x1000
+It wrote to address 0x0

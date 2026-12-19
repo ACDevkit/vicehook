@@ -1,0 +1,64 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game (F1) on ViceHook dev 95c5801 (main and the Kelvaroq adapter) with ViceLuau.asi. Row D9: five VISE Luau mods run unchanged on ViceLuau, together, about 2.5 minutes of play.
+The mods, each its author's own repository: keiranross/nofilter a7ced02, Zockernext/leonida-patrol efbdddc (scripts and scripts\lib), michaelpopi1/GTA-VI-Rich-Presence 2a09ed7 (scripts\discord_rpc.luau only; its Discord program was not run), AvixWinner/ai-npcs 0f2b010 (scripts\ai_npcs.luau only; its Python voice service was not run), keiranross/lightbar f534c6f. The VISE Luau modules four of them need (game_ui, menu_bridge, vise_helpers, prompt_helpers and the ones those load) came from VISE v0.8.0's scripts\lib, beside them for the run only. Palmshift (Piixell/Palmshift b3e9089) was not run: its script is made by its own Python packager.
+Before the run each was read: only .luau ran; no memory writes, file, network or process calls; their natives stay in the game and none touch saves or the network.
+Also checked: an overlay picture (results\d9-luau\overlay.png) shows Rich Presence's settings window drawn on ViceHook's overlay (25% of the overlay drawn), and its export file scripts\.data\discord_rpc.json kept the player's place up to date.
+
+== ViceHook.log: the game, ViceLuau and every line the scripts logged
+[11:34:18.025] ViceHook 0.16.0 (dev 95c5801) in <mods>
+[11:34:19.481] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[11:35:10.788] plugin ViceLuau.asi loaded
+[11:35:10.848] ViceLuau: Luau ai_npcs: ai_npcs: v3 loaded, session 635517
+[11:35:10.864] ViceLuau: Luau discord_rpc: vise_helpers: SDK helper library ready
+[11:35:10.911] ViceLuau: Luau discord_rpc: discord_rpc: loaded (exporting to scripts/.data/discord_rpc.json)
+[11:35:11.259] ViceLuau: Luau lightbar: lightbar: loaded: in an emergency vehicle, tap the siren button for lights, again for the siren, again for off; no siren blip from the stick; from lights only, a quick double tap is off; O switches the lights off
+[11:35:11.266] ViceLuau: Luau scripts: 5 of 5 running
+[11:35:11.266] ViceLuau: Luau ai_npcs: ai_npcs: ITEMSETS::CREATE_ITEMSET failed and is switched off: vise.native.call: no native ITEMSETS::CREATE_ITEMSET here
+[11:35:11.268] ViceLuau: Luau leonida_patrol: leonida_patrol: input: hints for keyboard
+[11:35:11.268] ViceLuau: Luau nofilter: nofilter: VISE::_GET_TIMECYCLE_VAR failed: vise.native.call: no native VISE::_GET_TIMECYCLE_VAR here
+[11:35:11.268] ViceLuau: Luau nofilter: nofilter: this VISE has no timecycle overrides (VISE::_GET_TIMECYCLE_VAR): nothing to do
+[11:35:11.269] plugin ViceLuau.asi takes 14.5 ms a frame (over 5 ms): the game may stutter (console: perf)
+[11:35:12.220] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: natives available, GameUI.update
+[11:35:12.220] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: player found, ui kit waits for the loading screen to end
+[11:35:12.221] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: sweep blips
+[11:35:12.221] ViceLuau: Luau leonida_patrol: leonida_patrol: session: game timer 26722, last stamp nil -> new game
+[11:35:12.223] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: screen size
+[11:35:12.223] ViceLuau: Luau leonida_patrol: leonida_patrol: screen size: game says 3840x2160, overlay says 1264x681, icons use 1264x681 (overlay window)
+[11:35:12.223] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: station labels
+[11:35:12.403] ViceLuau: Luau leonida_patrol: leonida_patrol: map name "Key Lento Police Department": true
+[11:35:12.403] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: station blips
+[11:35:12.403] ViceLuau: Luau leonida_patrol: leonida_patrol: map symbol police_station: nil (not in ViceHook yet)
+[11:35:12.405] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 13570
+[11:35:12.405] ViceLuau: Luau leonida_patrol: leonida_patrol: loaded; 1 station(s)
+[11:35:12.405] ViceLuau: Luau leonida_patrol: leonida_patrol: session: game timer 26722, last stamp nil -> new game
+[11:35:12.414] ViceLuau: Luau leonida_patrol: leonida_patrol: police ignore player: false
+[11:35:12.414] ViceLuau: Luau leonida_patrol: leonida_patrol: everyone ignores player: false
+[11:35:12.418] ViceLuau: Luau leonida_patrol: leonida_patrol: map symbol showroom: nil (not in ViceHook yet)
+[11:35:12.420] ViceLuau: Luau leonida_patrol: leonida_patrol: dispatch voice: character check off (vise.native.call: no native PLAYER::_GET_PLAYER_CHARACTER_HASH here)
+[11:35:21.205] selftest: done: 12 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev 95c5801; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[11:35:24.327] ViceLuau: Luau leonida_patrol: leonida_patrol: ui kit starts now (10 s after the first tick)
+[11:35:24.369] ViceLuau: Luau leonida_patrol: ui_kit: the game's look is not ready (not in ViceHook yet): the kit's own font and buttons for now
+[11:35:24.369] ViceLuau: Luau leonida_patrol: ui_kit: drawing with overlay (atlas not loaded: not in ViceHook yet)
+[11:35:24.768] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 16898
+[11:35:34.799] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 15362
+[11:35:41.297] ViceLuau: Luau leonida_patrol: leonida_patrol: perf: own tick 0.62 ms average, 202.2 ms worst, 743 ticks in 30 s (25 Hz)
+[11:35:44.799] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 2050
+[11:35:54.800] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 8195
+[11:36:04.800] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 15875
+[11:36:06.295] ViceLuau: Luau leonida_patrol: leonida_patrol: hud sprites per frame (avg): backup=0 doc=0 intro=7 markers=0 radar=0 report=0 showroom=0 toast=0 unit=0 (limit 360)
+[11:36:11.300] ViceLuau: Luau leonida_patrol: leonida_patrol: perf: own tick 0.41 ms average, 4.4 ms worst, 855 ticks in 30 s (28 Hz)
+[11:36:14.786] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 14082
+[11:36:24.911] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 13826
+[11:36:35.062] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 14594
+[11:36:41.330] ViceLuau: Luau leonida_patrol: leonida_patrol: perf: own tick 0.43 ms average, 5.0 ms worst, 855 ticks in 30 s (28 Hz)
+[11:36:44.900] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 14338
+[11:36:48.465] ViceLuau: Luau leonida_patrol: leonida_patrol: hud sprites per frame (avg): backup=0 doc=0 intro=7 markers=0 radar=0 report=0 showroom=0 toast=0 unit=0 (limit 360)
+[11:36:54.903] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 15106
+[11:37:04.901] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 14850
+[11:37:11.363] ViceLuau: Luau leonida_patrol: leonida_patrol: perf: own tick 0.53 ms average, 5.1 ms worst, 851 ticks in 30 s (28 Hz)
+[11:37:14.905] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 12546
+[11:37:24.901] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 12290
+[11:37:30.796] ViceLuau: Luau leonida_patrol: leonida_patrol: hud sprites per frame (avg): backup=0 doc=0 intro=7 markers=0 radar=0 report=0 showroom=0 toast=0 unit=0 (limit 360)
+[11:37:34.901] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 12802
+[11:37:41.400] ViceLuau: Luau leonida_patrol: leonida_patrol: perf: own tick 0.53 ms average, 4.8 ms worst, 858 ticks in 30 s (29 Hz)
+[11:37:44.900] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 5890
+[11:37:54.902] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 5634

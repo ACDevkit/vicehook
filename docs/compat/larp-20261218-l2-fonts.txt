@@ -1,0 +1,59 @@
+L2 (Lua): vh.game_atlas sizes and vh.game_atlas_sdf (W16, W17) and vh.bone_rotation (W9), self-test part lua at 91afc5f under larp, 2026-12-18
+
+A fresh boot on the second test PC (homePC l2fn-91afc5f, rt.ps1 -NoMenu -Word lua), ViceHook built there from 91afc5f. The
+mods folder was as in larp-20261218-l2-atlas.txt (ViceLua.asi with tests/luamods/vh-luatest and examples/clock-hud, W15's
+mod loader and loose clip dictionary, Kerosene 0.13.1-alpha, ViceHook.ini's [vicerpf] lines). New in this run: the test
+mod gets pricedown alone as a distance field with vh.game_atlas_sdf and draws its V and H with vh.draw.image_part_sdf at
+32, 96 and 200 px, orange on dark boxes (three new regions in tests/shots/lua-draw.json); asks vh.game_atlas for
+pricedown alone at 180 px and every font at 64 px and checks the places in each; and turns the player's left forearm
+with vh.bone_rotation by name and by tag (+80 and -80 degrees about Z, 3 game frames apart, the player's tasks cleared
+first) and reads the left elbow's angle from the upper arm, forearm and hand bones. Every check is strict.
+
+By eye (the overlay picture, shots/lua-draw.png of the run): "vh" in pricedown, white from the default atlas on its dark
+box, and "vh" in orange at the three sizes along the bottom, 32, 96 and 200 px, with sharp edges at each size.
+
+The bone check had two earlier tries (homePC l2bn-9cc66d1 and l2bn-db79a9a, branch l2-bone). Try 1 failed: the turn
+returned true but the elbow read 155.5 degrees throughout, because the check read it without giving the game frames. Try
+2 passed (the elbow 155.6 to 75.6 with +80). In this run the check also reads the last turn given back 30 frames on. The
+effect takes a few frames: here +80 showed nothing after 3 frames (155.2 to 155.2) while -80 moved it 155.5 to 124.5, and
+the reading 3 frames after the last clear was still the turned one (124.5), but 30 frames on it was back at the
+animation's own 155.3. So a turn or a clear shows within a few frames, not always in 3. The check passes on the larger of
+the two turns and on the 30-frames-on reading.
+
+Self-test lines:
+[21:21:30.675] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[21:21:30.675] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[21:21:40.327] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 40)
+[21:21:40.327] selftest PASS [strict]: lua: vh.platform (windows)
+[21:21:40.327] selftest PASS [strict]: lua: vh.screen gives the game window's size (1264x681)
+[21:21:40.327] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[21:21:40.327] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[21:21:40.327] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[21:21:40.327] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[21:21:40.327] selftest PASS [strict]: lua: vh.stream_files lists the loose clip dictionary vh_w7_dance, added (1 clip dictionaries: vh_w7_dance hash 101ED28F)
+[21:21:40.327] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[21:21:40.327] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[21:21:40.327] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[21:21:40.327] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[21:21:40.327] selftest PASS [strict]: lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game (id 12802; style 0x85C4987B sprite 0x8A7166BC row 0xE2C1401B size 1.00)
+[21:21:40.327] selftest PASS [strict]: lua: vh.game_atlas is made, with its fonts, button icons and pricedown's V and H (2048x1548, em 32, 17 fonts, 38 icons; V 19x22, icon 65x66)
+[21:21:40.327] selftest PASS [strict]: lua: vh.game_atlas_sdf makes pricedown alone as a distance field, with its V and H, and vh.draw.image_part_sdf draws it (2048x281 texture 2, em 48, reach 6; V 39x44, H 36x52; the default atlas' V 19x22)
+[21:21:40.327] selftest PASS [strict]: lua: vh.game_atlas(font, size) makes pricedown alone at 180 px and every font at 64, each with places of its own size (180: 2048x1606 texture 3, V 94x116; 64: 2048x5128 texture 4, 38 icons, V 35x42, icon 129x130; default V 19x22)
+[21:21:40.327] selftest PASS [strict]: lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back (set true true, no such bone false, not mine false, clear true; on screen true, 42 game frames; the left elbow given back>turned +80: 155.2>155.2, -80: 155.5>124.5; turned 124.5, given back 124.5, 30 frames on 155.3)
+[21:21:40.327] selftest PASS [strict]: lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it (owned 1, locked 0; award id 720896; locked after 3 s 1)
+[21:21:40.327] selftest PASS [strict]: lua: vh.shop_item_add and remove change what the gun counter offers, and vh.shop_clear undoes them (91 pairs; new false>true>false, old true>false>true; add true remove true clear true)
+[21:21:40.327] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[21:21:40.327] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (20 checks reported)
+[21:21:43.580] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+
+shot PASS lua-draw: vh.game_atlas_sdf and vh.draw.image_part_sdf: VH in pricedown at 32 px, orange on the dark box (28.7% within 30 of #FF8800)
+shot PASS lua-draw: vh.draw.image_part_sdf: VH at 96 px (52.2% within 30 of #FF8800)
+shot PASS lua-draw: vh.draw.image_part_sdf: VH at 200 px (65.7% within 30 of #FF8800)
+(shotcheck: 15 PASS, 0 FAIL)
+
+ViceHook.log:
+gameAtlas: every font at 32 px: 2048 x 1548, 17 fonts, 7092 glyphs, 38 icons (texture 1)
+gameAtlas: pricedown at 48 px as a distance field: 2048 x 281, 1 fonts, 280 glyphs, 0 icons (texture 2)
+gameAtlas: pricedown at 180 px: 2048 x 1606, 1 fonts, 280 glyphs, 0 icons (texture 3)
+gameAtlas: every font at 64 px: 2048 x 5128, 17 fonts, 7092 glyphs, 38 icons (texture 4)
+bone poses: ready

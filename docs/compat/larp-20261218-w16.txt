@@ -1,0 +1,20 @@
+W16 (the game's fonts at any size), self-test part atlassize at 053b0cd under larp, 2026-12-18
+
+A live run (homePC job w16-053b0cd). gameAtlasAt makes pricedown alone at 180 px to the em and every font at 64, and
+refuses a size out of range; the places scale with the size (pricedown's A advances 16.5 px at 32 and 92.7 at 180,
+5.625 times). The overlay draws VICEHOOK 120 px tall twice on a dark band: on the left from the 180 px atlas, on the
+right the same glyphs from the 32 px atlas stretched. By eye the left one is sharp at every edge and the right one is
+soft. Every check is strict. The picture compare is tools/shotcheck.py against tests/shots/atlassize-*.json.
+
+== Self-test lines
+[20:32:37.043] selftest: waiting for the player ped
+[20:32:37.047] selftest: player ped found, checking in 1 s (loaded into a running world)
+[20:32:37.047] selftest: the start: 12:00, weather sunny
+[20:32:39.756] selftest PASS [strict]: W16: pricedown alone at 180 px and every font at 64 px are made, and a size out of range is refused (pricedown at 180: 1 (texture 0, 2048 x 1606) ; every font at 64: 1 (2048 x 5128); the default: 1; an em of 4: -1)
+[20:32:39.756] selftest PASS [strict]: W16: the places scale with the size (180/32 and 64/32), and a one-font atlas has only that font (pricedown A: 17x22 advance 16.5 at 32, 86x116 advance 92.7 at 180, 32x42 at 64; icon 65x65 at 32, 129x129 at 64; futura in the pricedown atlas: none)
+[20:32:39.756] selftest: picture atlassize-before overlay
+[20:32:40.862] selftest: picture atlassize-drawn overlay
+[20:32:41.505] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.19.0 dev 053b0cd; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS atlassize-before: nothing drawn yet (0.0% drawn)
+shot PASS atlassize-drawn: VICEHOOK from pricedown at 180 px, white, on the left (33.1% within 30 of #FFFFFF)
+shot PASS atlassize-drawn: the same from the 32 px atlas stretched, on the right (27.6% within 30 of #FFFFFF)

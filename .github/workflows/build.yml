@@ -29,6 +29,8 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not ($r -match 'not a build ViceHook knows') -or -not ($r -match 'not found: 6829')) { $r; exit 1 }
       - name: reloadtest
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
+      - name: kelvaroqtest
+        run: build\Release\kelvaroqtest.exe build\Release\ViceHookKelvaroq.dll build\Release\ViceHook.dll
       - name: visetest
         run: build\Release\visetest.exe build\Release\visestub.asi
       - name: shvitest
@@ -45,6 +47,10 @@ jobs:
         run: python tools/runsummary.py selftest
       - name: live selftest
         run: python tools/live.py selftest
+      - name: mcp selftest
+        run: python tools/mcp.py selftest
+      - name: jobcheck selftest
+        run: python tools/jobcheck.py selftest
       - name: previews selftest
         run: python tools/previews.py selftest
       - name: cliplist selftest
@@ -63,6 +69,8 @@ jobs:
         run: build\Release\dirtytest.exe
       - name: animtest
         run: build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf
+      - name: atlastest
+        run: build\Release\atlastest.exe
       - name: settingstest
         run: build\Release\settingstest.exe
       - name: picturetest
@@ -83,6 +91,8 @@ jobs:
       # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
       - name: luatest
         run: build\Release\luatest.exe
+      - name: luautest
+        run: build\Release\luautest.exe
       - name: template-lua tests
         working-directory: template-lua
         run: ..\build\Release\lua.exe tools/test.lua
@@ -152,6 +162,43 @@ jobs:
       - name: exports example tests
         working-directory: examples/exports
         run: ..\..\build\Release\lua.exe test.lua
+      # ViceModSdk.asi (gta6-mod-sdk's mods) on a stand-in ViceHook.dll: the ABI, the F5 panel, a faulting mod, a reload.
+      - name: modsdktest
+        run: build\Release\modsdktest.exe
+      # ViceHook.NET.asi on the same stand-in, with the runner's .NET 8: scripts compile, tick and call natives, a compile
+      # error names its file and line, a changed file starts again.
+      - name: nettest
+        run: build\Release\nettest.exe
+      # Rust: the crate's generated layers are current (tools/rustsys.py), its tests pass, and the template builds.
+      - name: Rust crate and template
+        shell: pwsh
+        run: |
+          python tools/rustsys.py
+          git diff --exit-code -- sdk/rust/vicehook/src
+          cargo test --manifest-path sdk/rust/vicehook/Cargo.toml
+          # the template gets the crate from GitHub; here it builds against this commit's crate
+          cargo build --release --manifest-path template-rust/Cargo.toml --config 'patch."https://github.com/0x000NULL/vicehook".vicehook.path="sdk/rust/vicehook"'
+      # Zig 0.17.1 (its zip checked against ziglang.org's SHA-256): main.h through translate-c, the example builds.
+      - name: Zig example
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip -OutFile zig.zip
+          if ((Get-FileHash zig.zip -Algorithm SHA256).Hash -ne 'B03F477A1943673E02ACA0F570E8030DFFD536CE1F45CBC4D3326EC31159562E') { throw 'zig.zip: wrong SHA-256' }
+          Expand-Archive zig.zip -DestinationPath $env:RUNNER_TEMP
+          $zig = "$env:RUNNER_TEMP\zig-x86_64-windows-0.17.1\zig.exe"
+          & $zig translate-c -target x86_64-windows-gnu -lc sdk/inc/main.h | Set-Content -Encoding utf8 examples/zig/main.zig
+          & $zig build-lib -dynamic -O ReleaseSafe -target x86_64-windows-gnu -lc -L build/Release -lViceHook examples/zig/spawn-car.zig --name spawn-car-zig
+          if ($LASTEXITCODE) { throw "zig build-lib failed ($LASTEXITCODE)" }
+      # ViceJS.asi (JavaScript) on the same stand-in, and the TypeScript example against the generated types: they are
+      # current (tools/jsnatives.py) and spawn-car.js is what tsc makes of spawn-car.ts.
+      - name: jstest
+        run: build\Release\jstest.exe
+      - name: TypeScript types and example
+        shell: pwsh
+        run: |
+          python tools/jsnatives.py
+          npx -y -p typescript@5.9.3 tsc -p examples/js
+          git diff --exit-code -- js/types/vh.d.ts examples/js/spawn-car.js
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe
@@ -170,6 +217,16 @@ jobs:
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
+      # The porting guides' worked ports (docs/porting): the VISE and ScriptHook VI plugins as written and their
+      # ViceHook ports build, and the Luau script's Lua port passes its test.
+      - name: porting examples build
+        working-directory: examples/ports
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release
+      - name: porting example tests
+        working-directory: examples/ports
+        run: ..\..\build\Release\lua.exe test.lua
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py
       # The interface promise: every export in sdk/abi/exports.txt is still in main.h, unchanged, and in the DLL.

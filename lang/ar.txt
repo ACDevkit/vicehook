@@ -727,11 +727,9 @@ Lights only	الأضواء فقط
 Lights and sound	الأضواء والصوت
 Clips	مقاطع
 The game didn't load that animation	لم تحمّل اللعبة تلك الحركة
-Who plays it	من يؤديها
-You	أنت
-The nearest person	أقرب شخص
-No one near you	لا أحد بالقرب منك
-Rounds for the weapon in hand	ذخيرة السلاح في يدك
-Standard	عادية
-Rubber or non-lethal	مطاطية أو غير قاتلة
-This weapon has one kind of round	لهذا السلاح نوع واحد من الذخيرة
+Keys in use	المفاتيح المستخدمة
+No plugin or Lua mod has claimed a key	لم يحجز أي ملحق أو تعديل Lua مفتاحًا
+%d of them share keys with something else	%d منها تشترك في مفاتيح مع شيء آخر
+ViceHook and this runner	ViceHook وهذا المشغّل
+Other runners and VISE mods	مشغّلات أخرى وتعديلات VISE
+This ViceHook is older than the list of keys in use	إصدار ViceHook هذا أقدم من قائمة المفاتيح المستخدمة

@@ -1,0 +1,3 @@
+{"kind": "overlay", "regions": [
+  {"name": "no word yet", "box": [0.10, 0.24, 0.20, 0.07], "expect": "empty"},
+  {"name": "no icon yet", "box": [0.10, 0.40, 0.06, 0.10], "expect": "empty"}]}

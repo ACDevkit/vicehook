@@ -727,11 +727,9 @@ Lights only	경광등만
 Lights and sound	경광등과 소리
 Clips	클립
 The game didn't load that animation	게임이 그 애니메이션을 불러오지 않았습니다
-Who plays it	누가 할지
-You	나
-The nearest person	가장 가까운 사람
-No one near you	근처에 아무도 없습니다
-Rounds for the weapon in hand	손에 든 무기의 탄
-Standard	표준
-Rubber or non-lethal	고무탄 또는 비살상탄
-This weapon has one kind of round	이 무기는 탄이 한 종류뿐입니다
+Keys in use	사용 중인 키
+No plugin or Lua mod has claimed a key	키를 등록한 플러그인이나 Lua 모드가 없습니다
+%d of them share keys with something else	그중 %d개는 다른 것과 키가 겹칩니다
+ViceHook and this runner	ViceHook과 이 러너
+Other runners and VISE mods	다른 러너와 VISE 모드
+This ViceHook is older than the list of keys in use	이 ViceHook은 사용 중인 키 목록보다 오래된 버전입니다

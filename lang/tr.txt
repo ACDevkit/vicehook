@@ -727,11 +727,9 @@ Lights only	Yalnızca ışıklar
 Lights and sound	Işıklar ve ses
 Clips	Klipler
 The game didn't load that animation	Oyun bu animasyonu yüklemedi
-Who plays it	Kim yapsın
-You	Sen
-The nearest person	En yakın kişi
-No one near you	Yakınında kimse yok
-Rounds for the weapon in hand	Eldeki silahın mermisi
-Standard	Standart
-Rubber or non-lethal	Plastik veya öldürücü olmayan
-This weapon has one kind of round	Bu silahın tek tür mermisi var
+Keys in use	Kullanılan tuşlar
+No plugin or Lua mod has claimed a key	Hiçbir eklenti veya Lua modu bir tuş ayırmadı
+%d of them share keys with something else	%d tanesi tuşlarını başka bir şeyle paylaşıyor
+ViceHook and this runner	ViceHook ve bu çalıştırıcı
+Other runners and VISE mods	Diğer çalıştırıcılar ve VISE modları
+This ViceHook is older than the list of keys in use	Bu ViceHook, kullanılan tuşlar listesinden daha eski

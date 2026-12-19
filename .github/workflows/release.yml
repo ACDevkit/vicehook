@@ -63,13 +63,19 @@ jobs:
       - name: Build, test and pack
         shell: pwsh
         run: ./tools/release.ps1 $env:VERSION
-      # bin's two files and the loader DLL too, so one that another mod ships can be checked: gh attestation verify
+      # bin's files and the loader DLL too, so one that another mod ships can be checked: gh attestation verify
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             stage/bin/ViceHook.dll
             stage/bin/ViceMenu.asi
+            stage/bin/ViceLua.asi
+            stage/bin/ViceLuau.asi
+            stage/bin/ViceModSdk.asi
+            stage/bin/ViceJS.asi
+            build/Release/ViceHook.NET.asi
             build/loader/Release/xinput1_4.dll
+            build/Release/ViceHookKelvaroq.dll
             ViceHook-*.zip
             vicehook-bundle.json
             examples/garage/dist/*.zip

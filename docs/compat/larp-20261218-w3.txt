@@ -1,0 +1,46 @@
+W3 (single UI pictures: createTexture game-picture:<name> and game-picture:#<key>), self-test part picture at 0ee5701 under larp, 2026-12-18
+
+A live run (tools/live.py): the game was booted fresh on this build (it changes ViceHook.dll), then the part ran once.
+The part loads a vehicle picture by its name and a 512x1024 phone picture by its key from the game's UI store,
+reads the second one's size, draws both on the overlay for one overlay picture, then releases them. Every check is
+strict. The picture compare is tools/shotcheck.py against tests/shots/picture.json.
+
+== Self-test lines
+[09:34:41.332] selftest: waiting for the player ped
+[09:34:41.332] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:34:41.332] selftest: the start: 12:00, weather sunny
+[09:34:42.884] selftest PASS [strict]: W3: a UI picture loads by its name (game-picture:GRID_SML_L_VEH_FLAMINGO) (createTexture gave 0)
+[09:34:42.884] selftest PASS [strict]: W3: a UI picture loads by its key (game-picture:#0132d0f02d2ee1ee, 512x1024) (createTexture gave 1)
+[09:34:42.884] selftest PASS [strict]: W3: the picture keeps its own size (getImageInfo: 512 x 1024)
+[09:34:42.884] selftest: picture picture overlay
+[09:34:44.118] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 0ee5701; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/picture.json)
+shot PASS picture: the vehicle picture, by its name (100.0% drawn)
+shot PASS picture: the phone picture, by its key (100.0% drawn)
+shot PASS picture: nothing between them (0.0% drawn)
+
+== Build
+ViceHook.dll 2853FA31F53D9B8E; ViceHookTest.asi 2D3E2EBC784E2438; part picture; by pc2-runner
+Branch w3-pictures2, homePC job w3-0ee5701.
+
+== From Lua: part picturelua at e513ebe under larp, 2026-12-18
+
+A live run with ViceMenu (-Menu): vh.texture("game-picture:...") run inside the garage mod through the pipe
+(lua @garage), and a name the store hasn't.
+
+[10:45:09.987] selftest: waiting for the player ped
+[10:45:09.993] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:45:09.994] selftest: the start: 12:00, weather sunny
+[10:45:10.058] selftest: waiting for the player ped
+[10:45:10.058] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:45:10.058] selftest: hold: in the world, no checks (for the console and the pipe)
+[10:45:11.002] selftest: pipeask w3-lua-0 lua @garage local id, why = vh.texture('game-picture:GRID_SML_L_VEH_FLAMINGO') return tostring(id) .. ' ' .. tostring(why)
+[10:45:11.768] selftest: pipeask w3-lua-1 lua @garage local id, why = vh.texture('game-picture:GRID_SML_L_VEH_FLAMINGO') return tostring(id) .. ' ' .. tostring(why)
+[10:45:12.012] selftest PASS [strict]: W3: vh.texture loads a game picture by name in a Lua mod ({"ok":true,"lines":["0 nil"]})
+[10:45:12.012] selftest: pipeask w3-lua-none lua @garage local id, why = vh.texture('game-picture:NO_SUCH_UI_PICTURE') return tostring(id) .. ' ' .. tostring(why)
+[10:45:12.285] selftest PASS [strict]: W3: vh.texture says no such picture for a name the store hasn't ({"ok":true,"lines":["nil no such picture"]})
+[10:45:12.294] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev e513ebe; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+ViceHook.dll FB42EA4E7676005D; ViceHookTest.asi 4CAF1CE2ABC78636; part picturelua; by pc2-runner
+Branch w3-lua, homePC job w3lua-e513ebe.

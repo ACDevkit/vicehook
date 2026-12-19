@@ -1,0 +1,41 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "VICEHOOK at 32 px, white",
+   "box": [
+    0.03,
+    0.08,
+    0.2,
+    0.05
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "min": 0.1
+  },
+  {
+   "name": "VICEHOOK at 96 px, white",
+   "box": [
+    0.03,
+    0.22,
+    0.5,
+    0.12
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "min": 0.15
+  },
+  {
+   "name": "VICEHOOK at 200 px, white",
+   "box": [
+    0.03,
+    0.55,
+    0.9,
+    0.25
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "min": 0.15
+  }
+ ]
+}

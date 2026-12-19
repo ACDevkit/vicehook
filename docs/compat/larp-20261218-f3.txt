@@ -1,0 +1,62 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, F3: an MCP client calls each tool of tools/mcp.py against the live game. Build: vicehook main 1584e16 (ViceHook 0.15.0 dev 1584e16; the Lua host's half of "lua" is 2e41ed8), ViceMenu loaded as the Lua host, in the live game of docs/compat/larp-20261218-f2.txt (02:56 to 02:57, after the parts there). The client is a stdio JSON-RPC client written for this check: it starts "python tools/mcp.py" as an MCP client does, sends initialize, notifications/initialized and tools/list, then tools/call for each tool, and checks each answer. The two pictures were looked at as well: the overlay picture shows ViceMenu's first page and ViceHook's "loaded" notice, the window picture shows the game (the player outdoors, where the parts before had moved him).
+
+== Server and tools
+tools: ['console', 'native', 'lua', 'log', 'picture', 'reload', 'run_part']
+
+PASS native {"name": "ENTITY::GET_ENTITY_COORDS", "args": "me false"} (0.0 s): the player's coordinates: $2 = (-2375.98, -5620.77, 3.85)
+--- answer:
+$2 = (-2375.98, -5620.77, 3.85)
+
+PASS console {"line": "GET_CLOCK_HOURS"} (0.0 s): the clock's hour: $3 = 12
+--- answer:
+$3 = 12
+
+PASS console {"line": "NO_SUCH_NATIVE_X 1"} (0.0 s): refused as an error: no native or command NO_SUCH_NATIVE_X (help lists the commands)
+--- answer:
+no native or command NO_SUCH_NATIVE_X (help lists the commands)
+
+PASS lua {"code": "local p = vh.player and vh.player() or 0\nprint('hello from lua', 6 * 7)\nreturn 1 + 2"} (0.1 s): printed and returned: hello from lua	42 | 3
+--- answer:
+hello from lua	42
+3
+
+PASS lua {"code": "error('on purpose')"} (0.1 s): the error comes back: lua:1: on purpose
+--- answer:
+lua:1: on purpose
+stack traceback:
+	[C]: in function 'error'
+	lua:1: in main chunk
+
+PASS log {"lines": 5, "contains": "natives bound"} (0.1 s): [02:46:31.610] natives bound: 6820
+--- answer:
+[02:46:31.610] natives bound: 6820
+
+PASS console {"line": "key F4"} (0.0 s): ViceMenu opened with F4: key: pressed for 150 ms
+--- answer:
+key: pressed for 150 ms
+
+PASS picture {"kind": "overlay"} (1.0 s): 1008x537, 2873 of 33768 sampled pixels drawn
+--- answer:
+overlay picture, saved at <mods>\ViceOverlay.png
+(image saved as f3-picture-overlay-0.png, 24135 bytes)
+
+PASS console {"line": "key F4"} (0.0 s): menu closed again
+--- answer:
+key: pressed for 150 ms
+
+PASS picture {"kind": "window"} (1.2 s): (image saved as f3-picture-window-0.png, 1127209 bytes)
+--- answer:
+window picture, saved at %USERPROFILE%\AppData\Local\Temp\vicehook-window.png
+(image saved as f3-picture-window-0.png, 1127209 bytes)
+
+PASS reload {"asi": []} (0.0 s): reloading the plugins
+--- answer:
+reloading the plugins
+
+PASS run_part {"part": "pipe", "minutes": 3} (2.3 s): live: PASS part pipe: 1 PASS, 0 FAIL, 1 asks answered; 1.6 s from reload to done; results %USERPROFILE%\AppData\Local\Temp\vicehook-live\20261218-025707-pipe
+--- answer:
+[02:57:09.414] selftest PASS [strict]: K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates (the console closed; the pipe answered 1: {"ok":true,"lines":["$4 = (-2375.98, -5620.77, 3.89)"]}; the player at -2376.0 -5620.8 3.9)
+[02:57:09.414] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+live: PASS part pipe: 1 PASS, 0 FAIL, 1 asks answered; 1.6 s from reload to done; results %USERPROFILE%\AppData\Local\Temp\vicehook-live\20261218-025707-pipe
+
+f3: 11 of 11 PASS

@@ -25,7 +25,14 @@ return function(vh)
     w.i = w.i + 1
     local i, s = w.i, w.s
     w.items[i] = focusable or false
-    local y = w.y + (i - 1) * ROW
+    if w.same then  -- vh.ui.same_line: the right half of the row before
+      w.same = false
+      w.x, w.width = w.x0 + w.width0 / 2, w.width0 / 2
+    else
+      w.rows = w.rows + 1
+      w.x, w.width = w.x0, w.width0
+    end
+    local y = w.y + (w.rows - 1) * ROW
     local m = w.m
     local over = m and m.inside and m.x >= w.x and m.x <= w.x + w.width and m.y >= y and m.y < y + ROW or false
     if over and focusable and w.moved then s.hot = i end
@@ -63,7 +70,7 @@ return function(vh)
       s.drag = {m.x - s.x, m.y - s.y}
     end
     if s.drag and left then s.x, s.y = m.x - s.drag[1], m.y - s.drag[2] elseif not left then s.drag = nil end
-    local h = barH + s.n * ROW + PAD
+    local h = barH + (s.rows or s.n) * ROW + PAD
     if m and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then vh.block_input("mouse") end
     if click and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then focus = title end
     local focused = focus == title
@@ -82,10 +89,11 @@ return function(vh)
     vh.draw.rect(s.x, s.y, width, h, C.bg)
     vh.draw.rect(s.x, s.y, width, barH, focused and C.accent or C.bar)
     vh.draw.text(title, s.x + PAD, s.y + (barH - SIZE) / 2, SIZE, C.text)
-    w = {s = s, title = title, x = s.x, y = s.y + barH, width = width, i = 0, items = {}, m = m, moved = moved,
+    w = {s = s, title = title, x = s.x, y = s.y + barH, width = width, x0 = s.x, width0 = width, rows = 0, i = 0,
+         items = {}, m = m, moved = moved,
          click = click, focused = focused, enter = a, left = lft, right = rgt}
     local ok, err = pcall(fn)
-    s.n, s.items = w.i, w.items
+    s.n, s.rows, s.items = w.i, w.rows, w.items
     if s.n > 0 and not s.items[s.hot] then s.hot = nextRow(s, s.hot, 1) end
     w = nil
     if not ok then error(err, 0) end
@@ -95,6 +103,35 @@ return function(vh)
 
   -- Which window the keys and pad steer (nil: none, so they go to the game). A click on a window gives it them too.
   function ui.focus(title) focus = title end
+
+  -- A line across the window, in a row of its own.
+  function ui.separator()
+    local _, y = row(false)
+    vh.draw.rect(w.x + PAD, y + ROW / 2, w.width - 2 * PAD, 0.002, C.box)
+  end
+
+  -- The next widget goes in the right half of the row before it: best after a short label or a button.
+  function ui.same_line()
+    if not w then error("vh.ui widgets go inside vh.ui.window's function", 2) end
+    w.same = true
+  end
+
+  -- One of the colours (bg, bar, hot, accent, text, dim, box) for what is drawn after, until pop_color.
+  local pushed = {}
+  function ui.push_color(name, rgba)
+    if C[name] == nil or math.type(rgba) ~= "integer" then
+      error("vh.ui.push_color(name, rgba): name is bg, bar, hot, accent, text, dim or box", 2)
+    end
+    pushed[#pushed + 1] = {name, C[name]}
+    C[name] = rgba
+  end
+  function ui.pop_color(count)
+    for _ = 1, count or 1 do
+      local p = table.remove(pushed)
+      if not p then break end
+      C[p[1]] = p[2]
+    end
+  end
 
   function ui.label(text, color)
     local _, y = row(false)
@@ -168,6 +205,16 @@ return function(vh)
   end
 
   vh.ui = ui
+
+  -- A box's outline: THICK a fraction of the window's height, the sides as thick in pixels.
+  function vh.draw.outline(x, y, width, height, thick, color)
+    local sw, sh = vh.screen()
+    local tx = thick * ((sw and sw > 0) and sh / sw or 9 / 16)
+    vh.draw.rect(x, y, width, thick, color)
+    vh.draw.rect(x, y + height - thick, width, thick, color)
+    vh.draw.rect(x, y, tx, height, color)
+    vh.draw.rect(x + width - tx, y, tx, height, color)
+  end
 
   -- vh.settings{...}: a settings page from one table, values kept with vh.store (its "settings" key) and shown on
   -- ViceMenu's Lua mods page under the mod. Each entry: key, label, default, and for a choice options = {...}, for a

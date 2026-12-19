@@ -727,11 +727,9 @@ Lights only	Только огни
 Lights and sound	Огни и звук
 Clips	Клипы
 The game didn't load that animation	Игра не загрузила эту анимацию
-Who plays it	Кто играет
-You	Вы
-The nearest person	Ближайший человек
-No one near you	Рядом никого нет
-Rounds for the weapon in hand	Патроны оружия в руках
-Standard	Обычные
-Rubber or non-lethal	Резиновые или нелетальные
-This weapon has one kind of round	У этого оружия один вид патронов
+Keys in use	Занятые клавиши
+No plugin or Lua mod has claimed a key	Ни один плагин или Lua-мод не занял клавишу
+%d of them share keys with something else	%d из них делят клавиши с чем-то ещё
+ViceHook and this runner	ViceHook и этот раннер
+Other runners and VISE mods	Другие раннеры и моды VISE
+This ViceHook is older than the list of keys in use	Этот ViceHook старше списка занятых клавиш

@@ -1,0 +1,22 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game (F1) on ViceHook dev 5f8e3a4 (branch d2) with ViceMenu. Row D2: a VISE plugin's submenu in ViceMenu, through vise_menu_ext_v1.
+The plugin: Modmee Character Editor 0.4.3 (its author's release, layers\others\modmee), on ViceHook's VISE host. Its menu code is in modmee_core.dll, which modmee.asi loads itself and which finds vise-menu.asi by walking the loaded modules' file names (K32EnumProcessModules, GetModuleFileNameW).
+Before this fix (try 1 on 0.17.0's files, try 2 on 43e39cf) the menu tree said 'no plugin menu pages'.
+
+== The menu tree through the vicehook MCP server's `menu` tool (the pipe's `menu` line): the plugin pages
+{"page":1,"title":"Modmee: Look","items":[{"label":"A person's look","kind":"toggle","value":0},{"label":"Keep shop haircuts and tattoos","kind":"toggle","value":1},{"label":"Naked (to adjust the body)","kind":"toggle","value":0}]}
+{"page":2,"title":"Modmee: Become someone","items":[{"label":"Use the editor (F5)","kind":"action","value":0}]}
+
+== ViceMenu's Plugins page: Modmee: Look; Modmee: Become someone
+
+== ViceHook.log: the game, Modmee and the self-test
+[13:06:51.583] ViceHook 0.17.0 (dev 5f8e3a4) in <mods>
+[13:06:52.298] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[13:07:45.651] ViceMenu: ViceHook 0.17.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[13:07:49.608] plugin modmee.asi loaded
+[13:07:49.612] [modmee.asi] [modmee] loader started
+[13:07:49.612] VISE plugin modmee.asi: Modmee Character Editor 0.4.3 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[13:07:49.612] plugin modmee.asi has ScriptHook VI's entry too: started once, on the VISE host
+[13:07:50.110] ViceMenu: ViceHook 0.17.0 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[13:07:51.475] [modmee.asi] [modmee] core loaded, init=0
+[13:07:52.187] plugin modmee.asi takes 33.5 ms a frame (over 5 ms): the game may stutter (console: perf)
+[13:08:00.392] selftest: done: 12 PASS (0 accepted), 0 FAIL; ViceHook 0.17.0 dev 5f8e3a4; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

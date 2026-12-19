@@ -727,11 +727,9 @@ Lights only	Lumières seules
 Lights and sound	Lumières et son
 Clips	Clips
 The game didn't load that animation	Le jeu n'a pas chargé cette animation
-Who plays it	Qui la joue
-You	Toi
-The nearest person	La personne la plus proche
-No one near you	Personne près de toi
-Rounds for the weapon in hand	Munitions de l'arme en main
-Standard	Standard
-Rubber or non-lethal	En caoutchouc ou non létales
-This weapon has one kind of round	Cette arme n'a qu'un type de munitions
+Keys in use	Touches utilisées
+No plugin or Lua mod has claimed a key	Aucun plugin ni mod Lua n'a réservé de touche
+%d of them share keys with something else	%d d'entre elles partagent des touches avec autre chose
+ViceHook and this runner	ViceHook et ce runner
+Other runners and VISE mods	Autres runners et mods VISE
+This ViceHook is older than the list of keys in use	Ce ViceHook est plus ancien que la liste des touches utilisées

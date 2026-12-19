@@ -1,0 +1,16 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the billboard's old place, from the road",
+   "box": [
+    0.3,
+    0.25,
+    0.4,
+    0.5
+   ],
+   "expect": "drawn",
+   "accepted": "only that the scene is drawn there; the probes are the strict check"
+  }
+ ]
+}

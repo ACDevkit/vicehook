@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -611,7 +612,7 @@ int drawTextL(lua_State* L) {
     const char* text = luaL_checkstring(L, 1);
     const lua_Integer align = luaL_optinteger(L, 6, 0), font = luaL_optinteger(L, 7, 0);
     if (align < 0 || align > 2) return luaL_error(L, "align is 0 (left), 1 (centre) or 2 (right)");
-    if (font < 0 || font > 5) return luaL_error(L, "font is 0 to 5");
+    if (font < 0 || (font > 5 && font < 64)) return luaL_error(L, "font is 0 to 5, or a number vh.font gave");
     gameOf(L).drawText(text, num(L, 2), num(L, 3), num(L, 4), color(L, 5), static_cast<int>(align), static_cast<int>(font));
     return 0;
 }
@@ -621,11 +622,50 @@ int drawImageL(lua_State* L) {
                         static_cast<float>(luaL_optnumber(L, 6, 1)));
     return 0;
 }
+// The part of a picture vh.draw.image_part and image_part_sdf draw: clamped to the picture; false for a part of no size
+// or with a NaN in it (they fail the tests below)
+bool clampPart(lua_State* L, int id, float* sx, float* sy, float* sw, float* sh) {
+    int tw = 0, th = 0;
+    if (gameOf(L).imageSize(id, &tw, &th)) {
+        *sx = std::clamp(*sx, 0.f, float(tw)), *sy = std::clamp(*sy, 0.f, float(th));
+        *sw = std::min(*sw, tw - *sx), *sh = std::min(*sh, th - *sy);
+    }
+    return *sw > 0 && *sh > 0 && *sx == *sx && *sy == *sy;
+}
+// vh.draw.image_part: the part is clamped to the picture, and a part of no size draws nothing
+int drawImagePartL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    float sx = num(L, 2), sy = num(L, 3), sw = num(L, 4), sh = num(L, 5);
+    if (!clampPart(L, id, &sx, &sy, &sw, &sh)) return 0;
+    gameOf(L).drawImagePart(id, sx, sy, sw, sh, num(L, 6), num(L, 7), num(L, 8), static_cast<float>(luaL_optnumber(L, 9, 0)),
+                            static_cast<float>(luaL_optnumber(L, 10, 1)));
+    return 0;
+}
+// vh.draw.image_part_sdf: the same part, sharp at its drawn size and in a colour (rgba); the spread is the field's reach
+// in the picture's pixels (0 to 64: an atlas's own is 4 to 6)
+int drawImagePartSdfL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    float sx = num(L, 2), sy = num(L, 3), sw = num(L, 4), sh = num(L, 5);
+    const float w = num(L, 8), h = num(L, 9), spread = num(L, 11);
+    const uint32_t rgba = color(L, 10);
+    if (!clampPart(L, id, &sx, &sy, &sw, &sh) || !(w > 0) || !(h > 0) || !(spread >= 0)) return 0;  // NaN fails these too
+    gameOf(L).drawImagePartSdf(id, sx, sy, sw, sh, num(L, 6), num(L, 7), w, h, rgba, std::min(spread, 64.f));
+    return 0;
+}
 int vhTextWidth(lua_State* L) {
     lua_pushnumber(L, gameOf(L).textWidth(luaL_checkstring(L, 1), num(L, 2)));
     return 1;
 }
 int vhTexture(lua_State* L) {
+    // a picture of the game's own UI store, by its name or key: nil and "pending" while the store opens
+    const char* name = lua_type(L, 1) == LUA_TSTRING ? lua_tostring(L, 1) : nullptr;
+    if (name && !strncmp(name, "game-picture:", 13)) {
+        const int id = gameOf(L).gameTexture(name);
+        if (id >= 0) return lua_pushinteger(L, id), 1;
+        lua_pushnil(L);
+        lua_pushstring(L, id == -2 ? "pending" : "no such picture");
+        return 2;
+    }
     const int id = gameOf(L).texture(fileIn(L, 1));
     if (id < 0) return lua_pushnil(L), 1;
     lua_pushinteger(L, id);
@@ -668,6 +708,8 @@ int vhPad(lua_State* L) {
     setNum(L, "rx", stick(p.thumbRX)), setNum(L, "ry", stick(p.thumbRY));
     setNum(L, "lt", p.leftTrigger / 255.0), setNum(L, "rt", p.rightTrigger / 255.0);
     lua_pushinteger(L, p.buttons), lua_setfield(L, -2, "buttons");
+    static const char* const kKinds[] = {nullptr, "xbox", "playstation", "other"};
+    if (const int k = gameOf(L).padKind(); k > 0 && k < 4) lua_pushstring(L, kKinds[k]), lua_setfield(L, -2, "kind");
     return 1;
 }
 int vhMouse(lua_State* L) {
@@ -1080,10 +1122,10 @@ int vhHas(lua_State* L) {  // vh.has("draw.rect"): that function or table is the
         at = dot + 1;
     }
 }
-uint32_t joaat(const char* s) {
+uint32_t joaat(const char* s, bool keepCase = false) {  // KEEPCASE: VISE's joaat_lit (parEnumData keys)
     uint32_t h = 0;
     for (; *s; ++s) {
-        h += static_cast<uint8_t>(tolower(static_cast<unsigned char>(*s)));
+        h += static_cast<uint8_t>(keepCase ? *s : tolower(static_cast<unsigned char>(*s)));
         h += h << 10;
         h ^= h >> 6;
     }
@@ -1092,7 +1134,7 @@ uint32_t joaat(const char* s) {
     h += h << 15;
     return h;
 }
-int vhJoaat(lua_State* L) { return lua_pushinteger(L, joaat(luaL_checkstring(L, 1))), 1; }
+int vhJoaat(lua_State* L) { return lua_pushinteger(L, joaat(luaL_checkstring(L, 1), lua_toboolean(L, 2) != 0)), 1; }
 
 // ---- vh.keep and vh.kept: values that outlive a reload of the mod ---------------------------------------------
 
@@ -1173,6 +1215,41 @@ int vhMarkerName(lua_State* L) {
     const uint32_t label = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
     return lua_pushboolean(L, gameOf(L).markerName(static_cast<int>(luaL_checkinteger(L, 1)), label)), 1;
 }
+int vhMarkerSprite(lua_State* L) {  // a sprite hash, or its name ("BLIP_..."), hashed
+    const uint32_t sprite = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    return lua_pushboolean(L, gameOf(L).markerSprite(static_cast<int>(luaL_checkinteger(L, 1)), sprite)), 1;
+}
+int vhMarkerColour(lua_State* L) {  // a VH_MARKER_COLOUR_* by name, any blip modifier hash, or nil/0 for the style's own
+    static const struct { const char* name; uint32_t mod; } kColours[] = {
+        {"red", 0x4A03AC42u},  {"green", 0x0493C56Cu},  {"light_blue", 0xBAA4FFB4u}, {"yellow", 0x020EAFA0u},
+        {"gold", 0x1AD05544u}, {"orange", 0x5496DDC0u}, {"purple", 0x3B249995u},     {"pink", 0x550E9B04u},
+        {"white", 0x3E772F40u}, {"grey", 0x4BDC0561u}};
+    uint32_t colour = 0;
+    if (lua_isinteger(L, 2)) colour = static_cast<uint32_t>(lua_tointeger(L, 2));
+    else if (!lua_isnoneornil(L, 2)) {
+        const char* s = luaL_checkstring(L, 2);
+        bool found = false;
+        for (auto& k : kColours)
+            if (!strcmp(s, k.name)) colour = k.mod, found = true;
+        if (!found)
+            luaL_error(L, "marker colour \"%s\": red, green, light_blue, yellow, gold, orange, purple, pink, white, grey, "
+                          "a blip modifier hash, or nil", s);
+    }
+    return lua_pushboolean(L, gameOf(L).markerColour(static_cast<int>(luaL_checkinteger(L, 1)), colour)), 1;
+}
+int vhMarkerScale(lua_State* L) {
+    const float scale = static_cast<float>(luaL_checknumber(L, 2));
+    return lua_pushboolean(L, gameOf(L).markerScale(static_cast<int>(luaL_checkinteger(L, 1)), scale)), 1;
+}
+int vhMarkerInfo(lua_State* L) {
+    VhMarkerInfo i{};
+    if (!gameOf(L).markerInfo(static_cast<int>(luaL_checkinteger(L, 1)), &i)) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 4);
+    lua_pushinteger(L, i.style), lua_setfield(L, -2, "style");
+    lua_pushinteger(L, i.sprite), lua_setfield(L, -2, "sprite");
+    lua_pushinteger(L, i.category), lua_setfield(L, -2, "category");
+    return setNum(L, "scale", i.scale), 1;
+}
 int vhPhoneAdd(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
     const bool ok = gameOf(L).phoneAdd(id, static_cast<uint64_t>(luaL_checkinteger(L, 2)));
@@ -1239,6 +1316,7 @@ int vhMemRead(lua_State* L) {
 }
 int vhPerf(lua_State* L) {  // this mod's Lua time per frame: the average and the most in the last 2 s, in ms
     Mod& m = modOf(L);
+    if (lua_type(L, 1) == LUA_TSTRING && !strcmp(lua_tostring(L, 1), "reset")) return m.avgMs = m.maxMs = 0, m.maxAt = 0, 0;
     lua_pushnumber(L, m.avgMs);
     lua_pushnumber(L, m.maxMs);
     return 2;
@@ -1283,13 +1361,59 @@ int hudPromptL(lua_State* L) {
     if (id) modOf(L).prompts.push_back(id);
     return hudPushId(L, id);
 }
+// vh.hud.choices({texts}, title): up to 4 prompts at once, on A, B, X and Y, and TITLE above them as a hint.
+// vh.hud.chosen(id): the one pressed, by its place in the list, or nil.
+constexpr uint32_t kChoiceButtons[] = {0x5181713D, 0x3B24C470, 0xE3BF959B, 0xD51B784F};  // INPUT_CONTEXT_A, _B, _X, _Y
+int hudChoicesL(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const int n = static_cast<int>(luaL_len(L, 1));
+    if (n < 1 || n > 4) return luaL_error(L, "vh.hud.choices: 1 to 4 choices");
+    Mod& m = modOf(L);
+    Mod::Choice c{m.nextChoice++, {}, 0};
+    for (int i = 1; i <= n; i++) {
+        lua_geti(L, 1, i);
+        const std::string t = hudText(L, -1, 255);
+        lua_pop(L, 1);
+        const int id = gameOf(L).promptFor(t, kChoiceButtons[i - 1]);
+        if (!id) {
+            for (int p : c.prompts) gameOf(L).hudClear(200, p);
+            return lua_pushnil(L), 1;
+        }
+        c.prompts.push_back(id), m.prompts.push_back(id);
+    }
+    if (!lua_isnoneornil(L, 2)) c.hint = gameOf(L).hudShow(7, "", hudText(L, 2, 255), 60);
+    m.choices.push_back(c);
+    return lua_pushinteger(L, c.id), 1;
+}
+int hudChosenL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    for (auto& c : modOf(L).choices)
+        if (c.id == id)
+            for (size_t i = 0; i < c.prompts.size(); i++)
+                if (gameOf(L).hudPromptPressed(c.prompts[i])) return lua_pushinteger(L, static_cast<lua_Integer>(i + 1)), 1;
+    return lua_pushnil(L), 1;
+}
 int hudPressedL(lua_State* L) { return lua_pushboolean(L, gameOf(L).hudPromptPressed(static_cast<int>(luaL_checkinteger(L, 1)))), 1; }
 // vh.hud.clear(id, kind): KIND "hint", "subtitle", "tip", "toast" or "prompt"
 int hudClearL(lua_State* L) {
-    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", nullptr};
-    static const int kKinds[] = {7, 100, 4, 11, 200};
+    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", "choices", nullptr};
+    static const int kKinds[] = {7, 100, 4, 11, 200, -1};
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
     const int kind = kKinds[luaL_checkoption(L, 2, nullptr, kNames)];
+    if (kind < 0) {  // a vh.hud.choices: its prompts and its title
+        Mod& m = modOf(L);
+        for (auto it = m.choices.begin(); it != m.choices.end(); ++it)
+            if (it->id == id) {
+                for (int p : it->prompts) {
+                    gameOf(L).hudClear(200, p);
+                    m.prompts.erase(std::remove(m.prompts.begin(), m.prompts.end(), p), m.prompts.end());
+                }
+                if (it->hint) gameOf(L).hudClear(7, it->hint);
+                m.choices.erase(it);
+                break;
+            }
+        return 0;
+    }
     if (kind == 200) {
         auto& mine = modOf(L).prompts;
         mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
@@ -1542,6 +1666,659 @@ int vhEmit(lua_State* L) {
     return 1;
 }
 
+// ---- toward VISE's Luau (L2, work/lua-gap.md) ----------------------------------------------------------------
+
+int vhOnUnload(lua_State* L) {
+    modOf(L).unloadFns.push_back(ref(L, 1));
+    return 0;
+}
+int vhPlatform(lua_State* L) {  // Wine (and so Proton) has this in its ntdll; Windows doesn't
+    static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
+    return lua_pushstring(L, wine ? "linux" : "windows"), 1;
+}
+int vhStats(lua_State* L) {
+    Mod& m = modOf(L);
+    lua_Integer running = 0;
+    for (auto& x : m.host->mods()) running += x->on ? 1 : 0;
+    lua_createtable(L, 0, 7);
+    lua_pushinteger(L, static_cast<lua_Integer>(m.host->mods().size())), lua_setfield(L, -2, "mods");
+    lua_pushinteger(L, running), lua_setfield(L, -2, "running");
+    lua_pushinteger(L, static_cast<lua_Integer>(m.frameFns.size())), lua_setfield(L, -2, "frame_fns");
+    lua_pushinteger(L, static_cast<lua_Integer>(m.timers.size())), lua_setfield(L, -2, "timers");
+    lua_pushinteger(L, static_cast<lua_Integer>(m.eventSubs.size())), lua_setfield(L, -2, "handlers");
+    lua_pushinteger(L, static_cast<lua_Integer>(m.mem)), lua_setfield(L, -2, "memory");
+    lua_pushinteger(L, static_cast<lua_Integer>(m.host->memoryCap())), lua_setfield(L, -2, "memory_cap");
+    return 1;
+}
+int vhImports(lua_State* L) {  // every running mod that exports something: folder -> its names
+    lua_newtable(L);
+    for (auto& x : modOf(L).host->mods()) {
+        if (!x->on || x->exports.empty()) continue;
+        lua_createtable(L, static_cast<int>(x->exports.size()), 0);
+        for (size_t i = 0; i < x->exports.size(); i++)
+            lua_pushstring(L, x->exports[i].first.c_str()), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+        lua_setfield(L, -2, x->folder.c_str());
+    }
+    return 1;
+}
+int vhNativeId(lua_State* L) {
+    const LuaNative* n = findNative(luaL_checkstring(L, 1));
+    if (!n) return lua_pushnil(L), 1;
+    return lua_pushinteger(L, static_cast<lua_Integer>(n->id)), 1;
+}
+int vhMemString(lua_State* L) {  // up to the first 0 byte, at most 4,096 bytes; read in pieces that stop at a page end
+    uint64_t at = static_cast<uint64_t>(luaL_checkinteger(L, 1));
+    std::string s;
+    char b[256];
+    while (s.size() < 4096) {
+        const size_t n = static_cast<size_t>(std::min<uint64_t>({sizeof(b), 0x1000 - (at & 0xFFF), 4096 - s.size()}));
+        if (!gameOf(L).memRead(at, b, n)) return lua_pushnil(L), 1;
+        const size_t len = strnlen(b, n);
+        s.append(b, len);
+        if (len < n) break;
+        at += n;
+    }
+    return lua_pushlstring(L, s.data(), s.size()), 1;
+}
+int vhCancelAll(lua_State* L) {
+    Mod& m = modOf(L);
+    for (auto& t : m.timers) luaL_unref(L, LUA_REGISTRYINDEX, t.fn);
+    const size_t n = m.timers.size();
+    m.timers.clear();
+    return lua_pushinteger(L, static_cast<lua_Integer>(n)), 1;
+}
+int storeKeys(lua_State* L) {
+    pushStore(L);
+    std::vector<std::string> keys;
+    for (lua_pushnil(L); lua_next(L, -2); lua_pop(L, 1))
+        if (lua_type(L, -2) == LUA_TSTRING) keys.push_back(lua_tostring(L, -2));
+    std::sort(keys.begin(), keys.end());
+    lua_createtable(L, static_cast<int>(keys.size()), 0);
+    for (size_t i = 0; i < keys.size(); i++) lua_pushstring(L, keys[i].c_str()), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
+int storeClear(lua_State* L) {
+    Mod& m = modOf(L);
+    pushStore(L);
+    lua_pop(L, 1);
+    luaL_unref(L, LUA_REGISTRYINDEX, m.store);
+    lua_newtable(L);
+    lua_pushvalue(L, -1);
+    m.store = luaL_ref(L, LUA_REGISTRYINDEX);
+    return saveStore(L);
+}
+int audioPlayingL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto& mine = modOf(L).sounds;
+    const bool own = std::find(mine.begin(), mine.end(), id) != mine.end();
+    return lua_pushboolean(L, own && gameOf(L).soundPlaying(id) == 1), 1;
+}
+int audioMoveL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const Vector3 at = checkVector(L, 2);
+    auto& mine = modOf(L).sounds;
+    const bool own = std::find(mine.begin(), mine.end(), id) != mine.end();
+    return lua_pushboolean(L, own && gameOf(L).soundMove(id, at)), 1;
+}
+// vh.font(file or family, weight, italic): a file in the mod's folder (.ttf, .otf, .ttc) or a font installed in Windows
+int vhFont(lua_State* L) {
+    const char* what = luaL_checkstring(L, 1);
+    const lua_Integer weight = luaL_optinteger(L, 2, 0);
+    if (weight < 0 || weight > 999) return luaL_error(L, "the weight is 0 (the font's own) or 1 to 999");
+    const char* dot = strrchr(what, '.');
+    const bool file = dot && (!_stricmp(dot, ".ttf") || !_stricmp(dot, ".otf") || !_stricmp(dot, ".ttc"));
+    const int id = gameOf(L).font(file ? narrow(fileIn(L, 1)) : std::string(what), static_cast<int>(weight), lua_toboolean(L, 3) != 0);
+    if (id < 0) return lua_pushnil(L), 1;
+    return lua_pushinteger(L, id), 1;
+}
+// vh.pixels(data, w, h, texture): a picture from W x H premultiplied BGRA pixels (a string or a vh.buffer of w*h*4
+// bytes, 0xAARRGGBB each as a little-endian number). With TEXTURE (one vh.pixels gave) it gets the new pixels.
+constexpr int kMaxPixelTextures = 64;
+int vhPixels(lua_State* L) {
+    const lua_Integer w = luaL_checkinteger(L, 2), h = luaL_checkinteger(L, 3);
+    if (w < 1 || h < 1 || w > 8192 || h > 8192) return luaL_error(L, "a picture is 1 to 8192 pixels each way");
+    size_t n = 0;
+    const void* data;
+    if (lua_type(L, 1) == LUA_TSTRING) data = lua_tolstring(L, 1, &n);
+    else {
+        Buffer* b = checkBuffer(L, 1);
+        data = b->bytes(), n = b->size;
+    }
+    const size_t want = static_cast<size_t>(w * h) * 4;
+    if (n < want) return luaL_error(L, "%dx%d pixels need %d bytes, not %d", static_cast<int>(w), static_cast<int>(h),
+                                    static_cast<int>(want), static_cast<int>(n));
+    std::vector<uint32_t> px(want / 4);
+    memcpy(px.data(), data, want);
+    Mod& m = modOf(L);
+    const int tex = lua_isnoneornil(L, 4) ? -1 : static_cast<int>(luaL_checkinteger(L, 4));
+    if (tex < 0 && m.pixelTextures >= kMaxPixelTextures)
+        return luaL_error(L, "vh.pixels: a mod makes at most %d pictures; give one back new pixels instead", kMaxPixelTextures);
+    const int id = gameOf(L).pixels(tex, px.data(), static_cast<int>(w), static_cast<int>(h));
+    if (id < 0) return lua_pushnil(L), 1;
+    if (tex < 0) m.pixelTextures++;
+    return lua_pushinteger(L, id), 1;
+}
+int vhScreen(lua_State* L) {
+    int w = 0, h = 0;
+    if (!gameOf(L).screen(&w, &h)) return lua_pushnil(L), 1;
+    return lua_pushinteger(L, w), lua_pushinteger(L, h), 2;
+}
+// vh.draw.clip(x, y, w, h): what is drawn after it shows only inside that box (0..1 of the window); vh.draw.clip()
+// ends it. A 512 x 512 grid for beginMask, so the edge is soft by about a 512th of the window.
+int drawClipL(lua_State* L) {
+    if (lua_isnoneornil(L, 1)) return gameOf(L).mask(nullptr, 0, 0), 0;
+    static constexpr int kGrid = 512;
+    auto px = [](double v) { return static_cast<int>(std::clamp(v, 0.0, 1.0) * kGrid + 0.5); };
+    const int x0 = px(num(L, 1)), y0 = px(num(L, 2)), x1 = px(num(L, 1) + num(L, 3)), y1 = px(num(L, 2) + num(L, 4));
+    std::vector<uint8_t> grid(kGrid * kGrid, 0);
+    for (int y = y0; y < y1; y++) memset(grid.data() + y * kGrid + x0, 255, static_cast<size_t>(std::max(0, x1 - x0)));
+    gameOf(L).mask(grid.data(), kGrid, kGrid);
+    return 0;
+}
+int vhMissions(lua_State* L) {
+    const auto list = gameOf(L).missions();
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); i++) {
+        const auto& s = list[i];
+        lua_createtable(L, 0, 7);
+        lua_pushinteger(L, s.node), lua_setfield(L, -2, "node");
+        lua_pushstring(L, s.title.c_str()), lua_setfield(L, -2, "title");
+        lua_pushstring(L, s.id.c_str()), lua_setfield(L, -2, "id");
+        lua_pushstring(L, s.kind.c_str()), lua_setfield(L, -2, "kind");
+        lua_pushinteger(L, s.chapter), lua_setfield(L, -2, "chapter");
+        lua_pushinteger(L, s.order), lua_setfield(L, -2, "order");
+        lua_pushboolean(L, s.selfStart), lua_setfield(L, -2, "self_start");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+
+// vh.text_label (W2): the text the game shows for a label (a hash, or its name), given back when the mod closes
+uint32_t labelArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+int vhTextLabel(lua_State* L) {
+    const uint32_t id = labelArg(L, 1);
+    size_t n = 0;
+    const char* text = luaL_checklstring(L, 2, &n);
+    if (n >= 512) return luaL_error(L, "vh.text_label: up to 511 bytes");
+    Mod& m = modOf(L);
+    const bool ok = id && gameOf(L).labelSet(id, std::string(text, n));
+    if (ok && std::find(m.labels.begin(), m.labels.end(), id) == m.labels.end()) m.labels.push_back(id);
+    return lua_pushboolean(L, ok), 1;
+}
+int vhTextLabelClear(lua_State* L) {
+    const uint32_t id = labelArg(L, 1);
+    Mod& m = modOf(L);
+    gameOf(L).labelClear(id);
+    m.labels.erase(std::remove(m.labels.begin(), m.labels.end(), id), m.labels.end());
+    return 0;
+}
+int vhTextLabelGet(lua_State* L) {
+    std::string text;
+    if (!gameOf(L).labelGet(labelArg(L, 1), &text)) return lua_pushnil(L), 1;
+    return lua_pushlstring(L, text.data(), text.size()), 1;
+}
+
+// vh.timecycle_var (W6): one time-cycle variable by name ("postfx_exposure") or its hash
+uint32_t timecycleArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+int vhTimecycleVar(lua_State* L) {
+    float v = 0;
+    if (!gameOf(L).timecycleVarGet(timecycleArg(L, 1), &v)) return lua_pushnil(L), 1;
+    return lua_pushnumber(L, v), 1;
+}
+int vhTimecycleVarSet(lua_State* L) {
+    const uint32_t var = timecycleArg(L, 1);
+    const float v = static_cast<float>(luaL_checknumber(L, 2));
+    auto& mine = modOf(L).timecycleVars;
+    const bool ok = var && gameOf(L).timecycleVarSet(var, v);
+    if (ok && std::find(mine.begin(), mine.end(), var) == mine.end()) mine.push_back(var);
+    return lua_pushboolean(L, ok), 1;
+}
+int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no name all of them (never another mod's)
+    auto& mine = modOf(L).timecycleVars;
+    if (lua_isnoneornil(L, 1)) {
+        for (uint32_t var : mine) gameOf(L).timecycleVarClear(var);
+        lua_pushboolean(L, !mine.empty());
+        return mine.clear(), 1;
+    }
+    const uint32_t var = timecycleArg(L, 1);
+    const auto it = std::find(mine.begin(), mine.end(), var);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;  // not this mod's: another mod may hold it
+    mine.erase(it);
+    gameOf(L).timecycleVarClear(var);
+    return lua_pushboolean(L, true), 1;
+}
+
+// vh.game_field, vh.game_field_set and vh.game_field_info (B25): a field of the game's by name, read out of this
+// build's code (nil and the reason when it isn't confirmed for this build)
+int vhGameField(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const char* name = luaL_checkstring(L, 2);
+    double v = 0;
+    if (gameOf(L).gameFieldGet(e, name, &v)) return lua_pushnumber(L, v), 1;
+    std::string why;
+    gameOf(L).gameFieldInfo(name, &why);
+    lua_pushnil(L);
+    lua_pushstring(L, why.rfind("unavailable", 0) == 0 || why.rfind("no game field", 0) == 0 ? why.c_str() : "not that kind of entity");
+    return 2;
+}
+int vhGameFieldSet(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const char* name = luaL_checkstring(L, 2);
+    return lua_pushboolean(L, gameOf(L).gameFieldSet(e, name, luaL_checknumber(L, 3))), 1;
+}
+int vhGameFieldInfo(lua_State* L) {
+    std::string text;
+    const int r = gameOf(L).gameFieldInfo(luaL_checkstring(L, 1), &text);
+    lua_pushboolean(L, r == 1);
+    lua_pushstring(L, text.c_str());
+    return 2;
+}
+// vh.bone_rotation (W9): a bone by its tag or its name ("SKEL_HEAD"), hashed the game's way: the ElfHash of the
+// upper-case name, % 0xFE8F, + 0x170
+int boneArg(lua_State* L, int i) {
+    if (lua_type(L, i) == LUA_TNUMBER) {
+        const lua_Integer t = luaL_checkinteger(L, i);
+        luaL_argcheck(L, t >= 0 && t <= 0xFFFF, i, "not a bone tag (0 to 0xFFFF)");
+        return static_cast<int>(t);
+    }
+    uint32_t h = 0;
+    for (const char* p = luaL_checkstring(L, i); *p; p++) {
+        h = (h << 4) + static_cast<uint8_t>(toupper(static_cast<uint8_t>(*p)));
+        const uint32_t top = h & 0xF0000000u;
+        h ^= top >> 24;
+        h &= ~top;
+    }
+    return static_cast<int>(h % 0xFE8F + 0x170);
+}
+// A handle can be reused by a new ped: give a bone back only while the ped is still there
+bool pedExists(Game& g, Entity e) {
+    uint64_t c[2] = {e.a, e.b}, r[4] = {};
+    std::string why;
+    return e.valid() && g.native(0xD1F0E9882BD42914ull, c, 2, r, &why) && (r[0] & 0xFF) != 0;  // DOES_ENTITY_EXIST
+}
+int vhBoneRotation(lua_State* L) {
+    const Entity ped = checkEntity(L, 1);
+    const int tag = boneArg(L, 2);
+    const float x = static_cast<float>(luaL_checknumber(L, 3)), y = static_cast<float>(luaL_checknumber(L, 4)),
+                z = static_cast<float>(luaL_checknumber(L, 5));
+    const int r = gameOf(L).boneSet(ped, tag, x, y, z);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    auto& mine = modOf(L).bones;
+    if (r && std::none_of(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; }))
+        mine.push_back({ped, tag});
+    return lua_pushboolean(L, r), 1;
+}
+int vhBoneRotationClear(lua_State* L) {  // one of the mod's own, or with no bone all of its own on that ped
+    const Entity ped = checkEntity(L, 1);
+    const bool all = lua_isnoneornil(L, 2);
+    const int tag = all ? 0 : boneArg(L, 2);
+    auto& g = gameOf(L);
+    auto& mine = modOf(L).bones;
+    bool any = false;
+    for (auto it = mine.begin(); it != mine.end();) {
+        if (it->ped != ped || (!all && it->tag != tag)) { ++it; continue; }
+        if (pedExists(g, ped)) g.boneClear(ped, it->tag);
+        it = mine.erase(it), any = true;
+    }
+    return lua_pushboolean(L, any), 1;
+}
+
+// vh.input_claim, vh.input_release and vh.input_claims (B26): keys a mod uses, as virtual-key codes held together
+// ({0x12, 0x50} is Alt+P), so ViceHook can say when another mod or the runner has the same ones
+int vhInputClaim(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    std::vector<int> keys;
+    for (lua_Integer i = 1; i <= 3; i++) {
+        if (lua_rawgeti(L, 1, i) == LUA_TNIL) { lua_pop(L, 1); break; }
+        keys.push_back(static_cast<int>(luaL_checkinteger(L, -1)));
+        lua_pop(L, 1);
+    }
+    Mod& m = modOf(L);
+    const int id = keys.empty() ? 0 : gameOf(L).inputClaim(m.name.empty() ? m.folder : m.name, keys, luaL_optstring(L, 2, ""));
+    if (!id) return lua_pushnil(L), lua_pushstring(L, "keys are 1 to 3 virtual-key codes, 1 to 254"), 2;
+    m.keyClaims.push_back(id);
+    std::string with;
+    gameOf(L).inputConflicts(id, &with);
+    lua_pushinteger(L, id);
+    lua_pushstring(L, with.c_str());
+    return 2;
+}
+int vhInputRelease(lua_State* L) {  // only the mod's own
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto& mine = modOf(L).keyClaims;
+    const auto it = std::find(mine.begin(), mine.end(), id);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;
+    mine.erase(it);
+    gameOf(L).inputRelease(id);
+    return lua_pushboolean(L, true), 1;
+}
+int vhInputClaims(lua_State* L) { return lua_pushstring(L, gameOf(L).inputClaimsText().c_str()), 1; }
+
+// vh.item_count and vh.item_award (W5): an item or an award by name (hashed with vh.joaat) or its hash
+uint32_t itemArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+int vhItemCount(lua_State* L) {
+    const int n = gameOf(L).itemCount(checkEntity(L, 1), itemArg(L, 2));
+    return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
+}
+int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on reload
+    const uint32_t tx = gameOf(L).itemAward(itemArg(L, 1));
+    return tx ? (lua_pushinteger(L, tx), 1) : (lua_pushnil(L), 1);
+}
+
+// vh.shop_* (W4): a shop's (item, category) pairs. A mod records only the pairs it really changed, and undoing puts back
+// only those that are still as it left them, so a pair another mod changed since is left alone.
+uint32_t hashArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+bool shopHas(const std::vector<uint32_t>& list, uint32_t item, uint32_t category) {
+    for (size_t i = 0; i + 1 < list.size(); i += 2)
+        if (list[i] == item && (!category || list[i + 1] == category)) return true;
+    return false;
+}
+bool undoShop(Game& g, Mod& m) {
+    const bool any = !m.shopChanges.empty();
+    std::vector<uint32_t> list;
+    for (auto it = m.shopChanges.rbegin(); it != m.shopChanges.rend(); ++it) {
+        if (g.shopItems(it->shop, &list) < 0) continue;
+        const bool there = shopHas(list, it->item, it->category);
+        if (it->added && there) g.shopRemove(it->shop, it->item, it->category);
+        else if (!it->added && !there) g.shopAdd(it->shop, it->item, it->category);
+    }
+    m.shopChanges.clear();
+    return any;
+}
+int vhShopItems(lua_State* L) {
+    std::vector<uint32_t> list;
+    if (gameOf(L).shopItems(hashArg(L, 1), &list) < 0) return lua_pushnil(L), 1;
+    lua_createtable(L, static_cast<int>(list.size() / 2), 0);
+    for (size_t i = 0; i + 1 < list.size(); i += 2) {
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, list[i]), lua_setfield(L, -2, "item");
+        lua_pushinteger(L, list[i + 1]), lua_setfield(L, -2, "category");
+        lua_rawseti(L, -2, static_cast<int>(i / 2 + 1));
+    }
+    return 1;
+}
+int vhShopItemAdd(lua_State* L) {
+    const uint32_t shop = hashArg(L, 1), item = hashArg(L, 2), category = hashArg(L, 3);
+    Game& g = gameOf(L);
+    Mod& m = modOf(L);
+    std::vector<uint32_t> list;
+    if (g.shopItems(shop, &list) < 0) return lua_pushboolean(L, false), 1;
+    if (shopHas(list, item, category)) return lua_pushboolean(L, true), 1;  // there already: nothing of ours to undo
+    if (!g.shopAdd(shop, item, category)) return lua_pushboolean(L, false), 1;
+    auto& ch = m.shopChanges;
+    const auto mine = std::find_if(ch.begin(), ch.end(), [&](const Mod::ShopChange& c) {
+        return !c.added && c.shop == shop && c.item == item && c.category == category;
+    });
+    if (mine != ch.end()) ch.erase(mine);  // this mod had taken it out: back as it was
+    else ch.push_back({shop, item, category, true});
+    return lua_pushboolean(L, true), 1;
+}
+int vhShopItemRemove(lua_State* L) {
+    const uint32_t shop = hashArg(L, 1), item = hashArg(L, 2), category = lua_isnoneornil(L, 3) ? 0 : hashArg(L, 3);
+    Game& g = gameOf(L);
+    Mod& m = modOf(L);
+    std::vector<uint32_t> list;
+    if (g.shopItems(shop, &list) < 0 || !shopHas(list, item, category)) return lua_pushboolean(L, false), 1;
+    if (!g.shopRemove(shop, item, category)) return lua_pushboolean(L, false), 1;
+    auto& ch = m.shopChanges;
+    for (size_t i = 0; i + 1 < list.size(); i += 2) {
+        if (list[i] != item || (category && list[i + 1] != category)) continue;
+        const uint32_t cat = list[i + 1];
+        const auto mine = std::find_if(ch.begin(), ch.end(), [&](const Mod::ShopChange& c) {
+            return c.added && c.shop == shop && c.item == item && c.category == cat;
+        });
+        if (mine != ch.end()) ch.erase(mine);  // one this mod added: gone, nothing to undo
+        else ch.push_back({shop, item, cat, false});
+    }
+    return lua_pushboolean(L, true), 1;
+}
+int vhShopClear(lua_State* L) { return lua_pushboolean(L, undoShop(gameOf(L), modOf(L))), 1; }
+
+// vh.stream_files (W15): a page of the loose streamed files the mod loader registered, at most 256 a call
+int vhStreamFiles(lua_State* L) {
+    uint32_t type = 0;
+    if (lua_isinteger(L, 1)) type = static_cast<uint32_t>(lua_tointeger(L, 1));
+    else if (!lua_isnoneornil(L, 1)) {
+        const char* t = luaL_checkstring(L, 1);
+        if (strcmp(t, "clip_dictionary")) luaL_error(L, "stream file type \"%s\": \"clip_dictionary\", a number, or nil for every type", t);
+        type = VH_STREAM_CLIP_DICTIONARY;
+    }
+    const lua_Integer from = luaL_optinteger(L, 2, 1), count = luaL_optinteger(L, 3, 256);
+    if (from < 1 || count < 1 || count > 256) luaL_error(L, "vh.stream_files: from 1 up, count 1 to 256");
+    Game& g = gameOf(L);
+    const int total = g.streamFiles(type, nullptr, 0);
+    if (total < 0) return lua_pushnil(L), 1;
+    // shortcut: streamFiles has no offset, so a late page copies every entry before it; use one if the export gets it
+    const lua_Integer last = std::min<lua_Integer>(total, from + count - 1);
+    std::vector<VhStreamFile> files(last >= from ? static_cast<size_t>(last) : 0);
+    const int got = files.empty() ? 0 : g.streamFiles(type, files.data(), static_cast<int>(files.size()));
+    lua_createtable(L, 0, 0);
+    for (lua_Integer i = from; i <= last && i <= got; i++) {
+        const VhStreamFile& f = files[static_cast<size_t>(i - 1)];
+        lua_createtable(L, 0, 7);
+        lua_pushlstring(L, f.name, strnlen(f.name, sizeof(f.name))), lua_setfield(L, -2, "name");
+        lua_pushinteger(L, f.hash), lua_setfield(L, -2, "hash");
+        lua_pushinteger(L, f.type), lua_setfield(L, -2, "type");
+        lua_pushinteger(L, static_cast<lua_Integer>(f.key)), lua_setfield(L, -2, "key");
+        lua_pushinteger(L, f.index), lua_setfield(L, -2, "index");
+        lua_pushboolean(L, f.flags & 1), lua_setfield(L, -2, "replaced");
+        lua_pushboolean(L, (f.flags & 2) != 0), lua_setfield(L, -2, "added");
+        lua_rawseti(L, -2, static_cast<int>(i - from + 1));
+    }
+    lua_pushinteger(L, total);
+    return 2;
+}
+
+// vh.game_atlas (W13): the game's font glyphs and button icons as one picture, for vh.draw.image_part
+void pushPlace(lua_State* L, const VhAtlasPlace& p) {
+    lua_createtable(L, 0, 7);
+    lua_pushinteger(L, p.x), lua_setfield(L, -2, "x");
+    lua_pushinteger(L, p.y), lua_setfield(L, -2, "y");
+    lua_pushinteger(L, p.w), lua_setfield(L, -2, "w");
+    lua_pushinteger(L, p.h), lua_setfield(L, -2, "h");
+    lua_pushnumber(L, p.originX), lua_setfield(L, -2, "origin_x");
+    lua_pushnumber(L, p.originY), lua_setfield(L, -2, "origin_y");
+    lua_pushnumber(L, p.advance), lua_setfield(L, -2, "advance");
+}
+// The atlas table: its picture, size and fonts, the icons when it has them; FONT and SIZE when it's not the default one,
+// so vh.game_atlas_glyph and _icon know which atlas a table is. gameAtlasFont's ascent and descent are pixels at the
+// default atlas' 32 px to the em (W13), so they're scaled to EM.
+int pushAtlas(lua_State* L, int st, const std::string& why, int tex, int w, int h, float em, bool icons, const char* font, int size,
+              bool sdf = false, float spread = 0) {
+    Game& g = gameOf(L);
+    if (st == 0) return lua_pushnil(L), lua_pushliteral(L, "making"), 2;
+    if (st < 0) return lua_pushnil(L), lua_pushstring(L, why.empty() ? "failed" : why.c_str()), 2;
+    lua_createtable(L, 0, 8);
+    if (font) {
+        lua_pushstring(L, font), lua_setfield(L, -2, "font");
+        if (!sdf) lua_pushinteger(L, size), lua_setfield(L, -2, "size");
+    }
+    if (sdf) {
+        lua_pushboolean(L, 1), lua_setfield(L, -2, "sdf");
+        lua_pushnumber(L, spread), lua_setfield(L, -2, "spread");
+    }
+    lua_pushinteger(L, tex), lua_setfield(L, -2, "texture");
+    lua_pushinteger(L, w), lua_setfield(L, -2, "width");
+    lua_pushinteger(L, h), lua_setfield(L, -2, "height");
+    lua_pushnumber(L, em), lua_setfield(L, -2, "em");
+    lua_newtable(L);
+    std::string name;
+    float ascent = 0, descent = 0;
+    for (int i = 0; i < 256 && g.atlasFont(i, &name, &ascent, &descent); i++) {
+        lua_createtable(L, 0, 3);
+        lua_pushstring(L, name.c_str()), lua_setfield(L, -2, "name");
+        lua_pushnumber(L, font ? ascent * em / 32 : ascent), lua_setfield(L, -2, "ascent");
+        lua_pushnumber(L, font ? descent * em / 32 : descent), lua_setfield(L, -2, "descent");
+        lua_rawseti(L, -2, i + 1);
+    }
+    lua_setfield(L, -2, "fonts");
+    lua_newtable(L);
+    for (int i = 0; icons && i < 1024 && g.atlasIconName(i, &name); i++) lua_pushstring(L, name.c_str()), lua_rawseti(L, -2, i + 1);
+    lua_setfield(L, -2, "icons");
+    return 1;
+}
+int vhGameAtlas(lua_State* L) {  // (): the default atlas; (font, size): W16's at SIZE px to the em, font nil or "" for every font
+    Game& g = gameOf(L);
+    int tex = 0, w = 0, h = 0;
+    if (lua_isnoneornil(L, 1) && lua_isnoneornil(L, 2)) {
+        float em = 0;
+        const int st = g.atlas(&tex, &w, &h, &em);
+        return pushAtlas(L, st, st < 0 ? g.atlasError() : "", tex, w, h, em, true, nullptr, 0);
+    }
+    const std::string font = luaL_optstring(L, 1, "");
+    const lua_Integer size = luaL_checkinteger(L, 2);
+    luaL_argcheck(L, size >= 8 && size <= 512, 2, "a size of 8 to 512 px to the em");
+    const float em = static_cast<float>(size);
+    const int st = g.atlasAt(font, em, &tex, &w, &h);
+    return pushAtlas(L, st, st < 0 ? g.atlasAtError(font, em) : "", tex, w, h, em, font.empty(), font.c_str(), static_cast<int>(size));
+}
+// Which atlas a table from vh.game_atlas or vh.game_atlas_sdf is: the default one (no font), one at SIZE (font and size),
+// or a distance field one (sdf = true and font, no size). Anything else is an error.
+struct AtlasRef { std::string font; int size = 0; bool sdf = false; };
+AtlasRef atlasArg(lua_State* L, int i) {
+    AtlasRef r;
+    if (lua_isnoneornil(L, i)) return r;
+    luaL_checktype(L, i, LUA_TTABLE);
+    const bool hasTexture = lua_getfield(L, i, "texture") == LUA_TNUMBER;
+    const int fontType = lua_getfield(L, i, "font"), sizeType = lua_getfield(L, i, "size"), sdfType = lua_getfield(L, i, "sdf");
+    const bool sdf = sdfType == LUA_TBOOLEAN && lua_toboolean(L, -1);
+    bool good = hasTexture && (sdf || sdfType == LUA_TNIL);  // sdf = false or 5 is not an atlas
+    if (sdf) good = good && fontType == LUA_TSTRING && sizeType == LUA_TNIL;
+    else good = good && (fontType == LUA_TNIL) == (sizeType == LUA_TNIL) && (fontType == LUA_TNIL || (fontType == LUA_TSTRING && lua_isinteger(L, -2)));
+    if (!good) luaL_argerror(L, i, "an atlas from vh.game_atlas or vh.game_atlas_sdf");
+    if (fontType != LUA_TNIL) r.font = lua_tostring(L, -3);
+    if (sizeType != LUA_TNIL) {
+        const lua_Integer size = lua_tointeger(L, -2);
+        luaL_argcheck(L, size >= 8 && size <= 512, i, "a size of 8 to 512 px to the em");  // a hand-made table too
+        r.size = static_cast<int>(size);
+    }
+    r.sdf = sdf;
+    lua_pop(L, 4);
+    return r;
+}
+int vhGameAtlasSdf(lua_State* L) {  // (font): W17's distance field atlas, every font at 32 px or one alone at 48; draw it with image_part_sdf
+    Game& g = gameOf(L);
+    const std::string font = luaL_optstring(L, 1, "");
+    int tex = 0, w = 0, h = 0;
+    float em = 0, spread = 0;
+    const int st = g.atlasSdf(font, &tex, &w, &h, &em, &spread);
+    return pushAtlas(L, st, st < 0 ? g.atlasSdfError(font) : "", tex, w, h, em, false, font.c_str(), 0, true, spread);
+}
+int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's first (UTF-8) character
+    const char* font = luaL_checkstring(L, 1);
+    uint32_t code;
+    if (lua_type(L, 2) == LUA_TNUMBER) code = static_cast<uint32_t>(luaL_checkinteger(L, 2));  // 65.0 too; 65.5 is an error
+    else {
+        size_t n = 0;
+        const auto* s = reinterpret_cast<const unsigned char*>(luaL_checklstring(L, 2, &n));
+        if (!n) return luaL_error(L, "vh.game_atlas_glyph: a character or its code");
+        if ((s[0] >= 0x80 && s[0] < 0xC0) || s[0] >= 0xF8) return lua_pushnil(L), 1;  // not the start of a UTF-8 character
+        const int len = s[0] < 0x80 ? 1 : s[0] < 0xE0 ? 2 : s[0] < 0xF0 ? 3 : 4;
+        code = len == 1 ? s[0] : s[0] & (0x3F >> (len - 1));
+        for (int i = 1; i < len && i < static_cast<int>(n); i++) code = code << 6 | (s[i] & 0x3F);
+    }
+    const AtlasRef a = atlasArg(L, 3);
+    VhAtlasPlace p{};
+    const bool ok = a.sdf    ? gameOf(L).atlasSdfGlyph(a.font, font, code, &p)
+                    : a.size ? gameOf(L).atlasAtGlyph(a.font, static_cast<float>(a.size), font, code, &p)
+                             : gameOf(L).atlasGlyph(font, code, &p);
+    if (!ok) return lua_pushnil(L), 1;
+    return pushPlace(L, p), 1;
+}
+int vhGameAtlasIcon(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    const AtlasRef a = atlasArg(L, 2);
+    VhAtlasPlace p{};
+    if (a.sdf || !a.font.empty()) return lua_pushnil(L), 1;  // a distance field atlas or one font alone: no icons
+    const bool ok = a.size ? gameOf(L).atlasAtIcon(static_cast<float>(a.size), name, &p) : gameOf(L).atlasIcon(name, &p);
+    if (!ok) return lua_pushnil(L), 1;
+    return pushPlace(L, p), 1;
+}
+
+// vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
+uint64_t animKey(lua_State* L, int i) {
+    const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+    return k;  // an int32 argument: the low 4 bytes of the cell
+}
+// Calls native NAME (natives.h's) with CELLS; false when the game hasn't it. RET: its first result cell.
+bool callNative(lua_State* L, const char* name, std::vector<uint64_t> cells, uint64_t* ret = nullptr) {
+    const LuaNative* n = findNative(name);
+    uint64_t r[4] = {};
+    std::string why;
+    const bool ok = n && gameOf(L).native(n->id, cells.data(), static_cast<int>(cells.size()), r, &why);
+    if (ret) *ret = r[0];
+    return ok;
+}
+bool dictLoaded(lua_State* L, uint64_t d) {
+    uint64_t r = 0;
+    return callNative(L, "STREAMING::HAS_ANIM_DICT_LOADED", {d}, &r) && static_cast<uint32_t>(r) != 0;
+}
+int animExists(lua_State* L) {
+    uint64_t r = 0;
+    return lua_pushboolean(L, callNative(L, "STREAMING::DOES_ANIM_DICT_EXIST", {animKey(L, 1)}, &r) && static_cast<uint32_t>(r)), 1;
+}
+int animRequest(lua_State* L) {  // asks the game to load it: true once it has
+    const uint64_t d = animKey(L, 1);
+    callNative(L, "STREAMING::REQUEST_ANIM_DICT", {d});
+    return lua_pushboolean(L, dictLoaded(L, d)), 1;
+}
+int animLoaded(lua_State* L) { return lua_pushboolean(L, dictLoaded(L, animKey(L, 1))), 1; }
+int animRelease(lua_State* L) { return lua_pushboolean(L, callNative(L, "STREAMING::REMOVE_ANIM_DICT", {animKey(L, 1)})), 1; }
+// vh.anim.play(ped, dict, clip, {loop, blend_in, blend_out, duration}) -> true, or false and why. The dictionary is
+// asked for; until it has loaded, false and "loading" (call it again in a later frame).
+int animPlay(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const uint64_t d = animKey(L, 2), c = animKey(L, 3);
+    bool loop = false;
+    float in = 0.125f, out = 0.125f;
+    int32_t ms = -1;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        lua_getfield(L, 4, "loop"), loop = lua_toboolean(L, -1), lua_pop(L, 1);
+        if (lua_getfield(L, 4, "blend_in") != LUA_TNIL) in = static_cast<float>(luaL_checknumber(L, -1));
+        if (lua_getfield(L, 4, "blend_out") != LUA_TNIL) out = static_cast<float>(luaL_checknumber(L, -1));
+        if (lua_getfield(L, 4, "duration") != LUA_TNIL) ms = static_cast<int32_t>(luaL_checkinteger(L, -1));
+        lua_pop(L, 3);
+    }
+    callNative(L, "STREAMING::REQUEST_ANIM_DICT", {d});
+    if (!dictLoaded(L, d)) return lua_pushboolean(L, 0), lua_pushstring(L, "loading"), 2;
+    // The native reads this block from +8 (ViceMenu's playClip, from the native's handler): dictionary, clip, rate,
+    // blends, duration, flags {loop, 1, 0x8000} and -1.
+    alignas(16) uint8_t b[0x100] = {};
+    auto put = [&](int at, const void* v, size_t n) { memcpy(b + 8 + at, v, n); };
+    const uint32_t ids[] = {static_cast<uint32_t>(d), static_cast<uint32_t>(c)};
+    const float one = 1.f, minusOne = -1.f;
+    const uint64_t flags[] = {loop ? 1u : 0u, 1, 0x8000};
+    put(0, ids, 8), put(12, &one, 4), put(16, &one, 4), put(24, &in, 4), put(28, &out, 4), put(32, &ms, 4);
+    put(48, flags, 24), put(72, &minusOne, 4);
+    if (!callNative(L, "TASK::CLEAR_PED_TASKS", {e.a, e.b, 1, 0}) ||
+        !callNative(L, "TASK::PLAY_ENTITY_SCRIPTED_ANIM", {e.a, e.b, reinterpret_cast<uint64_t>(b)}))
+        return lua_pushboolean(L, 0), lua_pushstring(L, "not in this game"), 2;
+    return lua_pushboolean(L, 1), 1;
+}
+int animStop(lua_State* L) {  // with no dictionary: every task of the ped
+    const Entity e = checkEntity(L, 1);
+    if (lua_isnoneornil(L, 2)) return lua_pushboolean(L, callNative(L, "TASK::CLEAR_PED_TASKS", {e.a, e.b, 1, 0})), 1;
+    float blend = static_cast<float>(luaL_optnumber(L, 4, 1));
+    uint64_t f = 0;
+    memcpy(&f, &blend, 4);
+    return lua_pushboolean(L, callNative(L, "TASK::STOP_ANIM_TASK", {e.a, e.b, animKey(L, 2), animKey(L, 3), f})), 1;
+}
+int animPlaying(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    uint64_t r = 0;
+    return lua_pushboolean(L, callNative(L, "ENTITY::IS_ENTITY_PLAYING_ANIM", {e.a, e.b, animKey(L, 2), animKey(L, 3), 3}, &r) &&
+                                  static_cast<uint32_t>(r) != 0), 1;
+}
+
 // Only text chunks: Lua bytecode can break out of the sandbox.
 #include "vh_lua.h"
 
@@ -1596,33 +2373,55 @@ void openApi(lua_State* L, Mod& m) {
         {"joaat", vhJoaat},           {"model_hash", vhJoaat},
         {"keep", vhKeep},             {"kept", vhKept},
         {"marker_add", vhMarkerAdd},  {"marker_add_for", vhMarkerAddFor}, {"marker_move", vhMarkerMove},
-        {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName},
+        {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName}, {"marker_sprite", vhMarkerSprite},
+        {"marker_colour", vhMarkerColour}, {"marker_scale", vhMarkerScale}, {"marker_info", vhMarkerInfo},
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
         {"give_weapon", vhGiveWeapon}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
+        {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},
+        {"imports", vhImports},       {"native_id", vhNativeId},  {"mem_string", vhMemString},
+        {"cancel_all", vhCancelAll},  {"font", vhFont},           {"pixels", vhPixels},
+        {"screen", vhScreen},         {"missions", vhMissions},
+        {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
+        {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
+        {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
+        {"item_count", vhItemCount},  {"item_award", vhItemAward},
+        {"input_claim", vhInputClaim}, {"input_release", vhInputRelease}, {"input_claims", vhInputClaims},
+        {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
+        {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
+        {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
+        {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
-                                    {"text", drawTextL}, {"image", drawImageL}, {nullptr, nullptr}};
+                                    {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"image_part_sdf", drawImagePartSdfL}, {"clip", drawClipL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};
     luaL_newlib(L, json);
     lua_setfield(L, -2, "json");
-    static const luaL_Reg store[] = {{"get", storeGet}, {"set", storeSet}, {"delete", storeDelete}, {nullptr, nullptr}};
+    static const luaL_Reg store[] = {{"get", storeGet}, {"set", storeSet}, {"delete", storeDelete}, {"keys", storeKeys},
+                                     {"clear", storeClear}, {nullptr, nullptr}};
     luaL_newlib(L, store);
     lua_setfield(L, -2, "store");
     static const luaL_Reg audio[] = {{"play", audioPlay}, {"play_at", audioPlayAt}, {"stop", audioStop},
-                                     {"volume", audioVolume}, {nullptr, nullptr}};
+                                     {"volume", audioVolume}, {"playing", audioPlayingL}, {"move", audioMoveL},
+                                     {nullptr, nullptr}};
     luaL_newlib(L, audio);
     lua_setfield(L, -2, "audio");
     static const luaL_Reg hud[] = {{"objective", hudObjectiveL}, {"objective_clear", hudObjectiveClearL}, {"objective_text", hudObjectiveTextL},
                                    {"hint", hudHintL}, {"subtitle", hudSubtitleL}, {"tip", hudTipL}, {"toast", hudToastL},
-                                   {"prompt", hudPromptL}, {"pressed", hudPressedL}, {"clear", hudClearL}, {nullptr, nullptr}};
+                                   {"prompt", hudPromptL}, {"pressed", hudPressedL}, {"clear", hudClearL},
+                                   {"choices", hudChoicesL}, {"chosen", hudChosenL}, {nullptr, nullptr}};
     luaL_newlib(L, hud);
     lua_setfield(L, -2, "hud");
+    static const luaL_Reg anim[] = {{"exists", animExists}, {"request", animRequest}, {"loaded", animLoaded},
+                                    {"release", animRelease}, {"play", animPlay},     {"stop", animStop},
+                                    {"playing", animPlaying}, {nullptr, nullptr}};
+    luaL_newlib(L, anim);
+    lua_setfield(L, -2, "anim");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
@@ -1676,7 +2475,19 @@ uint32_t parseVersion(const std::string& s) {
 
 Host::~Host() { close(); }
 
-void Host::close() {
+void Host::unloading(Mod& m, const char* reason) {
+    const std::vector<int> fns(m.unloadFns.rbegin(), m.unloadFns.rend());
+    for (int fn : fns) {
+        if (!m.on || !m.L) return;
+        lua_rawgeti(m.L, LUA_REGISTRYINDEX, fn);
+        lua_pushstring(m.L, reason);
+        run(m, 1);
+    }
+}
+
+void Host::close(const char* reason) {
+    if (reason)
+        for (auto& m : mods_) unloading(*m, reason);
     for (auto& m : mods_) {
         dropGameThings(*m);
         m->on = false;
@@ -1696,7 +2507,7 @@ Mod* Host::find(const std::string& folder) {
 int Host::loadAll(const std::wstring& dir) {
     libDir_ = dir + L"\\lib";
     if (!mods_.empty() && game_.emit("mods_reloading", "{}") < 0) event("mods_reloading", "{}");
-    close();
+    close("reload");
     gen_++;
     dirty_ = true;
     std::vector<std::wstring> folders;
@@ -1828,7 +2639,20 @@ void Host::dropGameThings(Mod& m) {
     for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
     for (int id : m.sounds) game_.soundStop(id);
     for (int id : m.prompts) game_.hudClear(200, id);
+    for (auto& c : m.choices)
+        if (c.hint) game_.hudClear(7, c.hint);
+    m.choices.clear();
+    for (uint32_t id : m.labels) game_.labelClear(id);
+    for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
+    for (int id : m.keyClaims) game_.inputRelease(id);
+    m.keyClaims.clear();
+    undoShop(game_, m);
+    for (auto& b : m.bones)
+        if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);
+    m.bones.clear();
     m.prompts.clear();
+    m.labels.clear();
+    m.timecycleVars.clear();
     m.markers.clear();
     m.phoneApps.clear();
     m.sounds.clear();
@@ -1914,6 +2738,24 @@ bool Host::reloadMod(size_t index) {
     fresh->host = this;
     fresh->stamp = luaStamp(old.dir);
     fresh->trial = old.on;
+    // The old version's vh.on_unload runs before the new main.lua, so what it puts back can't undo what the new one
+    // sets. An edit that doesn't even compile is found first and leaves the old version running untouched.
+    if (old.on && !old.builtin()) {
+        std::string text;
+        lua_State* check = luaL_newstate();
+        const bool parses = readAll(old.dir + L"\\main.lua", &text) &&
+                            luaL_loadbufferx(check, text.data(), text.size(), ("@" + old.folder + "/main.lua").c_str(), "t") == LUA_OK;
+        if (!parses) fresh->error = lua_tostring(check, -1) ? lua_tostring(check, -1) : "main.lua could not be read";
+        lua_close(check);
+        if (!parses) {
+            old.stamp = fresh->stamp;
+            game_.log("Lua mod " + old.folder + ": the edited files did not load, so the last good version keeps running: " +
+                      fresh->error);
+            game_.notify("Lua mod " + old.name + ": the edit did not load, the last good version keeps running: " + fresh->error);
+            return false;
+        }
+        unloading(old, "reload");
+    }
     const bool ok = load(*fresh);
     fresh->trial = false;
     if (!ok && old.on) {
@@ -1948,7 +2790,8 @@ void Host::frame() {
     }
     std::vector<std::pair<std::string, std::string>> events;
     events.swap(eventQueue_);
-    for (auto& ev : events)
+    for (auto& ev : events) {
+        if (ev.first == "vicehook.lua.run") consoleRun(ev.second);
         for (auto& mp : mods_) {
             Mod& m = *mp;
             for (auto s : std::vector<Mod::EventSub>(m.eventSubs)) {
@@ -1963,6 +2806,7 @@ void Host::frame() {
                 run(m, 2);
             }
         }
+    }
     std::vector<std::pair<int, bool>> keys;
     keys.swap(keyQueue_);
     for (auto& mp : mods_) {
@@ -2104,6 +2948,106 @@ void Host::cancelAsk() {
     if (askMod_ >= 0 && askMod_ < static_cast<long>(mods_.size()) && mods_[askMod_]->L)
         luaL_unref(mods_[askMod_]->L, LUA_REGISTRYINDEX, askFn_);
     askMod_ = -1, askFn_ = LUA_NOREF, askNew_ = false;
+}
+
+
+// F3: the console's "lua" line (src/console.cpp) sends {"id":N,"code":"..."} as "vicehook.lua.run". The code runs as a
+// chunk in a fresh state with the vh API and sandbox a mod gets (folder scripts\.console), as an expression first
+// ("1+2"), else as statements. What it prints and returns goes back on "vicehook.lua.result", {"id","ok","out"}.
+// W11: with "mod":"NAME" it runs in that running mod's own state instead, seeing its globals, and the answer carries
+// "mod":"NAME" too; no such mod is ok false.
+int consolePrint(lua_State* L) {
+    auto* out = static_cast<std::vector<std::string>*>(lua_touserdata(L, lua_upvalueindex(1)));
+    std::string line;
+    for (int i = 1, n = lua_gettop(L); i <= n; i++) {
+        if (i > 1) line += '\t';
+        line += luaL_tolstring(L, i, nullptr);
+        lua_pop(L, 1);
+    }
+    if (out->size() < 200) out->push_back(line);
+    return 0;
+}
+// Runs one console line on L: an expression gives its value, statements run; print is caught into out.
+static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::string>* out) {
+    const int top = lua_gettop(L);
+    lua_getglobal(L, "print");  // a named mod keeps its own print afterwards
+    lua_pushlightuserdata(L, out);
+    lua_pushcclosure(L, consolePrint, 1);
+    lua_setglobal(L, "print");
+    lua_pushcfunction(L, traceback);
+    const std::string expr = "return " + code;
+    bool ok = false;
+    if (code.empty()) out->push_back("lua: no code");
+    else if (luaL_loadbufferx(L, expr.data(), expr.size(), "=lua", "t") != LUA_OK &&
+             (lua_pop(L, 1), luaL_loadbufferx(L, code.data(), code.size(), "=lua", "t") != LUA_OK)) {
+        out->push_back(lua_tostring(L, -1));
+    } else if (lua_pcall(L, 0, LUA_MULTRET, top + 2) == LUA_OK) {
+        ok = true;
+        for (int i = top + 3, n = lua_gettop(L); i <= n; i++) {
+            out->push_back(luaL_tolstring(L, i, nullptr));
+            lua_pop(L, 1);
+        }
+    } else out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
+    lua_pushvalue(L, top + 1);
+    lua_setglobal(L, "print");
+    lua_settop(L, top);
+    return ok;
+}
+
+void Host::consoleRun(const std::string& json) {
+    Mod m;
+    m.folder = m.name = ".console";
+    m.dir = libDir_.size() > 4 ? libDir_.substr(0, libDir_.size() - 3) + L".console" : std::wstring(L".console");
+    m.host = this;
+    std::vector<std::string> out;
+    double id = 0;
+    bool ok = false;
+    m.L = lua_newstate(alloc, &m);
+    if (!m.L) return;
+    *static_cast<Mod**>(lua_getextraspace(m.L)) = &m;
+    m.on = true;
+    lua_sethook(m.L, countHook, LUA_MASKCOUNT, kHookEvery);
+    m.budget = kBudget;
+    openApi(m.L, m);
+    std::string why, code, modName;
+    bool inMod = false;
+    if (jsonDecode(m.L, json.data(), json.size(), &why) && lua_istable(m.L, -1)) {
+        lua_getfield(m.L, -1, "id"), id = lua_tonumber(m.L, -1), lua_pop(m.L, 1);
+        if (lua_getfield(m.L, -1, "code") == LUA_TSTRING) code = lua_tostring(m.L, -1);
+        lua_pop(m.L, 1);
+        if (lua_getfield(m.L, -1, "mod") == LUA_TSTRING) modName = lua_tostring(m.L, -1);
+        lua_pop(m.L, 1);
+    }
+    lua_settop(m.L, 0);
+    if (modName.empty()) {
+        ok = consoleExec(m.L, code, &out);
+    } else {  // W11: in a running mod's own state, so the line sees its globals
+        Mod* target = nullptr;
+        for (auto& mp : mods_)
+            if (mp->on && mp->L && (mp->folder == modName || mp->name == modName)) target = mp.get();
+        if (!target) out.push_back("no Lua mod " + modName + " is running");
+        else {
+            const int64_t budget = target->budget;
+            target->budget = kBudget;
+            ok = consoleExec(target->L, code, &out);
+            target->budget = budget;
+            inMod = true;
+        }
+    }
+    dropGameThings(m);
+    lua_close(m.L);
+    m.L = nullptr;
+    char b[32];
+    snprintf(b, sizeof(b), "%.0f", id);
+    std::string r = std::string("{\"id\":") + b + ",\"ok\":" + (ok ? "true" : "false") + ",\"out\":[";
+    for (size_t i = 0; i < out.size(); i++) {
+        if (i) r += ',';
+        jsonString(r, out[i].data(), std::min<size_t>(out[i].size(), 4000));
+    }
+    r += "]";
+    if (inMod) r += ",\"mod\":", jsonString(r, modName.data(), modName.size());  // tells a new host from an old one
+    r += "}";
+    if (game_.emit("vicehook.lua.result", r) < 0) event("vicehook.lua.result", r);
 }
 
 }  // namespace lh

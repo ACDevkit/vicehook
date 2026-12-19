@@ -1,0 +1,33 @@
+L2 (Lua): marker sprite, colour, size and info, self-test part lua at f822afc under larp, 2026-12-18
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word lua), ViceHook built there from f822afc. The mods folder had
+ViceHook.dll, ViceHookTest.asi, ViceLua.asi, Kerosene 0.13.1-alpha (its Kerosene folder and Kerosene.asi only, SHA-256
+checked) and no ViceMenu.asi, with tests/luamods/vh-luatest and examples/clock-hud in scripts\. New in this run: the
+test mod adds a marker 60 m from the player, sets its sprite (0x8A7166BC), colour ("purple") and size (1.5) from Lua,
+waits 200 ms and reads it back with vh.marker_info. The sprite and style read back; the size reads 1.00, as it did in
+B15's own run of mapMarkerScale, so the check doesn't ask for it. Every check is strict. One run.
+
+Self-test lines:
+[13:30:21.777] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[13:30:21.777] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[13:30:22.576] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 43)
+[13:30:22.576] selftest PASS [strict]: lua: vh.platform (windows)
+[13:30:22.576] selftest PASS [strict]: lua: vh.screen gives the game window's size (1264x681)
+[13:30:22.576] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[13:30:22.576] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[13:30:22.576] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[13:30:22.576] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[13:30:22.576] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[13:30:22.576] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[13:30:22.576] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[13:30:22.576] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[13:30:22.576] selftest PASS [strict]: lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game (id 12802; style 0x85C4987B sprite 0x8A7166BC row 0xE2C1401B size 1.00)
+[13:30:22.576] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[13:30:22.576] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (13 checks reported)
+[13:30:26.579] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+[13:30:26.580] selftest: done (part): 17 PASS (0 accepted), 0 FAIL; ViceHook 0.17.0 dev f822afc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Picture: shotcheck on lua-draw, 10 PASS, 0 FAIL. Looked at: the green box, the yellow outline, the red picture and the
+vh-luatest window with magenta text and two buttons, on the clear overlay.
+
+Build: commit f822afc; ViceHook.dll A31EC41FDDA47DDA; ViceHookTest.asi C6141099AF7A53A8 (homePC job l2mk-f822afc).

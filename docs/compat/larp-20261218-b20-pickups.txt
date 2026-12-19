@@ -1,0 +1,22 @@
+B20: pickups in worldGetAll, ViceHookTest part helpers, one fresh live larp game, 2026-12-18. ViceHook built from this tree before the commit (the build stamps 69d1053-dirty). The console makes the pickup through the pipe (selftest: pipeask) the way program e991e78d makes its own. (Corrected 2026-12-18: the plugin's own call had made none only because it used wrongly converted values, 0xD2A6A9CB and 0x2200000 for 0xD28C2FCB and 0x2200080; see B23.)
+
+[16:47:01.291] selftest: waiting for the player ped
+[16:47:01.293] selftest: player ped found, checking in 1 s (loaded into a running world)
+[16:47:01.293] selftest: the start: 12:00, weather sunny
+[16:47:02.289] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20000, checking $0, savings $0)
+[16:47:02.358] selftest PASS [strict]: B18: giveItem gives an item by its key (item 0x63701876: giveItem 1, HAS_PED_GOT_WEAPON 1)
+[16:47:02.889] selftest INFO: B18: a give of cash (giveItem(currency_cash, 100) 1: wallet $5919 -> $5919)
+[16:47:02.954] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $5919 -> $6169)
+[16:47:03.022] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6169 -> $5919)
+[16:47:03.121] selftest PASS [strict]: B18: moneyAdd deposits $100 into the stash (moneyAdd 1: the stash $20000 -> $20100; wallet $5919)
+[16:47:03.121] selftest PASS [accepted: refused: this save's checking account isn't open yet (ViceHook.log says so), and nothing moved]: B18: moneyAdd puts $100 into BuckMe checking (moneyAdd 0: checking $0 -> $0)
+[16:47:03.621] selftest PASS [strict]: B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves (refused 1: the stash $20100 -> $20100, checking $0 -> $0, savings $0 -> $0)
+[16:47:04.186] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[16:47:06.923] selftest: picture helpers-outfit window
+[16:47:07.790] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0x03030042, the ped's 0x01120043; mine on the ped 1, theirs on me 1, mine back 1)
+[16:47:08.097] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[16:47:09.126] selftest: picture helpers-dressed window
+[16:47:11.409] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 227 -> 231 (player 1, new 1, not a live ped 0); vehicles 443 -> 444 (new 1, bad 0); objects 60 -> 62 (new 1, bad 0); pickups 0)
+[16:47:11.409] selftest: pipeask pickup-1 CREATE_PICKUP -762564661 -6.26 -935.11 194.04 35651712 -1 true 0 0 0 0 0
+[16:47:11.596] selftest PASS [strict]: B20: worldGetAll lists a pickup the game made, each one DOES_PICKUP_EXIST knows, and not after it's removed (the console's CREATE_PICKUP answered 1, made one 1; pickups 0 -> 1, it listed 1, 0 not known to DOES_PICKUP_EXIST; after REMOVE_PICKUP 0, it gone 1)
+[16:47:11.596] selftest: done (part): 12 PASS (1 accepted), 0 FAIL; ViceHook 0.18.0 dev 69d1053-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

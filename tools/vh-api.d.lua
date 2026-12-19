@@ -43,6 +43,7 @@ vh.json = {}
 vh.store = {}
 vh.audio = {}
 vh.hud = {}
+vh.anim = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -137,8 +138,9 @@ function vh.import(folder) end
 function vh.buffer(size) end
 ---@return boolean
 function vh.has(name) end
+---@param exact boolean? true: case kept (VISE's joaat_lit)
 ---@return integer
-function vh.joaat(text) end
+function vh.joaat(text, exact) end
 ---@return integer
 function vh.model_hash(name) end
 function vh.keep(name, value) end
@@ -154,6 +156,16 @@ function vh.marker_move(id, pos) end
 function vh.marker_remove(id) end
 ---@return boolean
 function vh.marker_name(id, label) end
+---@param sprite integer|string
+---@return boolean
+function vh.marker_sprite(id, sprite) end
+---@param colour? integer|"red"|"green"|"light_blue"|"yellow"|"gold"|"orange"|"purple"|"pink"|"white"|"grey"
+---@return boolean
+function vh.marker_colour(id, colour) end
+---@return boolean
+function vh.marker_scale(id, scale) end
+---@return {style: integer, sprite: integer, category: integer, scale: number}?
+function vh.marker_info(id) end
 ---@return boolean
 function vh.phone_app_add(id, icon) end
 ---@return boolean
@@ -176,13 +188,18 @@ function vh.give_weapon(ped, weapon) end
 function vh.mem_read(address, size) end
 ---@return integer
 function vh.game_base() end
+---@param reset "reset"?
 ---@return number avg, number most
-function vh.perf() end
+function vh.perf(reset) end
 function vh.draw.rect(x, y, w, h, color) end
 function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
+function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
+---Part of a distance field picture (from vh.game_atlas_sdf) drawn sharp at any size, in the colour rgba (0xRRGGBBAA).
+---spread is the table's own, in the picture's pixels.
+function vh.draw.image_part_sdf(texture, sx, sy, sw, sh, x, y, w, h, rgba, spread) end
 ---@param list {key: string, label: string, default: any, options: any[]?, min: number?, max: number?, step: number?}[]
 ---@param on_change fun(key: string, value: any)?
 ---@return table<string, any> values
@@ -248,7 +265,164 @@ function vh.hud.toast(text, seconds) end
 function vh.hud.prompt(text) end
 ---@return boolean
 function vh.hud.pressed(id) end
----@param kind "hint"|"subtitle"|"tip"|"toast"|"prompt"
+---Up to 4 prompts at once (A, B, X, Y) and a title as a hint, until vh.hud.clear(id, "choices").
+---@param choices string[]
+---@param title string?
+---@return integer?
+function vh.hud.choices(choices, title) end
+---The place in the list of the choice pressed this frame, or nil.
+---@return integer?
+function vh.hud.chosen(id) end
+---@param kind "hint"|"subtitle"|"tip"|"toast"|"prompt"|"choices"
 function vh.hud.clear(id, kind) end
-
+
+---Runs FN(reason) before the mod closes for a reload ("reload"), or when ViceLua stands aside ("shutdown"). Newest first.
+---@param fn fun(reason: "reload"|"shutdown")
+function vh.on_unload(fn) end
+---@return "windows"|"linux"
+function vh.platform() end
+---@return {mods: integer, running: integer, frame_fns: integer, timers: integer, handlers: integer, memory: integer, memory_cap: integer}
+function vh.stats() end
+---Every running mod that exports something, by folder: the names it exports.
+---@return table<string, string[]>
+function vh.imports() end
+---@param name vh.NativeName
+---@return integer?
+function vh.native_id(name) end
+---Text in the game's memory up to its first 0 byte, at most 4,096 bytes; nil when it can't be read.
+---@return string?
+function vh.mem_string(address) end
+---Stops every timer of this mod.
+---@return integer stopped
+function vh.cancel_all() end
+---A font from a .ttf, .otf or .ttc file in the mod's folder, or one installed in Windows by name, for vh.draw.text.
+---@param weight integer? 1 to 999, 0 the font's own
+---@param italic boolean?
+---@return integer?
+function vh.font(file_or_family, weight, italic) end
+---A picture from w x h premultiplied BGRA pixels (w*h*4 bytes), for vh.draw.image. With TEXTURE, new pixels for it.
+---@param data string|vh.Buffer
+---@param texture integer?
+---@return integer?
+function vh.pixels(data, w, h, texture) end
+---The game window's size in pixels.
+---@return integer? w, integer? h
+function vh.screen() end
+---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes.
+---@return boolean
+function vh.text_label(label, text) end
+function vh.text_label_clear(label) end
+---What the game would show for a label now (yours or its own); nil when it has no such label.
+---@return string?
+function vh.text_label_get(label) end
+---@param var string|integer
+---@return number?
+function vh.timecycle_var(var) end
+---@param var string|integer
+---@return boolean
+function vh.timecycle_var_set(var, value) end
+---@param var? string|integer
+---@return boolean
+function vh.timecycle_var_clear(var) end
+---@param entity integer
+---@param name string
+---@return number? value
+---@return string? why
+function vh.game_field(entity, name) end
+---@param entity integer
+---@param name string
+---@param value number
+---@return boolean
+function vh.game_field_set(entity, name, value) end
+---@param name string
+---@return boolean confirmed
+---@return string what_or_why
+function vh.game_field_info(name) end
+---Turns a bone on top of its animation, X then Y then Z degrees about its own axes, every frame, until cleared.
+---A bone is its tag or its name ("SKEL_HEAD"). nil and a reason without that in this ViceHook.
+---@param bone string|integer
+---@return boolean?, string?
+function vh.bone_rotation(ped, bone, x, y, z) end
+---Gives back one of this mod's bones, or with no bone all of its own on that ped.
+---@param bone? string|integer
+---@return boolean
+function vh.bone_rotation_clear(ped, bone) end
+---@param item string|integer
+---@return integer?
+function vh.item_count(ped, item) end
+---@param award string|integer
+---@return integer?
+function vh.item_award(award) end
+---@param shop string|integer
+---@return {item: integer, category: integer}[]?
+function vh.shop_items(shop) end
+---@return boolean
+function vh.shop_item_add(shop, item, category) end
+---@return boolean
+function vh.shop_item_remove(shop, item, category) end
+---@return boolean
+function vh.shop_clear() end
+---@param type? "clip_dictionary"|integer
+---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
+function vh.stream_files(type, from, count) end
+---@alias vh.AtlasPlace {x: integer, y: integer, w: integer, h: integer, origin_x: number, origin_y: number, advance: number}
+---@alias vh.Atlas {texture: integer, width: integer, height: integer, em: number, font: string?, size: integer?, sdf: boolean?, spread: number?, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}
+---The game's font glyphs and button icons as one picture. With a size (8 to 512 px to the em), one at that size: of
+---every font and the icons (font nil or ""), or of one font alone.
+---@param font? string
+---@param size? integer
+---@return vh.Atlas?, string?
+function vh.game_atlas(font, size) end
+---The game's fonts as a distance field picture, sharp at any size with vh.draw.image_part_sdf: every font at 32 px to the em
+---(font nil or ""), or one font alone at 48. A table with sdf = true and spread; no icons.
+---@param font? string
+---@return vh.Atlas?, string?
+function vh.game_atlas_sdf(font) end
+---A glyph's place, in the atlas a table from vh.game_atlas or vh.game_atlas_sdf names (none: the default one).
+---@param ch string|integer
+---@param atlas? vh.Atlas
+---@return vh.AtlasPlace?
+function vh.game_atlas_glyph(font, ch, atlas) end
+---@param atlas? vh.Atlas
+---@return vh.AtlasPlace?
+function vh.game_atlas_icon(name, atlas) end
+---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
+function vh.missions() end
+---What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.
+function vh.draw.clip(x, y, w, h) end
+---A box's outline, THICK a fraction of the window's height.
+function vh.draw.outline(x, y, w, h, thick, color) end
+---@return string[]
+function vh.store.keys() end
+function vh.store.clear() end
+---@return boolean
+function vh.audio.playing(id) end
+---@param at vh.Vector
+---@return boolean
+function vh.audio.move(id, at) end
+---A line across the window.
+function vh.ui.separator() end
+---The next widget goes in the right half of the row before it.
+function vh.ui.same_line() end
+---@param name "bg"|"bar"|"hot"|"accent"|"text"|"dim"|"box"
+function vh.ui.push_color(name, rgba) end
+---@param count integer?
+function vh.ui.pop_color(count) end
+---@return boolean
+function vh.anim.exists(dict) end
+---Asks the game to load the dictionary: true once it has.
+---@return boolean
+function vh.anim.request(dict) end
+---@return boolean
+function vh.anim.loaded(dict) end
+---@return boolean
+function vh.anim.release(dict) end
+---@param opts {loop: boolean?, blend_in: number?, blend_out: number?, duration: integer?}?
+---@return boolean ok, string? why
+function vh.anim.play(ped, dict, clip, opts) end
+---@return boolean
+function vh.anim.stop(ped, dict, clip, blend_out) end
+---@return boolean
+function vh.anim.playing(ped, dict, clip) end
+
 -- Every native vh.native takes by name (from natives.h).

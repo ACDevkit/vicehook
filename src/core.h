@@ -49,6 +49,9 @@ bool onScriptThread();              // the tick thread: a script fiber, a keyboa
 bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
+// rpfmods.cpp: vicerpf.exe run with ARGS and waited for (its output in OUTPUT, the game's folder in GAME, empty when not
+// found). The exit code, or -1 when there is no vicerpf.exe or it didn't start.
+int vicerpfRunNow(const std::vector<std::wstring>& args, std::string* output, std::wstring* game);
 void requestReload();              // plugins reload at the end of this tick
 // Runs FN(ARG) on the tick thread as MODULE's script (null: ViceHook's own), so it may call natives but not wait.
 void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
@@ -65,6 +68,11 @@ bool frameShot();  // the next frame presented, the overlay in it, goes to ViceF
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
+// textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
+bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
+void textLabelClearFor(uint32_t hash);
+void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
+uint32_t textLabelAsked(uint32_t hash);  // how many times the game looked up a label set here (0 for one that isn't)
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
 void pluginFault(HMODULE module, const char* what);  // a plugin's code faulted: the third time it is switched off
 void pluginFaultLater(HMODULE module);  // the same from any thread: counted at the start of the next tick
@@ -87,6 +95,11 @@ struct BuildInfo {
 // Binds each FROM to TO's handler, for a FROM this build has no handler of its own. Returns how many it bound.
 size_t applyNativeRemap(const NativeRemap* remap, size_t count);
 const BuildInfo* knownBuild();     // this game's row, or nullptr for a build ViceHook does not know
+// flow.cpp: the game's own grant of an award into an inventory, as the scripts make it (_0xD164F9540BA81328 with a
+// request object); ATTRS are the award's attributes (0x5A4BCFC9 the amount, for a cash award), none for one that gives
+// items. Script fiber only. Its transaction id, or 0 and WHY.
+struct GrantAttr { uint32_t attribute; float value; };
+uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why);
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
 // Timings: with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share (keys and
@@ -152,6 +165,8 @@ void consoleKey(int vk);   // a key went down while the console is open
 void consolePrint(const std::string& line);
 // Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
 std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line);
+std::string consoleLuaPayload(const std::string& line, int id, std::string* mod, std::string* err);
+std::vector<std::string> consoleMenuLines();
 // A "pad" or "key" line run at once on the calling thread (any): false for any other line. TEXT the answer, OK false
 // for an error. The pipe uses it so those two answer while scripts are held (the pause menu).
 bool consolePress(const std::string& line, std::string* text, bool* ok);
@@ -173,16 +188,31 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
                      P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
-                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_COUNT };
+                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
+                     P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
+                     P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
+                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
     int matches;  // in the image's executable sections (at most 16 counted)
 };
+void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed for the game each frame
+void timecycleVarsDrop();  // on reload
+void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
+int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
+void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
+void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
+void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
+bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
 const PatternResult& pattern(EnginePattern p);
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
+std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"
+void inputClaimsDrop(HMODULE module);     // keyclaims.cpp: a plugin's key claims, on reload
+// gamefields.cpp: for selftest, one field decoded against the running image (no cache)
+bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8_t** lookup, const char** why);
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
 uint64_t vhScriptProgram();  // the calling script program, or 0

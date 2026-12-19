@@ -1,0 +1,25 @@
+W4 (shops' item lists), self-test parts shop, shopkeep and shopreload under larp, 2026-12-18
+
+Live runs on this build (homePC jobs w4-b8c7711 at b8c7711 and w4-13d61e9 at 13d61e9), started fresh, nothing saved.
+shopItems, shopItemAdd and shopItemRemove change the gun counter's list (shop 0x15812A9B of catalog_shop_sp) in the item
+database's loaded catalogue, and each check asks the game's own answer to whether a shop offers an item,
+_0xD790C2F4B1F419C5(item, shop, 0, category, 0). Part shop adds 0xF591E1D5 (sold by the second gun list 0xE7D23526, not
+by the counter) under the counter's category 0x11A918CA, removes 0x01B42DD9, then undoes both. Part shopkeep adds the
+item and leaves it; the run script reloads the plugins before part shopreload, which checks the counter's list is the
+game's again. Every check is strict; nothing is pictured (the game's answer is the check).
+
+Earlier: try 1 (w4-094c22e) read the loaded catalogue (27 shop records, the counter's 91 (item, category) pairs);
+try 2 (w4-e9a175d) swapped the counter's list by hand and back. Notes in the roadmap's work/w4-notes.md.
+
+== Part shop (w4-b8c7711)
+[14:25:45.871] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[14:25:47.374] selftest PASS [strict]: W4: shopItems reads the gun counter's list (the gun counter's list: 91 pairs; getHookFeature 1)
+[14:25:47.578] selftest PASS [strict]: W4: an added item is offered at the gun counter and a removed one is not (before: F591E1D5 0, 01B42DD9 1; add 1, remove 1; after: F591E1D5 1, 01B42DD9 0, 91 pairs)
+[14:25:47.744] selftest PASS [strict]: W4: undone, the counter offers what it did before (undone: F591E1D5 0, 01B42DD9 1, 91 pairs)
+[14:25:47.744] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev b8c7711; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== Parts shopkeep and shopreload (w4-13d61e9)
+[14:29:35.942] selftest PASS [strict]: W4: the added item is offered at the gun counter (left there for the reload) (add 1; offered 1; 92 pairs)
+[14:29:35.942] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 13d61e9; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[14:29:38.365] selftest PASS [strict]: W4: after a reload the added item is gone from the gun counter, and its own items are there (after the reload: F591E1D5 offered 0, 01B42DD9 1; 91 pairs)
+[14:29:38.365] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 13d61e9; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

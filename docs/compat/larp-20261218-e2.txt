@@ -1,0 +1,17 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game on ViceHook dev a9ea055 with ViceJS.asi from branch e2 (049b3e6). Row E2: JavaScript scripts on QuickJS.
+mods\js\: spawn-car.js (tsc's build of examples/js/spawn-car.ts) and bad.js (a syntax error on line 3).
+Console 'key F7' at 16:07:04 (spawn-car's key); bad.js fixed on disk at 16:07:22 while the game ran; then 'reload' at 16:07:27.
+
+== ViceHook.log
+[16:05:56.274] ViceHook 0.18.0 (dev a9ea055-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[16:06:49.035] plugin ViceJS.asi loaded
+[16:06:49.088] ViceJS: bad.js: not started: SyntaxError: unexpected token in expression: ';' at bad.js:3:9
+[16:06:49.104] ViceJS: spawn-car.js: started
+[16:07:04.457] ViceJS: spawn-car.js: a banshee at -8.8 -933.2 194.0, it exists: true
+[16:07:22.489] ViceJS: bad.js: bad.js fixed and running, a + b = 3
+[16:07:22.489] ViceJS: bad.js: started
+[16:07:27.856] ViceJS: scripts stopped
+[16:07:27.974] plugin ViceJS.asi loaded
+[16:07:27.995] ViceJS: bad.js: bad.js fixed and running, a + b = 3
+[16:07:27.995] ViceJS: bad.js: started
+[16:07:27.996] ViceJS: spawn-car.js: started

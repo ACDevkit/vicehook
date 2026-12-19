@@ -102,15 +102,34 @@ void scanInteriors() {
         g_interiors.push_back({static_cast<int>(i << 8 | (word >> 24 & 0x7F)), vec(at[0], at[1], at[2]), key});
     }
 }
-// Into an interior: held in memory until it is ready (up to 5 s), then at its position, 1 m up.
+// Into an interior: held in memory until it is ready, then at its position, 1 m up, held still until the collision
+// around it has loaded. An interior 93 m up (0x0493F7588B5ED292 at -457 -876, an M29 run, 2026-12-17) let the player
+// fall to death before its floor came. A player who still falls goes back where they were.
 bool goIntoInterior(const FoundInterior& in) {
     rememberSpot();
+    const Vector3 from = g_undo.back(), at = vec(in.at.x, in.at.y, in.at.z + 1.f);
     INTERIOR::PIN_INTERIOR_IN_MEMORY(in.id);
-    teleport(mover(), vec(in.at.x, in.at.y, in.at.z + 1.f));
+    teleport(mover(), at);
+    ENTITY::FREEZE_ENTITY_POSITION(mover(), TRUE);
     // a far interior can take more than 5 s to stream in (int_con_1_gfa in an M29 run, 2026-12-17)
     for (ULONGLONG end = GetTickCount64() + 15000; !INTERIOR::IS_INTERIOR_READY(in.id) && GetTickCount64() < end;) WAIT(0);
-    teleport(mover(), vec(in.at.x, in.at.y, in.at.z + 1.f));
+    teleport(mover(), at);
+    for (ULONGLONG end = GetTickCount64() + 10000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && GetTickCount64() < end; WAIT(0))
+        STREAMING::REQUEST_COLLISION_AT_COORD(at);
     INTERIOR::UNPIN_INTERIOR(in.id);
+    ENTITY::FREEZE_ENTITY_POSITION(mover(), FALSE);
+    // Only a real drop counts: the player starts 1 m up, and that short drop alone read as falling (interior 528641
+    // sent back from its floor in two M29 boots, 2026-12-18). With no floor, 1.5 s of falling is about 11 m.
+    float z = at.z;
+    for (ULONGLONG end = GetTickCount64() + 1500; z >= at.z - 4.f && GetTickCount64() < end; WAIT(0))
+        z = ENTITY::GET_ENTITY_COORDS(mover(), FALSE).z;
+    if (z < at.z - 4.f) {
+        char l[180];
+        snprintf(l, sizeof(l), "ViceMenu: no floor under interior %d at %.0f %.0f %.0f (fell to z %.0f): back where the player was", in.id, at.x, at.y, at.z, z);
+        logLine(l);
+        teleport(mover(), from);
+        return false;
+    }
     return INTERIOR::IS_INTERIOR_READY(in.id) != FALSE;
 }
 // The kind of an interior: the three letters before its number (nm04_clt_3_gf: clt, clothes). Kinds with no plain

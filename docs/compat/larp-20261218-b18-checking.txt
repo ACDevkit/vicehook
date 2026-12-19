@@ -1,0 +1,26 @@
+B18: moneyAdd into BuckMe checking, ViceHookTest part helpers, one live larp game, 2026-12-18. ViceHook built from the tree of 27fef5d (the build stamps 2c4503b-dirty: it was built before the commit). The save is a copy of one of our own saves where BuckMe checking is open ($2300); rt.ps1's usual save hasn't opened the account yet, so there the check is accepted as a refusal.
+
+[14:53:47.544] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $6319 (the cash item $6319), stash $20000, checking $2300, savings $0)
+[14:53:47.612] selftest PASS [strict]: B18: giveItem gives an item by its key (item 0x63701876: giveItem 1, HAS_PED_GOT_WEAPON 1)
+[14:53:48.145] selftest INFO: B18: a give of cash (giveItem(currency_cash, 100) 1: wallet $6319 -> $6319)
+[14:53:48.153] moneyAdd: $250 into the wallet, transaction 851968
+[14:53:48.243] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $6319 -> $6569)
+[14:53:48.251] moneyAdd: $250 out of the wallet, transaction 917504
+[14:53:48.310] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6569 -> $6319)
+[14:53:48.319] moneyAdd: $100 into bucket 0xA1768710, transaction 983040
+[14:53:48.379] selftest PASS [strict]: B18: moneyAdd deposits $100 into the stash (moneyAdd 1: the stash $20000 -> $20100; wallet $6319)
+[14:53:48.390] award grant: award 0x42B5AA6A (1 attributes) into inventory 3221225474: transaction 0x00100000
+[14:53:48.390] moneyAdd: $100 into BuckMe checking, transaction 1048576
+[14:53:48.477] selftest PASS [strict]: B18: moneyAdd puts $100 into BuckMe checking (moneyAdd 1: checking $2300 -> $2400)
+[14:53:48.477] moneyAdd: taking out of the stash or a bank account is not done yet
+[14:53:48.477] moneyAdd: taking out of the stash or a bank account is not done yet
+[14:53:48.477] moneyAdd: deposits into Family Savings are not done yet
+[14:53:48.477] moneyAdd: taking out of the stash or a bank account is not done yet
+[14:53:48.976] selftest PASS [strict]: B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves (refused 1: the stash $20100 -> $20100, checking $2400 -> $2400, savings $0 -> $0)
+[14:53:49.512] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[14:53:53.210] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0x00270042, the ped's 0x00280044; mine on the ped 1, theirs on me 1, mine back 1)
+[14:53:53.649] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[14:53:57.273] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 280 -> 281 (player 1, new 1, not a live ped 0); vehicles 374 -> 374 (new 1, bad 0); objects 12 -> 13 (new 1, bad 0); pickups 0)
+[14:53:59.054] selftest INFO: B5: the dropped weapon (MAKE_PED_DROP_WEAPON dropped from slot 0 an entity that exists 1, an object 1, a pickup object 0, a pickup 0, in worldGetAll's objects 1, in its pickups 0; pickups 0 -> 0)
+[14:54:02.046] selftest FAIL [strict]: B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows (0 pickups before, 0 after the drop, 0 after the ped died, 0 not known to DOES_PICKUP_EXIST)
+[14:54:02.046] selftest: done (part): 11 PASS (0 accepted), 1 FAIL; ViceHook 0.18.0 dev 2c4503b-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

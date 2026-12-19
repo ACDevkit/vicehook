@@ -1,0 +1,52 @@
+L2's HUD choices (hudPromptFor and vh.hud.choices), self-test part lua at 5457e94 under larp, 2026-12-18
+
+The same run as larp-20261218-l1-lua.txt, at 5457e94: a fresh boot on the second test PC (rt.ps1 -NoMenu -Word lua),
+ViceHook built there from 5457e94, with ViceHook.dll, ViceHookTest.asi, ViceLua.asi, Kerosene 0.13.1-alpha (the same
+files as before) and no ViceMenu.asi, and the Lua mods tests/luamods/vh-luatest and examples/clock-hud. One new check:
+vh.hud.choices puts up a game prompt on each of A, B, X and Y. The test can't press a button in the game, so it checks
+that all four prompts are made and that nothing is chosen yet. The overlay picture doesn't show the game's own prompts.
+Every check is strict. One run.
+
+== Self-test lines
+[03:10:21.066] plugin Kerosene.asi loaded
+[03:10:21.155] plugin ViceLua.asi loaded
+[03:11:02.227] [Kerosene] v0.13.1-alpha ready (game 1794606036, ViceHook 000F00, larp (CNF)): F4 opens the menu
+[03:11:02.324] selftest: waiting for the player ped
+[03:11:02.324] selftest: player ped found, checking in 15 s
+[03:11:02.324] selftest: the start: 12:00, weather sunny
+[03:11:02.339] ViceLua: Lua mods: 3 of 3 running
+[03:11:02.339] ViceLua: Lua mods: 3 of 3 running
+[03:11:17.316] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[03:11:17.316] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[03:11:17.888] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 296)
+[03:11:17.889] selftest PASS [strict]: lua: vh.platform (windows)
+[03:11:17.889] selftest PASS [strict]: lua: vh.screen gives the game window's size (1008x537)
+[03:11:17.889] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[03:11:17.889] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[03:11:17.889] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[03:11:17.889] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[03:11:17.889] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[03:11:17.889] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[03:11:17.889] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[03:11:17.889] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[03:11:17.889] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[03:11:17.889] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (12 checks reported)
+[03:11:19.422] selftest: picture lua-draw overlay
+[03:11:21.239] ViceLua: Lua mod vh-luatest reloaded after its files changed
+[03:11:21.291] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+[03:11:21.291] selftest: done (part): 16 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 5457e94; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck.txt
+shot PASS lua-draw: vh.draw.clip: green inside the box (100.0% within 30 of #00FF00)
+shot PASS lua-draw: vh.draw.clip: nothing left of the box (0.0% drawn)
+shot PASS lua-draw: vh.draw.clip: nothing under the box (0.0% drawn)
+shot PASS lua-draw: vh.draw.outline: the top edge (100.0% within 30 of #FFFF00)
+shot PASS lua-draw: vh.draw.outline: empty inside (0.0% drawn)
+shot PASS lua-draw: vh.pixels: the red picture (100.0% within 30 of #FF0000)
+shot PASS lua-draw: vh.font: text in Arial (21.0% drawn)
+shot PASS lua-draw: vh.ui.push_color: the magenta label (1.4% within 30 of #FF00FF)
+shot PASS lua-draw: vh.ui.same_line: the right button beside the left (100.0% drawn)
+shot PASS lua-draw: clock-hud's clock, top right (2.5% drawn)
+
+== Build
+commit 5457e94; ViceHook.dll C707BA6526DD6F89; ViceHookTest.asi 74111C4B9025E376

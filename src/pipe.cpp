@@ -8,6 +8,8 @@
 
 #include <sddl.h>
 
+#include <algorithm>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -74,7 +76,16 @@ DWORD WINAPI serve(void*) {
                     } else {
                         std::unique_lock<std::mutex> lock(g_lock);
                         g_queue.push_back(&r);
-                        g_doneCv.wait(lock, [&] { return r.done || g_stop.load(); });
+                        // The pause menu holds the scripts: a line no script took within 10 s is taken back unrun, so
+                        // one native sent then doesn't block the pipe for the "pad" press that would close the menu
+                        if (!g_doneCv.wait_for(lock, std::chrono::seconds(10), [&] { return r.done || g_stop.load(); })) {
+                            auto it = std::find(g_queue.begin(), g_queue.end(), &r);
+                            if (it != g_queue.end()) {
+                                g_queue.erase(it);
+                                r.reply = "{\"ok\":false,\"lines\":[\"not run: no script ran it within 10 s (the pause menu holds them)\"]}";
+                                vhLog("pipe: %s: not run, no script tick within 10 s", r.line.c_str());
+                            } else g_doneCv.wait(lock, [&] { return r.done || g_stop.load(); });  // running now: it ends
+                        }
                     }
                     r.reply += "\n";
                     DWORD w;

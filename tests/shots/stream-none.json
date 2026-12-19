@@ -1,0 +1,6 @@
+{
+ "kind": "window",
+ "regions": [
+  {"name": "the scene before the camera", "box": [0, 0, 1, 1], "expect": "drawn"}
+ ]
+}

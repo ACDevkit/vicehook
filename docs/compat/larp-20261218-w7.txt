@@ -1,0 +1,29 @@
+W7 (streamed clip dictionaries through vicerpf_mods.dll), self-test part anim at 18bfd07 under larp, 2026-12-18
+
+A fresh boot (homePC job w7-18bfd07) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
+one loose file in mods\loose\w7\stream: the female high-heel walk's clip dictionary, its move clip changed with
+vicerpf's clip import (the left upper arm turned 1.2 rad through the clip's glTF animation), packed with
+vicerpf mod pack --loose. Nothing was rebuilt. The part plays the clip on the player and asks the game whether it
+plays. Every check is strict. The picture compare is tools/shotcheck.py against tests/shots/w7-*.json.
+
+Earlier tries (w7-9d2cffa, w7-c52ac85) added a copy of a stock dictionary under a new name, also with the name
+changed inside the file: the loader added it and the game loaded it, but its clip never played. A clip has to
+replace one of the game's dictionaries for now.
+
+== Self-test lines
+[12:49:23.621] selftest: waiting for the player ped
+[12:49:23.629] selftest: player ped found, checking in 1 s (loaded into a running world)
+[12:49:23.629] selftest: the start: 12:00, weather sunny
+[12:49:24.836] selftest PASS [strict]: W7: the loader took the loose clip dictionary in place of the game's (\gameplay@locomotion@female_generic@normal@standing@high_heel@var_01@walk@stance_neutral.zcd: replaces the game's (archive handle 0E4F0030))
+[12:49:29.564] selftest PASS [strict]: W7: the clip made by vicerpf (the walk with its left arm turned) plays on the player (dictionary 09C82186: loaded after 200 ms, clip E61DC582 playing)
+[12:49:33.421] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev 18bfd07; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/w7-*.json)
+shot PASS w7-before: the game drew the player (spread 551)
+shot PASS w7-walk: the player's pose changed (the walk with its arm turned) (26.5% differs from w7-before)
+
+== The loader (vicerpf_mods.log)
+stream: 1 loose streamed files
+stream: RegisterStreamingFile 1 found, the one-file registration 1 found
+stream mods\loose\w7\stream\gameplay@locomotion@female_generic@normal@standing@high_heel@var_01@walk@stance_neutral.zcd: type 67, hash 09C82186, key 04EED4C52C900358, handle 0000000C
+stream mods\loose\w7\stream\gameplay@locomotion@female_generic@normal@standing@high_heel@var_01@walk@stance_neutral.zcd: replaces the game's (archive handle 0E4F0030)

@@ -1,0 +1,34 @@
+L2 (Lua): vh.item_count and vh.item_award on W5, self-test part lua at 4421a49 under larp, 2026-12-18
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word lua), ViceHook built there from 4421a49. The mods folder had
+ViceHook.dll, ViceHookTest.asi, ViceLua.asi, Kerosene 0.13.1-alpha (its Kerosene folder and Kerosene.asi only, SHA-256
+checked) and no ViceMenu.asi, with tests/luamods/vh-luatest and examples/clock-hud in scripts\. New in this run: the
+test mod reads the owned starting piece 0x28B9713F and the locked piece 0xE3C07CEB with vh.item_count, grants W5's award
+0xA7328FCC with vh.item_award, waits 3 s and reads the locked piece again. The award changed only the run's copy of the
+test save; the next boot starts from the backup again. Every check is strict. One run.
+
+Self-test lines:
+[14:35:51.558] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[14:35:51.558] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[14:35:55.366] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 54)
+[14:35:55.366] selftest PASS [strict]: lua: vh.platform (windows)
+[14:35:55.366] selftest PASS [strict]: lua: vh.screen gives the game window's size (1264x681)
+[14:35:55.366] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[14:35:55.366] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[14:35:55.366] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[14:35:55.366] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[14:35:55.366] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[14:35:55.366] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[14:35:55.366] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[14:35:55.366] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[14:35:55.366] selftest PASS [strict]: lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game (id 12802; style 0x85C4987B sprite 0x8A7166BC row 0xE2C1401B size 1.00)
+[14:35:55.366] selftest PASS [strict]: lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it (owned 1, locked 0; award id 720896; locked after 3 s 1)
+[14:35:55.366] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[14:35:55.366] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (14 checks reported)
+[14:35:58.691] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+[14:35:58.691] selftest: done (part): 18 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 4421a49; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Picture: shotcheck on lua-draw, 10 PASS, 0 FAIL. Looked at: the green box, the yellow outline, the red picture and the
+vh-luatest window, on the clear overlay; Kerosene's two notices at the bottom left are outside the checked regions.
+
+Build: commit 4421a49; ViceHook.dll 661B9F76F2671D01; ViceHookTest.asi 76D8DD89F1EDA593 (homePC job l2it-4421a49).

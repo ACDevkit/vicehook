@@ -32,7 +32,7 @@ what to do after that.
    [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.
 4. Start the game and press F4 to open the menu.
 
-Kerosene doesn't run Lua mods. If you want Lua mods, pick ViceMenu (`install.bat -Menu ViceMenu`). An update of a
+Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu. An update of a
 folder that already has ViceMenu keeps ViceMenu.
 
 To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
@@ -69,7 +69,7 @@ What's in it:
 - Weapons: 117 weapons by category, saved loadouts and presets, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts, flying, auto drive, siren stages
 - Spawn: 325 vehicles, 26,566 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
-- A garage, saved positions, 149 landmarks, the map's 1,088 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
+- A garage, saved positions, 149 landmarks, the map's 1,086 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
 - Time, weather (all 167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
@@ -81,7 +81,8 @@ preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game 
 ## Lua mods
 
 Since 0.9.0 ViceMenu runs Lua 5.4 mods. Most mods don't need a compiler. A mod is a folder `scripts\<mod>\` next to
-`ViceMenu.asi` with a `main.lua` in it.
+`ViceMenu.asi` with a `main.lua` in it. Since 0.16.0 `ViceLua.asi` runs them when ViceMenu isn't there, so they also
+work with Kerosene or no menu. Their pages only show in ViceMenu ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
 
 A mod can:
 
@@ -96,14 +97,18 @@ A mod can:
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 - play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)
+- play the game's animation clips on the player or anyone, and draw with fonts and pictures of its own (0.16.0)
 
 It's sandboxed. It can't reach files outside its folder. It has no `os.execute`, and `require` only loads modules
 from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
+`install.bat -ListMods` shows the [mod list](https://projects.ethanaldrich.net/vicehook/mods/), and
+`install.bat -FromList <id>` installs one of its mods from its author's own release, after checking its SHA-256.
 A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
-`install.bat -RemoveMod <id>` removes. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
+`install.bat -RemoveMod <id>` removes. The changed game data can also be loose files, which vicerpf's mod loader reads in
+place of the game's, with nothing rebuilt. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
 Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
 save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
@@ -115,6 +120,9 @@ stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
 [examples/](examples/) has 20 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
 saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".
 [examples/position-recorder/](examples/position-recorder/) is a small one. It records your position to a file.
+
+Since 0.17.0 `ViceLuau.asi` also runs the `.luau` scripts written for VISE, unchanged: put them in `scripts\` too.
+[docs/luau.md](docs/luau.md) says what works and what doesn't yet.
 
 ## Writing plugins
 
@@ -150,8 +158,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
 SDK function. It also covers how GTA VI's script VM is different from GTA V's.
 
+Coming from VISE, ScriptHook VI or Menyoo DX12? [docs/porting/](docs/porting/) has a guide for each, with a worked
+port that CI builds: [from VISE](docs/porting/from-vise.md) (C and Luau),
+[from ScriptHook VI](docs/porting/from-scripthook-vi.md) and [from a Menyoo plugin](docs/porting/from-menyoo.md).
+
 Every export is listed in [sdk/abi/exports.txt](sdk/abi/exports.txt) with its first release. A listed export is never
-removed or changed, and CI checks that. `main.h` is plain C too, so Rust, Zig or C# bindings can read it.
+removed or changed, and CI checks that. `main.h` is plain C too: [docs/rust.md](docs/rust.md) has a Rust crate and template, and C and Zig examples.
 `getHookFeature(name)` says whether an export works in the running game, not only whether it is there. The conformance plugin checks any ViceHook.dll against that list in the game
 ([sdk/conformance/README.md](sdk/conformance/README.md)).
 

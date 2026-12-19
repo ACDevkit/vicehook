@@ -1,0 +1,117 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18 13:27, F4: one MCP client uses both servers, vicerpf's on a copy of a game archive and ViceHook's on the live game. Servers: vicerpf 0.6.0 (vicerpf main d696151, `vicerpf mcp <game copy> --out <out>`) and tools/mcp.py from vicehook main 80c68d0. The game copy is a folder with common.rpf and the game's exe (for the archive keys). The live game ran ViceHook 0.17.0 dev 0b46b67 under larp, game build 1794606036 (Xbox Series 1.0.2.1), a turn between another session's parts. The client is a stdio JSON-RPC client written for this check: for each server it sends initialize, notifications/initialized and tools/list, then tools/call, and checks each answer. It lists common.rpf, reads and extracts data/version.txt, writes a small mod (that file with one line added), checks and packs it, patches a copy of common.rpf with it, then starts a fresh vicerpf server on the patched copy and reads the line back. Then it calls ViceHook's native and log tools on the live game. vicerpf noted on stderr that the new file is 12 bytes longer, so the archive is rebuilt and needs the mod loader's signature switch. Result: 9 of 9 PASS.
+
+Offline tests in CI: vicerpf's src/mcp.rs tests writing_tools_exist_only_with_a_folder_to_write_below, an_agent_writes_below_its_folder_only and out_may_not_be_in_the_game_folder; vicehook's "mcp selftest".
+
+== The client's calls and answers
+vicerpf server {'name': 'vicerpf', 'version': '0.6.0'}, tools ['list', 'info', 'read', 'find', 'convert', 'refs', 'hash', 'extract', 'check', 'pack', 'patch']
+
+PASS vicerpf.list {"path": "common.rpf", "limit": 20} (0.0 s): 21 lines, data/ in it
+--- answer:
+common.rpf/data/tune/catchingtunables.meta  (2935 bytes)
+common.rpf/data/vehicles/distantlights.meta  (410897 bytes)
+common.rpf/changesets/ccs_core_early.meta  (694 bytes)
+common.rpf/data/interiorgroups.meta  (13677 bytes)
+common.rpf/changesets/ccs_core_binks.meta  (74268 bytes)
+common.rpf/data/graphics/graphics_definitions.meta  (121460 bytes)
+common.rpf/data/levels/americas/water/content_water.meta  (1243 bytes)
+common.rpf/data/levels/americas/water/oceansimpresets.xml  (12430 bytes)
+common.rpf/changesets/ccs_core_credits.meta  (648 bytes)
+common.rpf/changesets/ccs_core_buildingmovie_preset.meta  (549 bytes)
+common.rpf/data/tune/transportanalyseentryexittuneables.meta  (3843 bytes)
+common.rpf/data/standardposesmanager.meta  (16161 bytes)
+common.rpf/changesets/ccs_core_anim_early.meta  (7269 bytes)
+common.rpf/data/timecycle/underwater_deep.xml  (170803 bytes)
+common.rpf/changesets/ccs_core_anim_behaviors.meta  (1274 bytes)
+common.rpf/data/timecycle/w_hurricane.xml  (391626 bytes)
+common.rpf/data/cover/covergenerationtuning_default.meta  (11554 bytes)
+common.rpf/data/water/oceanwavesimparams5.meta  (747 bytes)
+common.rpf/data/levels/americas/ai/vehiclepoints/yakuruna.meta  (370 bytes)
+common.rpf/data/ai/conversationlist.meta  (70507 bytes)
+... and 398 more
+
+PASS vicerpf.read {"path": "common.rpf/data/version.txt"} (0.0 s): # Version number - the number set here will display in the game
+ | 
+ | [VERSION_NUMBER]
+ | 930.048.020-vb_sub_story
+ | 
+ | # version number for savegame files in non-final builds
+ | [SAVEGAME_VERSION_
+--- answer:
+# Version number - the number set here will display in the game
+
+
+
+[VERSION_NUMBER]
+
+930.048.020-vb_sub_story
+
+
+
+# version number for savegame files in non-final builds
+
+[SAVEGAME_VERSION_NUMBER]
+
+15
+
+
+
+# version number for Online services, has to be an int (no major/minor version, string etc)
+
+[ONLINE_SERVICE_VERSION_NUMBER]
+
+8
+
+
+
+# eof
+
+
+
+PASS vicerpf.extract {"path": "common.rpf/data/version.txt", "out": "version.txt"} (0.0 s): written, same text as read: 341 bytes written to <out>\version.txt
+--- answer:
+341 bytes written to <out>\version.txt
+
+PASS vicerpf.check {"mod": "mod"} (0.0 s): {"errors":[],"files":1,"warnings":[]}
+--- answer:
+{"errors":[],"files":1,"warnings":[]}
+
+PASS vicerpf.pack {"mod": "mod", "dest": "packed"} (0.0 s): {"to":"<out>\\packed","warnings":[],"written":["common.rpf"]}
+--- answer:
+{"to":"<out>\\packed","warnings":[],"written":["common.rpf"]}
+
+PASS vicerpf.patch {"archive": "common.rpf", "entry": "data/version.txt", "file": "version-patched.txt", "dest": "common-patched.rpf"} (0.0 s): <out>\common-patched.rpf written: data/version.txt replaced in common.rpf, read back the same
+--- answer:
+<out>\common-patched.rpf written: data/version.txt replaced in common.rpf, read back the same
+
+vicerpf(patched) server {'name': 'vicerpf', 'version': '0.6.0'}, tools ['list', 'info', 'read', 'find', 'convert', 'refs', 'hash']
+
+PASS vicerpf(patched).read {"path": "common.rpf/data/version.txt"} (0.0 s): the patched copy has the added line
+--- answer:
+# Version number - the number set here will display in the game
+
+[VERSION_NUMBER]
+930.048.020-vb_sub_story
+
+# version number for savegame files in non-final builds
+[SAVEGAME_VERSION_NUMBER]
+15
+
+# version number for Online services, has to be an int (no major/minor version, string etc)
+[ONLINE_SERVICE_VERSION_NUMBER]
+8
+
+# eof
+# patched by the F4 check
+
+
+vicehook server {'name': 'vicehook', 'version': '1'}, tools ['console', 'native', 'lua', 'log', 'menu', 'picture', 'reload', 'run_part']
+
+PASS vicehook.native {"name": "GET_ENTITY_COORDS", "args": "me false"} (0.0 s): $9 = (656.71, 375.97, 4.78)
+--- answer:
+$9 = (656.71, 375.97, 4.78)
+
+PASS vicehook.log {"lines": 3, "contains": "rpf"} (0.0 s): no line has rpf
+--- answer:
+no line has rpf
+
+f4: 9 of 9 PASS

@@ -5,9 +5,12 @@
 #define VICEHOOK_BUILDING
 #include <windows.h>
 #include <intrin.h>
+#include <psapi.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 #include "core.h"
@@ -258,30 +261,52 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
 namespace {
-BOOL give(const char* what, Ped ped, uint32_t key, uint32_t count) {
+// With ITEM, the task's reference to the item the game made (+0x28) goes there, and the give counts only when it is
+// set: a give the game turned down (an item it won't give, one the ped has already) ends with no error and it 0.
+BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amount, Entity* item = nullptr) {
     if (!key || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
     if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
     uint32_t req[12] = {};
-    req[4] = key, req[6] = count, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
+    req[4] = key, req[6] = mode, req[7] = amount, req[9] = 0xE4DF46D5;
     uint64_t cells[10] = {};
     memcpy(&cells[0], &ped, sizeof(Entity));
     memcpy(&cells[2], req, sizeof(req));
     cells[9] = token;
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
-    if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
-    vhLog("%s: gave 0x%08X x%u", what, key, count);
+    if (!finish(nativeCall()[0], item, what)) {
+        if (item) vhLog("%s: the game gave nothing for 0x%08X (it turned the give down, or the ped has it already)", what, key);
+        return FALSE;
+    }
+    vhLog("%s: gave 0x%08X (mode %u, amount %d)", what, key, mode, static_cast<int>(amount));
     return TRUE;
 }
 }  // namespace
 
-VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2); }
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2, 0xFFFFFFFF); }
 
-// The same request with a count at +0x18 (2 for a weapon is the ped's usual quantity). Since 0.14.0.
+// The same request with mode 1 (exactly this amount) at +0x18 and the count at +0x1C. Since 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
     if (count < 1 || count > 65535) return vhLog("giveItem: a count is 1 to 65535, not %d", count), FALSE;
-    return give("giveItem", ped, itemKey, static_cast<uint32_t>(count));
+    // The ped's own state decides: the game can make the item and still not leave it with the ped (seen 2026-12-18:
+    // weapons made but never held, cash that never reached the wallet). It got the item if it now has a weapon by
+    // that key it hadn't had, or the item's count went up.
+    constexpr uint64_t kHasWeapon = 0x770BD74372134FD0ull;
+    auto hasWeapon = [&] {
+        nativeInit(kHasWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(itemKey), nativePush64(0), nativePush64(0);
+        return (nativeCall()[0] & 0xFF) != 0;
+    };
+    const bool had = hasWeapon();
+    const int before = itemCount(ped, itemKey);
+    Entity item{};
+    if (!give("giveItem", ped, itemKey, 1, static_cast<uint32_t>(count), &item)) return FALSE;
+    const bool has = hasWeapon();
+    const int after = itemCount(ped, itemKey);
+    vhLog("giveItem: 0x%08X: has the weapon %d -> %d, count %d -> %d", itemKey, had, has, before, after);
+    if ((has && !had) || after > before) return TRUE;
+    vhLog("giveItem: the game made 0x%08X but the ped hasn't got it", itemKey);
+    return FALSE;
 }
 
 // ---- B18: outfits, time-cycle, money, a ped in an outfit (sdk/inc/main.h). The outfit route was seen in VISE
@@ -367,6 +392,76 @@ VH_API void timecycleClear() {
     nativeInit(kTimecycleStrength), nativePush64(f32(1.0f)), nativeCall();
 }
 
+// Single time-cycle variables (docs/PLUGINS.md). The manager (P_TC_MANAGER) keeps this frame's value of each variable
+// at +0x2480, a float by the variable's place in the table (P_TC_VARS). A set variable goes in a modifier of ViceHook's
+// own, listed for the game every frame (P_TC_PUSH) at strength 1 with both values the set one, so the game's own blend
+// gives that value (each kind ViceHook has seen: lerp, lerp by the second value, max, take, clamp; max only for values
+// of 0 and up). Its fields are those of the game's modifiers: +4 count and +8 rows (12 bytes: place, value, second
+// value), +0x48 flags, +0x50 priority, +0x54 -1 (no strength curve), +0x58 1.0.
+namespace {
+struct TcRow { int32_t place; float v1, v2; };
+constexpr int kTcMaxRows = 256;
+std::mutex g_tcLock;
+std::vector<std::pair<uint32_t, float>> g_tcSet;  // the set variables, by joaat name
+alignas(16) TcRow g_tcRows[kTcMaxRows];
+alignas(16) uint8_t g_tcMod[0x60];
+
+// The variable's place in the table, or -1. The table is read once, after the game has filled it.
+int tcPlace(uint32_t name) {
+    static std::vector<uint32_t> names;
+    if (names.empty()) {
+        const uint8_t* rows = *reinterpret_cast<uint8_t* const*>(pattern(P_TC_VARS).at);
+        for (int i = 0; rows && i < 4096 && *reinterpret_cast<const int32_t*>(rows + i * 24) == i; i++)
+            names.push_back(*reinterpret_cast<const uint32_t*>(rows + i * 24 + 4));
+    }
+    auto it = std::find(names.begin(), names.end(), name);
+    return it == names.end() ? -1 : static_cast<int>(it - names.begin());
+}
+}  // namespace
+
+VH_API BOOL timecycleVarGet(uint32_t var, float* value) {
+    if (!value) return FALSE;
+    if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER}); !off.empty()) return vhLog("timecycleVarGet: %s", off.c_str()), FALSE;
+    const int place = tcPlace(var);
+    if (place < 0) return vhLog("timecycleVarGet: no time-cycle variable 0x%08X in this game", var), FALSE;
+    *value = reinterpret_cast<const float*>(pattern(P_TC_MANAGER).at + 0x2480)[place];
+    return TRUE;
+}
+
+VH_API BOOL timecycleVarSet(uint32_t var, float value) {
+    if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}); !off.empty()) return vhLog("timecycleVarSet: %s", off.c_str()), FALSE;
+    if (tcPlace(var) < 0) return vhLog("timecycleVarSet: no time-cycle variable 0x%08X in this game", var), FALSE;
+    std::lock_guard<std::mutex> lock(g_tcLock);
+    auto it = std::find_if(g_tcSet.begin(), g_tcSet.end(), [&](auto& v) { return v.first == var; });
+    if (it != g_tcSet.end()) return it->second = value, TRUE;
+    if (g_tcSet.size() >= kTcMaxRows) return vhLog("timecycleVarSet: %d variables are set already, the most", kTcMaxRows), FALSE;
+    g_tcSet.emplace_back(var, value);
+    return TRUE;
+}
+
+VH_API void timecycleVarClear(uint32_t var) {
+    std::lock_guard<std::mutex> lock(g_tcLock);
+    if (!var) return g_tcSet.clear();
+    g_tcSet.erase(std::remove_if(g_tcSet.begin(), g_tcSet.end(), [&](auto& v) { return v.first == var; }), g_tcSet.end());
+}
+
+void timecycleVarsDrop() { timecycleVarClear(0); }
+
+// Each frame on the game's thread: the set variables listed for the game. The rows and the modifier stay where they
+// are (the game reads them later in the frame); only their values change here.
+void timecycleTick() {
+    std::lock_guard<std::mutex> lock(g_tcLock);
+    if (g_tcSet.empty() || !pattern(P_TC_PUSH).at) return;
+    int n = 0;
+    for (auto& [var, value] : g_tcSet)
+        if (int place = tcPlace(var); place >= 0) g_tcRows[n++] = {place, value, value};
+    memset(g_tcMod, 0, sizeof(g_tcMod));
+    auto put = [&](int at, auto v) { memcpy(g_tcMod + at, &v, sizeof(v)); };
+    put(0, int32_t{1}), put(4, int32_t{n}), put(8, static_cast<TcRow*>(g_tcRows)), put(0x48, uint32_t{4}), put(0x50, int32_t{13100});
+    put(0x54, int32_t{-1}), put(0x58, 1.0f);
+    reinterpret_cast<void (*)(void*, float, int)>(pattern(P_TC_PUSH).at)(g_tcMod, 1.0f, -1);
+}
+
 namespace {
 constexpr uint32_t kCurrencyCash = 0x7C407083, kPayReason = 0xBC9403C8;
 // The pay-in itself, under a guard: false when it faulted. No C++ objects here (__try).
@@ -388,12 +483,76 @@ uint8_t* localInventoryGuarded(void* fn) {
 }
 }  // namespace
 
-// A deposit into the stash or a bank account: the pay-in's own steps (its body, where the pay-in's first bytes jump),
+// A deposit into the stash (the bank's faulted in the commit step, in game 2026-12-17): the pay-in's own steps (its body, where the pay-in's first bytes jump),
 // with that bucket's definition where the pay-in passes none, as VISE's menu does for the bank (MIT; credited there to
 // ACDevkit/Kerosene). Each step is the call at its place in the body (build 1.0.2.1 game+0x2EC47E0): +0x37 open a
 // transaction, +0x80 find the slots, +0x109 make a change, +0x118 add it, +0x120 free it, +0x152 commit, +0x1B1 free
 // a grown list; the "no item" id is read at +0xD2. Returns the transaction id, NONE when none was made, or 0 when the
 // body is not as expected or a step faulted.
+// The cash stacks of one bucket of the player's inventory (the stash, BuckMe checking, Family Savings), read the way
+// the game's own quantity-in-a-bucket sum reads them (1.0.2.1 game+0xB1EF00): it asks inventory_ready(inventory+0x0C,
+// inventory+0x10), takes the bucket's definition, and gives inventory_for_each a 0x70-byte closure: its payload at +0x00
+// (16-byte aligned), the call at +0x50, copy at +0x58 (the game's copies the payload's 16 bytes) and destroy at +0x60
+// (the game's does nothing). The game's call (game+0x2ECB9F0) gets (payload, entry, variant), passes item_lookup the
+// entry's list (+0x08) and u16 count (+0x10), and adds the item's quantity (+0x18). Here the call keeps the items
+// instead, and moneyGet sums them. A bucket at $0 has no stack.
+namespace {
+struct CashStacks {
+    void* lookup;
+    uint8_t* items[8];
+    uint32_t count;
+};
+uint32_t collectCash(void* payload, const void* element, uint32_t variant) {
+    CashStacks* c = nullptr;
+    memcpy(&c, payload, sizeof(c));
+    const void* list = nullptr;
+    uint16_t n = 0;
+    memcpy(&list, static_cast<const uint8_t*>(element) + 8, sizeof(list));
+    memcpy(&n, static_cast<const uint8_t*>(element) + 0x10, sizeof(n));
+    uint8_t* it = reinterpret_cast<uint8_t* (*)(const void*, uint16_t, uint32_t, uint32_t)>(c->lookup)(list, n, 0x7C407083, variant);
+    if (it && c->count < 8 && std::find(c->items, c->items + c->count, it) == c->items + c->count) c->items[c->count++] = it;
+    return 1;
+}
+void copyClosure(void* to, const void* from) {
+    if (to) memcpy(to, from, 16);
+}
+void destroyClosure() {}
+struct alignas(16) Closure {
+    void* payload;
+    uint8_t pad[0x48];
+    void* call;
+    void* copy;
+    void* destroy;
+    uint64_t tail;
+};
+static_assert(sizeof(Closure) == 0x70, "the game's closure is 0x70 bytes");
+bool cashStacksGuarded(void* ready, void* forEach, uint8_t* inventory, const void* def, CashStacks* c) {
+    Closure k{};
+    k.payload = c, k.call = reinterpret_cast<void*>(&collectCash), k.copy = reinterpret_cast<void*>(&copyClosure);
+    k.destroy = reinterpret_cast<void*>(&destroyClosure);
+    __try {
+        uint32_t id;
+        uint64_t storage;
+        memcpy(&id, inventory + 0x0C, 4), memcpy(&storage, inventory + 0x10, 8);
+        if (!reinterpret_cast<int (*)(uint32_t, uint64_t)>(ready)(id, storage)) return false;
+        reinterpret_cast<void (*)(void*, const void*, void*)>(forEach)(inventory, def, &k);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+// The stacks' sum; -1 when reading one faulted.
+int64_t stacksSumGuarded(uint8_t* const* items, uint32_t n) {
+    __try {
+        int64_t sum = 0;
+        for (uint32_t i = 0; i < n; i++) sum += *reinterpret_cast<const int64_t*>(items[i] + 0x18);
+        return sum;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+}  // namespace
+
 static int g_depositStep;  // the step a deposit was at, for the log when it fails
 static uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t amount, uint32_t none) {
     g_depositStep = 0;
@@ -453,19 +612,54 @@ static const void* definitionGuarded(void* fn, uint32_t pathset) {
     }
 }
 
+// The buckets of the player's inventory that hold the stash and the bank accounts (VH_MONEY_STASH, _CHECKING, _SAVINGS).
+static const uint32_t kMoneyPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};
+// The cash the game holds in one of those buckets, summed over its stacks the way the game's own totals sum them (the
+// stash total game+0xB7C990, the bank total game+0xB7C940, both through game+0xB1EF00); 0 for a bucket with no stack,
+// -1 when it can't be read (a pattern not found, no inventory yet, or not ready).
+static int64_t bucketCash(int which, uint32_t* stacks = nullptr) {
+    if (!patternNeed({P_LOCAL_INVENTORY, P_ITEM_DEFINITION, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY}).empty()) return -1;
+    uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
+    const void* def = inv ? definitionGuarded(pattern(P_ITEM_DEFINITION).at, kMoneyPathset[which]) : nullptr;
+    CashStacks c{pattern(P_ITEM_LOOKUP).at};
+    if (!def || !cashStacksGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c)) return -1;
+    if (stacks) *stacks = c.count;
+    return stacksSumGuarded(c.items, c.count);
+}
+
 // Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
 // pay): the player's inventory's transaction query at +0x198, the pay-in with currency_cash and the reason VISE
 // passes; taken when the game gave it a transaction id. Seen in VISE (github.com/letilav0/VISE, MIT; core/src/cash.cpp).
 // A negative amount takes cash out through the pay-out, as the game does when it uses up an item.
+static uint32_t awardInto(const char* what, uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n);
+
 VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
+    // Changing an account's cash stacks directly left the game's stash and bank stats out of step with them (in game
+    // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17): neither is done until that is known
     if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
-    // the game's commit faulted on both bank buckets in game (2026-12-17), maybe half way: not tried until that is known
-    if (which == VH_MONEY_CHECKING || which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into the bank are not done yet", what), FALSE;
+    // Savings has only awards of fixed amounts (research 2026-12-18)
+    if (which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into Family Savings are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    // Into BuckMe checking: the game's own deposit, the checking award 0x42B5AA6A with the amount, into inventory
+    // 0xC0000002, which holds checking whoever plays (vh-reach, from the save files). In game 2026-12-18 on a copy of
+    // our save Recalibration: checking $2300 -> $2400. A save where the account isn't open yet has no checking stack:
+    // the grant then makes a transaction but nothing lands, so that is refused here.
+    if (which == VH_MONEY_CHECKING) {
+        if (!onScriptThread()) return vhLog("%s: checking is refused off the script thread", what), FALSE;
+        if (amount > 16777216) return vhLog("%s: the game's grant carries the amount as a float: up to $16,777,216 into checking at once", what), FALSE;
+        uint32_t stacks = 0;
+        if (bucketCash(VH_MONEY_CHECKING, &stacks) < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
+        if (!stacks) return vhLog("%s: BuckMe checking isn't open in this save yet (the game opens it at Buck Me, chapter 1)", what), FALSE;
+        const GrantAttr cash{0x5A4BCFC9, static_cast<float>(amount)};
+        const uint32_t tx = awardInto(what, 0xC0000002, 0x42B5AA6A, &cash, 1);
+        if (!tx) return FALSE;
+        vhLog("%s: $%lld into BuckMe checking, transaction %u", what, static_cast<long long>(amount), tx);
+        return TRUE;
+    }
     std::string off = amount > 0 ? patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY})
                                  : patternNeed({P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     if (!off.empty()) return vhLog("%s: money is %s", what, off.c_str()), FALSE;
@@ -477,18 +671,17 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
     uint32_t tx = none;
     if (which != VH_MONEY_WALLET) {
-        static const uint32_t kPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};  // stash, checking, savings
         if (!pattern(P_ITEM_DEFINITION).at) return vhLog("%s: the stash and bank are %s", what, patternNeed({P_ITEM_DEFINITION}).c_str()), FALSE;
-        const void* def = definitionGuarded(pattern(P_ITEM_DEFINITION).at, kPathset[which]);
-        if (!def) return vhLog("%s: no bucket 0x%08X in this game", what, kPathset[which]), FALSE;
+        const void* def = definitionGuarded(pattern(P_ITEM_DEFINITION).at, kMoneyPathset[which]);
+        if (!def) return vhLog("%s: no bucket 0x%08X in this game", what, kMoneyPathset[which]), FALSE;
         tx = depositGuarded(pattern(P_PAY_CREDIT).at, def, query, amount, none);
         if (!tx) {
             static const char* const kStep[] = {"its body is not as expected", "opening the transaction faulted", "finding the slots faulted",
                                                 "making a change faulted", "committing faulted"};
-            return vhLog("%s: a deposit into bucket 0x%08X: %s", what, kPathset[which], kStep[g_depositStep]), FALSE;
+            return vhLog("%s: a deposit into bucket 0x%08X: %s", what, kMoneyPathset[which], kStep[g_depositStep]), FALSE;
         }
-        if (tx == none) return vhLog("%s: the game made no transaction for $%lld into bucket 0x%08X", what, static_cast<long long>(amount), kPathset[which]), FALSE;
-        vhLog("%s: $%lld into bucket 0x%08X, transaction %u", what, static_cast<long long>(amount), kPathset[which], tx);
+        if (tx == none) return vhLog("%s: the game made no transaction for $%lld into bucket 0x%08X", what, static_cast<long long>(amount), kMoneyPathset[which]), FALSE;
+        vhLog("%s: $%lld into bucket 0x%08X, transaction %u", what, static_cast<long long>(amount), kMoneyPathset[which], tx);
         return TRUE;
     }
     if (amount < 0 && moneyGet(VH_MONEY_WALLET) < -amount)
@@ -864,8 +1057,9 @@ bool promptTextGuarded(const ObjectiveFns& o, int32_t handle, const char* text) 
 }
 }  // namespace
 
-VH_API int hudPrompt(const char* text) {
-    const char* what = "hudPrompt";
+VH_API int hudPromptFor(const char* text, uint32_t controlAction) {
+    const char* what = "hudPromptFor";
+    if (!controlAction) return vhLog("%s: a control action's hash, not 0", what), 0;
     if (!text || !*text || !textOk(text, 255)) return vhLog("%s: a text of 1 to 255 bytes, no control characters", what), 0;
     ObjectiveFns o;
     if (!objectiveReady(&o, what)) return 0;
@@ -874,12 +1068,13 @@ VH_API int hudPrompt(const char* text) {
     const int32_t h = static_cast<int32_t>(callNative(kPromptBegin, {}));
     if (!h) return vhLog("%s: the game gave no prompt", what), 0;
     callNative(kPromptType, {static_cast<uint32_t>(h), 7}), callNative(kPromptType, {static_cast<uint32_t>(h), 17});
-    callNative(kPromptAction, {static_cast<uint32_t>(h), 0x5181713D});  // INPUT_CONTEXT_A
+    callNative(kPromptAction, {static_cast<uint32_t>(h), controlAction});
     callNative(kPromptMode, {static_cast<uint32_t>(h), 0});
     if (!promptTextGuarded(o, h, text)) vhLog("%s: the label could not be set", what);
     callNative(kPromptEnd, {static_cast<uint32_t>(h)});
     return h;
 }
+VH_API int hudPrompt(const char* text) { return hudPromptFor(text, 0x5181713D); }  // INPUT_CONTEXT_A
 VH_API BOOL hudPromptPressed(int handle) { return (callNative(kPromptPressed, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
 VH_API BOOL hudPromptShown(int handle) { return (callNative(kPromptValid, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
 VH_API void hudPromptDelete(int handle) { callNative(kPromptDelete, {static_cast<uint32_t>(handle)}); }
@@ -916,9 +1111,14 @@ VH_API int hudObjectiveGet(char* out, int cap) {
     return objectiveReadGuarded(f, out, cap);
 }
 
-// Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash;
-// the stash and the bank accounts are read from the stats the game keeps of them (a stat id is the stat's hash and the
-// character's scope: Jason 25350e5c, Lucia b3634b85), as ViceMenu's player page has read them since M15.
+int checkingStacks() {
+    uint32_t stacks = 0;
+    return knownBuild() && onScriptThread() && bucketCash(VH_MONEY_CHECKING, &stacks) >= 0 ? static_cast<int>(stacks) : -1;
+}
+
+// Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash; the
+// stash and the bank accounts are the cash stacks of their buckets (bucketCash), else, when those can't be read, the
+// stats the game keeps of them (a stat id is the stat's hash and the character's scope: Jason 25350e5c, Lucia b3634b85).
 VH_API int64_t moneyGet(int which) {
     if (!knownBuild()) return -1;
     if (which == VH_MONEY_WALLET) {
@@ -932,10 +1132,59 @@ VH_API int64_t moneyGet(int which) {
     }
     static const uint32_t kStat[][2] = {{0, 0}, {0xb2b08393, 0x25350e5c}, {0xf910bc27, 0xb3634b85}, {0x76ec53b8, 0xb3634b85}};
     if (which < VH_MONEY_STASH || which > VH_MONEY_SAVINGS) return -1;
+    if (const int64_t cash = bucketCash(which); cash >= 0) return cash;
     alignas(16) uint64_t id[4] = {kStat[which][0], kStat[which][1]};
     alignas(16) int64_t got[2] = {};
     nativeInit(kStatGetInt), nativePush64(reinterpret_cast<uint64_t>(id)), nativePush64(reinterpret_cast<uint64_t>(got));
     return (nativeCall()[0] & 0xFF) ? static_cast<int32_t>(got[0]) : -1;
+}
+
+// How many of an item the ped's inventory holds, as moneyGet reads the wallet: the inventory of the ped, then the
+// count of the item by the joaat of its name. A clothing piece the player owns (in the wardrobe) counts 1 or more.
+// AWARD into INVENTORY through the game's own grant (flow.cpp grantAward), after the checks the scripts' grant method
+// runs first, each of which makes it give up (08d17348 f_695540): the inventory is ready, the award is open to it, and
+// not given already. Its transaction id, or 0 with the reason in the log under WHAT. Script thread, a known build.
+static uint32_t awardInto(const char* what, uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n) {
+    if (!pattern(P_NO_TRANSACTION).at) return vhLog("%s: %s", what, patternNeed({P_NO_TRANSACTION}).c_str()), 0;
+    uint32_t none = 0;  // the game's "no transaction" value: a refused grant can come back as that, not 0
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+    auto ask = [](uint64_t native, std::initializer_list<uint64_t> args) {
+        nativeInit(native);
+        for (uint64_t a : args) nativePush64(a);
+        return static_cast<uint32_t>(nativeCall()[0]) & 0xFF;
+    };
+    const uint32_t ready = ask(0x966C9177B27F5C85ull, {inventory}), gate = ask(0xDFD713058BEEB473ull, {inventory}),
+                   priority = gate ? ask(0xB3F7481910DAB0E5ull, {award, 0}) : 1, closed = ask(0x3E2BAA92DAD86190ull, {award, 0}),
+                   given = ask(0x97EF00AE2929FDB1ull, {inventory, award});
+    if (!ready || !priority || closed || given)
+        return vhLog("%s: the game's own checks refuse award 0x%08X now (inventory %u ready %u, gate %u priority %u, closed %u, "
+                     "already given %u)", what, award, inventory, ready, gate, priority, closed, given), 0;
+    std::string why;
+    const uint32_t tx = grantAward(inventory, award, attrs, n, why);
+    if (!tx) return vhLog("%s: award 0x%08X: %s", what, award, why.c_str()), 0;
+    if (tx == none) return vhLog("%s: the game made no transaction for award 0x%08X", what, award), 0;
+    return tx;
+}
+
+// An award into the player's inventory (awardInto). An award's item list is how the game gives clothing (vh-reach):
+// 0xA7328FCC gives 14 pieces, among them 0xE3C07CEB (in game 2026-12-18).
+VH_API uint32_t itemAwardGrant(uint32_t award) {
+    if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
+    if (!award) return vhLog("itemAwardGrant: no award"), 0;
+    if (!knownBuild()) return vhLog("itemAwardGrant: off on a game build ViceHook doesn't know"), 0;
+    nativeInit(kPlayerPedId);
+    const uint64_t* p = nativeCall();
+    const uint64_t me[2] = {p[0], p[1]};
+    nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+    return awardInto("itemAwardGrant", static_cast<uint32_t>(nativeCall()[0]), award, nullptr, 0);
+}
+
+VH_API int itemCount(Ped ped, uint32_t itemKey) {
+    if (!knownBuild() || !itemKey || !ped.valid() || !onScriptThread()) return -1;
+    nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
+    const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    nativeInit(kItemCountById), nativePush64(inv), nativePush64(itemKey), nativePush64(1);
+    return static_cast<int32_t>(nativeCall()[0]);
 }
 
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
@@ -951,7 +1200,8 @@ constexpr uint64_t kBlipAddForCoords = 0x09692FFDAAB262ACull, kSetBlipCoords = 0
 constexpr uint32_t kStyleWaypoint = VH_MARKER_WAYPOINT;
 struct Marker {
     int id;
-    Entity on;  // valid: the marker follows this entity
+    Entity on;          // valid: the marker follows this entity
+    uint32_t modifier;  // the colour's blip modifier mapMarkerColour put on, 0 for none
 };
 std::vector<Marker> g_markers;  // script thread: the markers mapMarkerAdd* made and the game still has
 
@@ -1040,11 +1290,24 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
     nativeCall();
     return TRUE;
 }
+// The colour goes on as one of the game's blip modifiers (blip_data.zmt: each VH_MARKER_COLOUR_* only sets a colour
+// from the UI colour table). BLIP_ADD_MODIFIER finds the blip by its id in the game's own blip list, as
+// SET_BLIP_SPRITE does; the colour native the game also has (0xB8122E322D15FD34) looks the id up among the calling
+// script's resources and colours only a blip that has another object behind it, which a marker hasn't.
 VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
-    if (!scriptCanCall() || markerFind(id) == g_markers.end()) return FALSE;
-    nativeInit(0xB8122E322D15FD34ull);  // _BLIP_OVERRIDE_COLOUR: id, on, the COLOR_* name's joaat
-    nativePush64(static_cast<uint32_t>(id)), nativePush64(colour ? 1 : 0), nativePush64(colour);
-    return (nativeCall()[0] & 0xFF) ? TRUE : FALSE;
+    if (!scriptCanCall()) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
+    auto modifier = [id](uint64_t native, uint32_t hash) {  // BLIP_ADD_MODIFIER / BLIP_REMOVE_MODIFIER: id, modifier
+        nativeInit(native);
+        nativePush64(static_cast<uint32_t>(id)), nativePush64(hash);
+        return (nativeCall()[0] & 0xFF) != 0;
+    };
+    if (it->modifier) modifier(0xC2873E904FA62842ull, it->modifier), it->modifier = 0;
+    if (!colour) return TRUE;
+    if (!modifier(0x40E921D099D2C9B5ull, colour)) return vhLog("mapMarkerColour: the game took no modifier 0x%08X", colour), FALSE;
+    it->modifier = colour;
+    return TRUE;
 }
 VH_API BOOL mapMarkerScale(int id, float scale) {
     if (!scriptCanCall() || !(scale > 0) || scale > 10 || markerFind(id) == g_markers.end()) return FALSE;
@@ -1098,4 +1361,125 @@ void mapMarkersDrop() {
     for (const Marker& m : g_markers) kept += !markerGone(m.id);
     if (kept) vhLog("map markers: the game kept %d of %zu on the reload", kept, g_markers.size());
     g_markers.clear();
+}
+
+// Shops' item lists (docs/PLUGINS.md). The item database keeps catalog_shop_sp loaded behind P_SHOP_CATALOG: at +0x20 a
+// sorted array of 24-byte records, one per shop (u32 shop key at +0, a list of 8-byte (item, category) pairs at +8, its
+// u16 count at +0x10), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
+// (_0xD790C2F4B1F419C5). A changed shop gets a list of ViceHook's own; the game's own stays untouched, and goes back on
+// reload.
+namespace {
+// committed, readable memory for N bytes at P (the catalogue is the game's heap; a wrong pointer is not followed)
+bool shopReadable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi;
+    for (const uint8_t* q = static_cast<const uint8_t*>(p); p && q < static_cast<const uint8_t*>(p) + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
+        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+    return p != nullptr;
+}
+struct ShopList { uint8_t* record; uint32_t* gameList; uint16_t gameCount; std::vector<uint32_t> pairs; };
+std::vector<ShopList> g_shops;
+uint8_t* shopRecord(uint32_t shop) {
+    if (!pattern(P_SHOP_CATALOG).at) return nullptr;
+    uint8_t* mgr = *reinterpret_cast<uint8_t**>(pattern(P_SHOP_CATALOG).at);
+    if (!mgr || !shopReadable(mgr + 0x20, 0x10)) return nullptr;
+    uint8_t* recs = *reinterpret_cast<uint8_t**>(mgr + 0x20);
+    const int n = *reinterpret_cast<uint16_t*>(mgr + 0x28);
+    if (!recs || !shopReadable(recs, n * 24ull)) return nullptr;
+    for (int i = 0; i < n; i++)
+        if (*reinterpret_cast<uint32_t*>(recs + i * 24) == shop) return recs + i * 24;
+    return nullptr;
+}
+// The shop's list as ViceHook keeps it: made from the game's on the first change.
+ShopList* shopList(uint32_t shop, const char* what) {
+    uint8_t* rec = shopRecord(shop);
+    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), nullptr;
+    for (ShopList& s : g_shops)
+        if (s.record == rec) return &s;
+    uint32_t* list = *reinterpret_cast<uint32_t**>(rec + 8);
+    const uint16_t count = *reinterpret_cast<uint16_t*>(rec + 0x10);
+    if (count && !shopReadable(list, count * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
+    g_shops.push_back({rec, list, count, std::vector<uint32_t>(list, list + count * 2)});
+    return &g_shops.back();
+}
+void shopPublish(ShopList& s) {
+    *reinterpret_cast<uint32_t**>(s.record + 8) = s.pairs.data();
+    *reinterpret_cast<uint16_t*>(s.record + 0x10) = static_cast<uint16_t>(s.pairs.size() / 2);
+}
+}  // namespace
+
+VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) {
+    if (!onScriptThread()) return vhLog("shopItemAdd: refused off the script thread"), FALSE;
+    if (!item || !category) return vhLog("shopItemAdd: no item or category"), FALSE;
+    ShopList* s = shopList(shop, "shopItemAdd");
+    if (!s) return FALSE;
+    for (size_t i = 0; i < s->pairs.size(); i += 2)
+        if (s->pairs[i] == item && s->pairs[i + 1] == category) return TRUE;
+    if (s->pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
+    s->pairs.push_back(item), s->pairs.push_back(category);
+    shopPublish(*s);
+    return TRUE;
+}
+
+VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) {
+    if (!onScriptThread()) return vhLog("shopItemRemove: refused off the script thread"), FALSE;
+    ShopList* s = shopList(shop, "shopItemRemove");
+    if (!s) return FALSE;
+    bool found = false;
+    for (size_t i = 0; i < s->pairs.size();)
+        if (s->pairs[i] == item && (!category || s->pairs[i + 1] == category))
+            s->pairs.erase(s->pairs.begin() + i, s->pairs.begin() + i + 2), found = true;
+        else
+            i += 2;
+    if (found) shopPublish(*s);
+    return found ? TRUE : FALSE;
+}
+
+VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) {
+    if (!onScriptThread()) return vhLog("shopItems: refused off the script thread"), -1;
+    const uint8_t* rec = shopRecord(shop);
+    if (!rec) return -1;
+    const uint32_t* list = *reinterpret_cast<uint32_t* const*>(rec + 8);
+    const int n = *reinterpret_cast<const uint16_t*>(rec + 0x10);
+    if (n && !shopReadable(list, n * 8ull)) return -1;
+    for (int i = 0; out && i < n && i < cap; i++) out[i * 2] = list[i * 2], out[i * 2 + 1] = list[i * 2 + 1];
+    return n;
+}
+
+void shopItemsDrop() {
+    for (ShopList& s : g_shops) {
+        *reinterpret_cast<uint32_t**>(s.record + 8) = s.gameList;
+        *reinterpret_cast<uint16_t*>(s.record + 0x10) = s.gameCount;
+    }
+    g_shops.clear();
+}
+
+// The loose streamed files the game registered through vicerpf_mods.dll (vicerpf-modloader 0.2.2 or newer: its export
+// vicerpf_stream_files, README "For plugins"), its records copied as VhStreamFile, which has the loader's layout.
+static_assert(sizeof(VhStreamFile) == 280, "VhStreamFile must have vicerpf_mods.dll's 280-byte layout");
+VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) {
+    // the loader by its export, whatever its file is named (a renamed copy, a test kit's vicerpf_mods-<commit>.dll)
+    using List = uint32_t (*)(VhStreamFile*, uint32_t);
+    static std::atomic<List> s_list{nullptr};
+    List list = s_list.load();
+    if (!list) {
+        std::vector<HMODULE> mods(1024);
+        DWORD need = 0;
+        if (EnumProcessModules(GetCurrentProcess(), mods.data(), 1024 * sizeof(HMODULE), &need))
+            for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024) && !list; i++)
+                list = reinterpret_cast<List>(GetProcAddress(mods[i], "vicerpf_stream_files"));
+        if (!list) return -1;  // no loader, or one older than the export
+        s_list = list;
+    }
+    const uint32_t n = list(nullptr, 0);
+    if (!n) return 0;
+    std::vector<VhStreamFile> all(n + 16);  // room for files registered meanwhile
+    const uint32_t got = std::min<uint32_t>(list(all.data(), static_cast<uint32_t>(all.size())), static_cast<uint32_t>(all.size()));
+    int found = 0;
+    for (uint32_t i = 0; i < got; i++) {
+        if (type && all[i].type != type) continue;
+        all[i].name[255] = 0;
+        if (out && found < cap) out[found] = all[i];
+        found++;
+    }
+    return found;
 }

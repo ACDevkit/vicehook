@@ -153,6 +153,9 @@ def check(header_text, rows, dll=None):
     problems = []
     decls = declarations(header_text)
     listed = {n for n, _, _ in rows}
+    names = [n for n, _, _ in rows]
+    for name in sorted({n for n in names if names.count(n) > 1}):
+        problems.append(f'{name} is listed {names.count(name)} times (a merge kept both lines?): run python tools/abi.py write')
     for name, since, decl in rows:
         if name not in decls:
             problems.append(f'{name} (since {since}) is listed but no longer in main.h: an export is never removed')
@@ -190,6 +193,7 @@ def main(argv):
                  ('an export marked VH_DEPRECATED passes', retired != text and not check(retired, rows)),
                  ('a changed declaration fails', bool(check(changed, rows))),
                  ('an export main.h has but the list lacks fails', bool(check(text, rows[1:]))),
+                 ('an export listed twice fails', bool(check(text, rows + rows[:1]))),
                  ('the list as it is passes', ok)]
         ntext, nlisted = open(NATIVES_H, encoding='utf-8').read(), read_natives()
         first = next(iter(nlisted)).split('::')[1]

@@ -1,0 +1,37 @@
+W10 (map files through vicerpf_mods.dll), self-test part map at cf0553a under larp, 2026-12-18
+
+A fresh boot (homePC job w10-cf0553a) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
+one loose file in mods\loose\w10\stream: ky_40_hd_8_60_90.zmap, a map file of the Keys with the billboard
+prefab_am_billboard_l_10a raised 30 m in its XML, packed with vicerpf mod pack --loose. Nothing was rebuilt. The part
+takes the player to the billboard's old place (let go first, as ViceMenu's teleport does: the save starts the player
+seated in the penthouse), then probes down through the old place and through the new place 30 m up. Every check is
+strict but the pictures, which only show the scene was drawn (tools/shotcheck.py, tests/shots/map-*.json).
+
+In the pictures the billboard's frame and post hang 30 m up, and the probe stops on them there (z 46.55). At the old
+place the probe comes down from 26 m and finds nothing until z 3.90, the head of the player standing there (root at
+2.74), so nothing of the billboard is left above it. The billboard's artwork panel stays at its old height: it is a
+separate map entity, so a whole billboard moves only with both entries changed.
+
+Earlier tries: 1 to 4 changed the penthouse the save starts in (bk_04_bk_04_fin_int_ph_shell.zmap), and its props
+stayed where they were (they have batched low-detail copies in other map files); 5 and 6 showed the drawn billboard
+raised but probed where no collision was loaded (the player was frozen in the air, then could not leave its seat).
+
+== Self-test lines
+[13:23:11.825] selftest: waiting for the player ped
+[13:23:11.827] selftest: player ped found, checking in 1 s (loaded into a running world)
+[13:23:11.827] selftest: the start: 12:00, weather sunny
+[13:23:12.834] selftest PASS [strict]: W10: the loader took the loose map file (\ky_40_hd_8_60_90.zmap: replaces the game's (archive handle 065D080F))
+[13:23:16.491] selftest PASS [strict]: W10: the player is at the billboard's old place (at -2328.35 -5819.51 2.74, collision loaded no after 100 ms)
+[13:23:16.491] selftest INFO: W10: a line probe down through each place (the player settled at -2328.35 -5819.51 2.74; new place (z 31.24, probe from +20 m): handle 5891, result 2, hit 1, end -2328.35 -5819.51 46.55; old place (z 1.24, probe from +25 m): handle 81667, result 2, hit 1, end -2328.35 -5819.51 3.90)
+[13:23:26.466] selftest PASS [strict]: W10: the moved billboard's collision is at its new place (a probe stops on it there, near the ground at the old place) (new place: hit at 46.55; old place: hit at 3.90 (the billboard's base at 1.24))
+[13:23:26.466] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev cf0553a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/map-*.json)
+shot PASS map-moved: [accepted: only that the scene is drawn there; the probes are the strict check] the raised billboard, looked up at from below (spread 337)
+shot PASS map-old: [accepted: only that the scene is drawn there; the probes are the strict check] the billboard's old place, from the road (spread 617)
+
+== The loader (vicerpf_mods.log)
+stream: 1 loose streamed files
+stream: RegisterStreamingFile 1 found, the one-file registration 1 found
+stream mods\loose\w10\stream\ky_40_hd_8_60_90.zmap: type 73, hash 806AA688, key C39056BABA3A6ADD, handle 0000000C
+stream mods\loose\w10\stream\ky_40_hd_8_60_90.zmap: replaces the game's (archive handle 065D080F)

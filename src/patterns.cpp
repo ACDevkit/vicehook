@@ -25,6 +25,12 @@ namespace {
 constexpr char kGcCheck[] =
     "48 8B 05 ? ? ? ? 48 89 1E 48 8D 88 FF FF 1F 00 48 39 D8 0F 96 C0 48 39 D9 0F 93 C1 20 C1 80 F9 01 75 ? 48 2B 35 ? ? ? ?";
 
+// Where the game applies a modifier's rows to this frame's time-cycle values: both the variables' table and the manager
+// come from this one match (tc_vars, tc_manager).
+constexpr char kTcApply[] =
+    "56 85 C9 0F 8E ? ? ? ? C5 FA 10 05 ? ? ? ? 48 8B 05 ? ? ? ? 89 C9 45 31 C0 4C 8D 0D ? ? ? ? 4C 8D 15 ? ? ? ? C5 F0 57 C9 "
+    "48 C1 E1 02 48 8D 0C 49 C5 FA 5C C2 EB 26 C5 E2 59 DA C5 DA 59 E0 C5 DA 5F DB 0F 1F 80 00 00 00 00 C4 81 7A 11 9C 99 80 24 00 00";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -143,6 +149,89 @@ const Pattern kPatterns[P_COUNT] = {
     // [r14+0x28] (the slots' flags); mov ecx, ebx; mov rdi, [r14] (the entries); and ecx, 0xFFFFFF. Build 1.0.2.1
     // game+0x7BC6828. The pool's layout was seen in VISE (MIT; core/src/game_ui.cpp).
     {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo"},
+    // text_lookup: the game's text label lookup, entry*(table*, u32 label, u8 exact, table* found); build 1.0.2.1
+    // game+0x37580D0. Its callers (text_of_label below) ask the entry for its text through vtable slot 1, (entry, 0,
+    // record), and read the text pointer at record+0x18; textlabel.cpp's entries answer the same way.
+    {"text_lookup", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 C5 F9 7F 74 24 60 4C 89", -1, "textLabelSet"},
+    // text_of_label: a label's text, const char*(table*, u32 label, u8), under the text lock: push r15/r14/rsi/rdi/rbx;
+    // sub rsp, 0x20; lea r14, [lock]; mov rdi, rcx; mov ebx, r8d; mov esi, edx; mov rcx, r14; call (lock); then the
+    // lookup and the entry's text. Build 1.0.2.1 game+0xB85CF0.
+    {"text_of_label", "41 57 41 56 56 57 53 48 83 EC 20 4C 8D 35 ? ? ? ? 48 89 CF 44 89 C3 89 D6 4C 89 F1 E8 ? ? ? ? 48 89 F9 89 F2 45 31 C0 45 31 FF E8", -1, "textLabelGet"},
+    // inventory_for_each: calls a closure for each entry of an inventory bucket, void(inventory, definition, closure),
+    // as the game's own quantity-in-a-bucket sum (1.0.2.1 game+0xB1EF00) uses it: pushes; sub rsp, 0xF8; mov eax,
+    // [global]; mov r14, rcx; mov rbx, r8; mov rsi, rdx; ... Build 1.0.2.1 game+0x2EB7360.
+    {"inventory_for_each", "41 56 56 57 53 48 81 EC F8 00 00 00 8B 05 ? ? ? ? 49 89 CE 4C 89 C3 48 89 D6 4C 8D 44 24 2C 48 8D 4C 24 30 45 31 C9 4C 89 F2 41 89 00 E8", -1,
+     "moneyGet (the stash and the bank as the game totals them)"},
+    // item_lookup: an entry's item of one name and variant, item*(list, u16 count, name, variant), as that sum's
+    // closure calls it: push rsi; push rdi; test dx, dx; je; movzx edx, dx; shl edx, 3; cmp r9d, 0xA1212100. Build
+    // 1.0.2.1 game+0x2EB6CA0.
+    {"item_lookup", "56 57 66 85 D2 74 6D 0F B7 D2 C1 E2 03 41 81 F9 00 21 21 A1 75 2D 4C 8D 0D ? ? ? ? 45 31 D2", -1,
+     "moneyGet (the stash and the bank as the game totals them)"},
+    // inventory_ready: whether an inventory can be read, int(id, storage), which the same sum asks first with the
+    // inventory's +0x0C and +0x10: mov rax, rdx; test rdx, rdx; je; mov edx, ecx; mov rcx, rax; jmp; xor eax, eax;
+    // ret. Build 1.0.2.1 game+0x129270.
+    {"inventory_ready", "48 89 D0 48 85 D2 74 0A 89 CA 48 89 C1 E9 ? ? ? ? 31 C0 C3", -1, "moneyGet (the stash and the bank as the game totals them)"},
+    // tc_vars: the global pointing at the time-cycle variables' table (24-byte rows: place, joaat name, default, ..., blend
+    // kind at +0x14), read where the game applies a modifier's rows to this frame's values (build 1.0.2.1 game+0x52A9C70:
+    // test ecx, ecx; jle; vmovss; mov rax, [table]; ...; lea r9, [manager]; ...; vmovss [r9 + r11*4 + 0x2480]: the
+    // frame's values sit at manager + 0x2480, which the pattern holds). The global is build 1.0.2.1 game+0xAB7ED20.
+    {"tc_vars", kTcApply, 20, "timecycleVarGet, timecycleVarSet"},
+    // tc_manager: the time-cycle manager, from the same match; build 1.0.2.1 game+0xAB468C0.
+    {"tc_manager", kTcApply, 32, "timecycleVarGet, timecycleVarSet"},
+    // tc_push: lists a modifier for this frame, void(modifier, float strength, int priority or -1 for the modifier's
+    // own); the game empties the list once it has applied it (build 1.0.2.1 game+0x52A9890): push rsi/rdi; sub rsp,
+    // 0x38; vmovaps; vxorps; vucomiss; ja; mov eax, [rcx+0x48]; test al, 0x40 (off); jne; cmp r8d, -1; jne;
+    // mov r8d, [rcx+0x50].
+    {"tc_push", "56 57 48 83 EC 38 C5 F8 29 74 24 20 C5 F8 57 C0 C5 F8 2E C1 77 61 8B 41 48 A8 40 75 5A 41 83 F8 FF 75 04 44 8B 41 50", -1,
+     "timecycleVarSet"},
+    // new_array: the VM's array helper, array*(u32 length, u32 room, element type record), as the interpreter's case
+    // 379 (a new array of a type) calls it: push rsi; sub rsp, 0x20; test edx, edx; mov esi, ecx; cmove edx, ecx;
+    // mov rcx, r8; call (allocate); mov [rax+8], esi. Build 1.0.2.1 game+0xAEB590.
+    {"new_array", "56 48 83 EC 20 85 D2 89 CE 0F 44 D1 4C 89 C1 E8 ? ? ? ? 89 70 08 48 83 C4 20 5E C3", -1, "itemAwardGrant"},
+    // shop_catalog: the global pointing at the item database's loaded shop catalogue, read where the game answers
+    // whether a shop offers an item (_0xD790C2F4B1F419C5's body, build 1.0.2.1 game+0x3E9B220: pushes; sub rsp, 0x20;
+    // mov r14, [catalogue]; test; je; ...; movzx edx, word [r14+0x28]; mov esi, ecx; mov rcx, [r14+0x20]: the shops'
+    // records and their count, which the pattern holds). The global is build 1.0.2.1 game+0xABB8E50.
+    {"shop_catalog", "41 56 56 57 55 53 48 83 EC 20 4C 8B 35 ? ? ? ? 4D 85 F6 0F 84 ? ? ? ? 44 89 C5 41 89 D0 41 0F B7 56 28 89 CE 49 8B 4E 20", 13,
+     "shopItemAdd, shopItemRemove, shopItems"},
+    // entity_ref: an entity from its 16-byte script reference, entity*(const Entity*), as the bone natives resolve
+    // their ped (GET_PED_BONE_INDEX's handler): push rsi; sub rsp, 0x20; call; test rax, rax; je; mov rsi, rax; mov rax,
+    // [rax]; mov edx, 0x94821659 (the class it must be); call [rax+8]. Build 1.0.2.1 game+0x526E340.
+    {"entity_ref", "56 48 83 EC 20 E8 ? ? ? ? 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 59 16 82 94 48 89 F1 FF 50 08 84 C0 74 09 48 89 F0", -1,
+     "pedBoneRotationSet"},
+    // skeleton: an entity's skeleton, skeleton*(entity*), the default of the entity's vtable slot 0xA8: push rsi; sub
+    // rsp, 0x20; mov rsi, rcx; call (the near helper +0x43); test; je; mov rcx, [rax+0x170]; mov rdx, [rax+0x1A0];
+    // call; ...; mov rcx, [rsi+0xF0]. A copy of it elsewhere calls the helper from afar, so the near call is kept in the
+    // pattern. Build 1.0.2.1 game+0x4E258A0.
+    {"skeleton", "56 48 83 EC 20 48 89 CE E8 43 00 00 00 48 85 C0 74 1E 48 8B 88 70 01 00 00 48 8B 90 A0 01 00 00 E8 ? ? ? ? 48 85 C0 74 06 48 83 C4 20 5E C3 48 8B 8E F0 00 00 00", -1,
+     "pedBoneRotationSet"},
+    // pose_pass: builds a skeleton's pose from the animation's output once a frame, void(skeleton, output, places):
+    // pushes; sub rsp, 0x128; six vmovaps; mov eax, [rcx+0x14] (the parts); ...; mov eax, [rcx+0x1D8]. Build 1.0.2.1
+    // game+0x4DA5740.
+    {"pose_pass", "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 28 01 00 00 C5 78 29 9C 24 10 01 00 00 C5 78 29 94 24 00 01 00 00 C5 78 29 8C 24 F0 00 00 00 C5 78 29 84 24 E0 00 00 00 C5 F8 29 BC 24 D0 00 00 00 C5 F8 29 B4 24 C0 00 00 00 8B 41 14 4C 89 44 24 68 48 89 94 24 80 00 00 00 48 89 44 24 60 48 85 C0 0F 84 ? ? ? ? 8B 81 D8 01 00 00", -1,
+     "pedBoneRotationSet"},
+    // pose_local: one bone's local pose from the output, void(out, output, places, bone record): movzx eax, word
+    // [r8+2]; vpcmpeqd; and eax, 0x7FFF; vmovdqa xmm0, [rdx+rax*4]; ... (a missing value takes the record's default).
+    // Build 1.0.2.1 game+0x4DA5A80.
+    {"pose_local", "41 0F B7 40 02 C5 E1 76 DB 25 FF 7F 00 00 C5 F9 6F 04 82 41 0F B7 00 25 FF 7F 00 00 C5 F9 6F 0C 82 41 0F B7 40 04 C5 F9 76 E3 25 FF 7F 00 00", -1,
+     "pedBoneRotationSet"},
+    // txd_image: a UI picture from the texture dictionary store, image*(provider, use, dictionary name64, texture joaat,
+    // rect*): pushes; sub rsp, 0x60; vmovaps; mov r11d, [bucket count]; mov esi, edx; mov rax, r8; xor edx, edx;
+    // mov r10, [buckets]; div r11; ... cmp r10d, -1. Build 1.0.2.1 game+0x1A2FED0.
+    {"txd_image", "41 56 56 57 55 53 48 83 EC 60 C5 F8 29 74 24 50 44 8B 1D ? ? ? ? 89 D6 4C 89 C0 31 D2 4C 8B 15 ? ? ? ? 49 F7 F3 45 8B 14 92 31 C0 41 83 FA FF", -1,
+     "mapSpriteAdd, mapSpriteSwap, uiPictureSwap"},
+    // ui_store_image: a UI picture from the loose UI store (ttdb_ui.ttpf), image*(self, args, name64 key, rect*):
+    // pushes; sub rsp, 0x58; mov rdi, rcx; mov rcx, r8; mov r14, r9; mov rsi, r8; mov rbx, rdx; call (the key's entry);
+    // test; je; movzx eax, word [rax+6]; mov rcx, [table]; shl eax, 4. Build 1.0.2.1 game+0x4037A10.
+    {"ui_store_image", "41 56 56 57 53 48 83 EC 58 48 89 CF 4C 89 C1 4D 89 CE 4C 89 C6 48 89 D3 E8 ? ? ? ? 48 85 C0 74 60 0F B7 40 06 48 8B 0D ? ? ? ? C1 E0 04", -1,
+     "uiPictureSwap"},
+    // sprite_record: a map sprite's record by its joaat, record*(u32), a binary search of the blip data's sorted sprite
+    // list (blip_data.zmt's first list: a record holds the texture dictionary's name64 and the texture's joaat). Found
+    // through the call in its caller that keeps the record for a marker's icon (build 1.0.2.1 game+0x13017A0: push rsi/
+    // rdi/rbx; sub rsp, 0x30; vbroadcastss; mov rsi, rcx; vmovlps [rcx+0x28]; mov [rcx+0x40], edx; mov ecx, edx; call).
+    // The function is build 1.0.2.1 game+0x1CC3750 (vh-reach's research).
+    {"sprite_record", "56 57 53 48 83 EC 30 C4 E2 79 18 05 ? ? ? ? 48 89 CE C5 F8 13 41 28 89 51 40 89 D1 E8 ? ? ? ? 48 89 46 20 48 85", 30,
+     "mapSpriteAdd"},
 };
 
 PatternResult g_found[P_COUNT];

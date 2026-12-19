@@ -71,6 +71,7 @@ void buildKeys() {
         g_dirtyPages = true;
     }));
     p.items.push_back(link("Hotkeys", HOTKEYS_P));
+    p.items.push_back(link("Keys in use", KEYSINUSE_P));
     p.items.push_back(info(trf("On any option, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
     p.items.push_back(info("Hold Ctrl, Shift or Alt with the key, or two pad buttons"));
     p.items.push_back(info("The pad's buttons are fixed"));
@@ -103,6 +104,71 @@ void buildHotkeys() {
     }
     if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on any option, %s sets one", keysText(K_HOTKEY).c_str())));
     else p.items.push_back(info("Select one to remove it"));
+    for (auto& it : p.items) it.id.clear();
+}
+
+// ViceMenu's own keys as claims in ViceHook's list (B26): the open keys and each hotkey, claimed again whenever the
+// pages are built, so the Keys in use page and a conflict in the log say what ViceMenu has. ViceHook older than the
+// claims (no inputClaim): nothing.
+std::vector<int> g_menuClaims;
+void claimMenuKeys() {
+    static auto claim = hookProc<decltype(::inputClaim)>("inputClaim");
+    static auto release = hookProc<decltype(::inputRelease)>("inputRelease");
+    if (!claim || !release) return;
+    for (int id : g_menuClaims) release(id);
+    g_menuClaims.clear();
+    for (int s = 0; s < 2; s++) {
+        const int vk = g_bind.key[K_OPEN][s];
+        if (vk && (s == 0 || vk != g_bind.key[K_OPEN][0])) g_menuClaims.push_back(claim(g_module, "ViceMenu", &vk, 1, "open / close ViceMenu"));
+    }
+    for (const vm::Hotkey& h : g_bind.hot) {
+        std::vector<int> keys;
+        if (h.mods & vm::CH_CTRL) keys.push_back(VK_CONTROL);
+        if (h.mods & vm::CH_SHIFT) keys.push_back(VK_SHIFT);
+        if (h.mods & vm::CH_ALT) keys.push_back(VK_MENU);
+        if (h.vk) keys.push_back(h.vk);
+        if (h.pad) keys.push_back(h.pad);
+        Item* target = findItem(h.id);
+        const std::string label = "hotkey: " + (target ? target->label : h.id);
+        if (!keys.empty() && keys.size() <= 3) g_menuClaims.push_back(claim(g_module, "ViceMenu", keys.data(), static_cast<int>(keys.size()), label.c_str()));
+    }
+}
+
+// Keys in use: every key a plugin, a Lua mod or ViceMenu has claimed, the ones two want first; then ViceHook's and this
+// runner's own, then the other runners' and the VISE mods' we know (ViceHook's list, in English as the log has it)
+void buildKeysInUse() {
+    claimMenuKeys();
+    Page& p = g_pages[KEYSINUSE_P];
+    p.title = tr("Keys in use");
+    p.items.clear();
+    static auto text = hookProc<decltype(::inputClaimsText)>("inputClaimsText");
+    if (!text) {
+        p.items.push_back(info("This ViceHook is older than the list of keys in use"));
+        return;
+    }
+    std::string all(static_cast<size_t>(text(nullptr, 0)) + 1, '\0');
+    text(all.data(), static_cast<int>(all.size()));
+    std::vector<std::string> claims, here, other;
+    std::istringstream in(all.c_str());
+    int part = 0;
+    for (std::string line; std::getline(in, line);) {
+        if (line == "--") { part++; continue; }
+        (part == 0 ? claims : part == 1 ? here : other).push_back(line);
+    }
+    std::stable_partition(claims.begin(), claims.end(), [](const std::string& l) { return l.find(", also ") != std::string::npos; });
+    auto plain = [&p](std::string l) {  // the section's heading says "this runner": the line needn't
+        const size_t at = l.find(", this runner)");
+        if (at != std::string::npos) l.replace(at, 14, ")");
+        for (auto& row : wrapRows(l, 40)) { Item i; i.label = row; p.items.push_back(i); }
+    };
+    const size_t clashes = std::count_if(claims.begin(), claims.end(), [](const std::string& l) { return l.find(", also ") != std::string::npos; });
+    if (claims.empty()) p.items.push_back(info("No plugin or Lua mod has claimed a key"));
+    else if (clashes) p.items.push_back(info(trf("%d of them share keys with something else", static_cast<int>(clashes))));
+    for (const std::string& l : claims) plain(l);
+    p.items.push_back(info("ViceHook and this runner"));
+    for (const std::string& l : here) plain(l);
+    p.items.push_back(info("Other runners and VISE mods"));
+    for (const std::string& l : other) plain(l);
     for (auto& it : p.items) it.id.clear();
 }
 

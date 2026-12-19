@@ -1,0 +1,62 @@
+Kelvaroq 0.3.1-test.46 built from its source (H:\GTA6\layers\kelvaroq, cargo build --release --locked -p kelvaroq-engine; D3D12 runtime from Microsoft's Agility SDK 1.620.2 package; shaders compiled by the Windows SDK's dxc), 2026-12-18, then larp. Row B22: ViceHook under Kelvaroq through its adapter ViceHookKelvaroq.dll, our own code from Kelvaroq's docs (script-hooks.md).
+ViceHook 95c5801 (branch b22): ViceHook.dll, ViceHookKelvaroq.dll, ViceHookTest.asi from one build. Under Kelvaroq: the engine started directly (play -- the game exe), KELVAROQ_LOAD_DLLS naming the adapter, a copy of the 2026-12-13 save backup, a 1280x720 window, Enter through KELVAROQ_KEYS_FILE (layers\kelvaroq\boot.ps1). Then the same files under larp in the live game, ViceHookTest's default part.
+
+== Kelvaroq's engine log: the title and the script hook
+title          7952987A, storage H:\GTA6\layers\kelvaroq\data\7952987A/storage (2048 MB)
+title dll      xboxbvhbuilder.dll at 0x7fffe3da0000
+title dll      amd_fidelityfx_loader_xbox.dll at 0x7ff82aee0000
+title dll      libhttpclient.gdk.dll at 0x7fffdf590000
+title dll      bink2scarlett.dll at 0x7fffef720000
+host dll       "<kelvaroq mods>\\ViceHookKelvaroq.dll" loaded
+
+== ViceHookKelvaroq.log
+loaded ViceHook.dll and gave it the game image (0)
+
+== ViceHook.log under Kelvaroq (the image, the hook up, the self-test)
+[11:14:42.054] ViceHook 0.16.0 (dev 95c5801) in <kelvaroq mods>
+[11:14:42.054] gameImageSet: the game image given at <addr> (184995840 bytes)
+[11:14:42.075] game image at <addr> ((mapped by the launcher), found by a launcher's gameImageSet), build 1794606036 (Xbox Series 1.0.2.1)
+[11:14:42.075] natives bound: 6820
+[11:14:42.658] pattern inventory_ready: game+0x129270
+[11:14:46.071] plugin ViceHookTest.asi loaded
+[11:14:46.072] ready: console key `, plugin reload key Insert (ViceHook.ini [keys] console_key, reload_key)
+[11:15:24.364] plugin scripts run in game script thread 7 (calls on 57 of 60 frames, 5 threads seen)
+[11:15:24.365] selftest: waiting for the player ped
+[11:15:24.367] selftest: player ped found, checking in 1 s (loaded into a running world)
+[11:15:24.368] selftest: the start: 12:00, weather sunny
+[11:15:25.366] selftest PASS [strict]: player ped and position (ped 159dd14f88eaa6c7:000200036b258649 at -5.4 -938.1 193.5)
+[11:15:25.366] selftest PASS [strict]: health (health 170 / 170)
+[11:15:25.632] selftest PASS [strict]: spawnObject: a prop (prop_am_gurney_01a 159dd14f88eaa6c7:0002018b6b25864d visible 1)
+[11:15:26.139] selftest PASS [strict]: spawnPed: a person (a_f_m_aa_corporate_formal_mixed_high_00 159dd14f88eaa6c7:000201926b25864e visible 1)
+[11:15:26.532] selftest PASS [strict]: spawnVehicle: a car (banshee 159dd14f88eaa6c7:000201936b25864e visible 1)
+[11:15:26.532] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0321, ViceVice 0.0643, the sample 0.3343 of the window's width; empty 0.0000)
+[11:15:30.569] selftest: picture text-width overlay
+[11:15:30.570] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[11:15:32.702] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 95 calls by game scripts in 2 s, 0 more during 50 of mine)
+[11:15:32.919] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[11:15:33.052] selftest PASS [strict]: story: flow status (program 0xEA7000000  runner type rec 0xEA7BDD578 (hash 0x8976664462BD8B56)  state rec 0xEA7C5B9D0  provider rec 0xEA7BBF428)
+[11:15:33.352] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1024; getFlowActiveNodes 1024, first 80375723)
+[11:15:33.868] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[11:15:33.868] selftest: done: 12 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev 95c5801; game build 1794606036 (Xbox Series 1.0.2.1); layer Kelvaroq (kelvaroq-engine.exe; game image (mapped by the launcher))
+[11:15:33.869] plugin ViceHookTest.asi takes 39.5 ms a frame (over 5 ms): the game may stutter (console: perf)
+[11:15:34.367] script ticks: 15.3 per second over 10 s, in game script thread 7
+
+== The same build under larp, ViceHookTest's default part
+[11:19:45.743] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[11:19:45.813] selftest: waiting for the player ped
+[11:19:45.821] selftest: player ped found, checking in 1 s (loaded into a running world)
+[11:19:45.822] selftest: the start: 12:00, weather sunny
+[11:19:46.833] selftest PASS [strict]: player ped and position (ped a98be3b9f39ac47e:000200036b25874b at -5.4 -938.1 193.5)
+[11:19:46.833] selftest PASS [strict]: health (health 170 / 170)
+[11:19:47.129] selftest PASS [strict]: spawnObject: a prop (prop_am_gurney_01a a98be3b9f39ac47e:000201c16b258753 visible 1)
+[11:19:47.420] selftest PASS [strict]: spawnPed: a person (a_f_m_aa_corporate_formal_mixed_high_00 a98be3b9f39ac47e:000202026b258753 visible 1)
+[11:19:48.844] selftest PASS [strict]: spawnVehicle: a car (banshee a98be3b9f39ac47e:0002021f6b258753 visible 1)
+[11:19:48.844] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0308, ViceVice 0.0616, the sample 0.3202 of the window's width; empty 0.0000)
+[11:19:49.845] selftest: picture text-width overlay
+[11:19:50.343] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[11:19:52.450] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 232 calls by game scripts in 2 s, 0 more during 50 of mine)
+[11:19:52.685] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[11:19:52.819] selftest PASS [strict]: story: flow status (program 0xEA7000000  runner type rec 0xEA7BDD578 (hash 0x8976664462BD8B56)  state rec 0xEA7C5B9D0  provider rec 0xEA7BBF428)
+[11:19:53.116] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[11:19:53.640] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[11:19:53.640] selftest: done: 12 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev 95c5801; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

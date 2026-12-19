@@ -1,0 +1,318 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, F2: every ViceHookTest.asi part and ViceMenu's parts, one at a time on demand, through ViceHook's reload and the control pipe in one live game. Build: vicehook main 1584e16 (F2's changes are 04a75dd; ViceHook 0.15.0 dev 1584e16), ViceHook.dll, ViceHookTest.asi and ViceMenu.asi from it, vh-fault.asi and vh-slow.asi beside them for the default part. One boot at 02:46:27 (in the world 61 s later); every part below ran in that game with no restart, each started by one command: live.ps1 run -Part WORD [-Plugin ViceMenu] (tools/live.py). Each part is run once, as Definition of done item 9 allows once F1 works.
+
+== Parts, each through a reload in the same game (the time is from the reload to the done line)
+ViceHookTest pipe          PASS           1 PASS  0 FAIL    1.6 s
+ViceHookTest draw          PASS           6 PASS  0 FAIL   18.7 s
+ViceHookTest marker        PASS           7 PASS  0 FAIL   23.1 s
+ViceHookTest helpers       FAIL          11 PASS  1 FAIL   23.8 s
+ViceHookTest hud           PASS           6 PASS  0 FAIL   28.6 s
+ViceHookTest phone         FAIL           3 PASS  1 FAIL   37.2 s
+ViceHookTest lock          PASS           2 PASS  0 FAIL    3.4 s
+ViceHookTest frame         PASS           1 PASS  0 FAIL    4.9 s
+ViceHookTest default       PASS          14 PASS  0 FAIL    8.9 s
+ViceMenu keys              PASS          19 PASS  0 FAIL   29.5 s
+ViceMenu model             PASS           2 PASS  0 FAIL   64.6 s
+ViceMenu garage            PASS          17 PASS  0 FAIL   92.4 s
+ViceMenu weather1          PASS           2 PASS  0 FAIL   43.4 s
+ViceMenu weather2          PASS           4 PASS  0 FAIL   34.2 s
+ViceMenu player            FAIL           7 PASS  1 FAIL   25.5 s
+ViceMenu peds              PASS          39 PASS  0 FAIL   34.7 s
+ViceMenu objects           PASS          38 PASS  0 FAIL   27.3 s
+ViceMenu squad             PASS           5 PASS  0 FAIL   16.8 s
+ViceMenu vehicles          PASS           4 PASS  0 FAIL   25.2 s
+
+== Not in the table above
+- drill, frame with in_frame=1, crash: they need ViceHook.ini lines at the start, or end the game. live.ps1 run boots the game again for them with the lines they need, then runs the part through a reload: drill PASS 4/4 (1.3 s), frame with in_frame=1 PASS 3/3 (6.7 s), crash PASS (the game ended and ViceHook-crash.txt names vh-crash.asi, 6.9 s; the game was booted again in 49 s by itself). Results live-20261218-025806-drill, -025905-frame, -030011-crash.
+- Over a minute on purpose, agreed with the parts' owner: model (64.6 s; it waits for the game's own death and respawn), garage (92.4 s; Garage's own 12 s watch and two streaming waits), places (over 3 minutes; it walks 50 places and 20 interiors, and runs on fresh boots). weather is two parts, weather1 and weather2, so each fits in a minute.
+- Fresh-boot parts, by the owner's choice: guard and edge wait for the game's own autosave about a minute after a load, so live.ps1 boots the game again before each. noplay and noworld are sweeps, not checks.
+- Need files a run must give them: others KEY (another project's plugin), lua (ViceLua.asi and test mods), loose (a loose folder), lua2 (MyPlugin.asi), previews (VicePreviews from tools/previews.py), pointer (larp's kbm controls). live.ps1 run takes -Asi, -Extra, -NoMenu and -LarpControls for them; their lanes run them.
+- The 3 failures above are not the runner's: B5's pickups check fails on fresh boots too (12 of 16 earlier runs); phone's focus check is flaky in live runs today (all 6 checks passed at 00:53; the focus check failed at 01:58 and 02:49, and the phone didn't open at 01:59); not looked into yet; player's money read found the stash $100 over its stack after helpers had put $100 in and taken it out (reported to the owners of moneyAdd and the player part). anims and weapons each had one check fail in an earlier live run (02:26, 02:27); both features are being removed, so the checks go.
+- Changes to tests after failures: tests/test-changes.md, 2026-12-18 (the wait after a reload, phone's frame-rate window, the log since the last reload, weather in two parts).
+
+== Each part's lines
+
+-- ViceHookTest pipe (live-20261218-024728-pipe): PASS, 1.6 s from reload to done
+[02:47:28.964] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:47:28.982] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:47:30.106] selftest PASS [strict]: K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates (the console closed; the pipe answered 1: {"ok":true,"lines":["$1 = (-5.43, -938.07, 193.52)"]}; the player at -5.4 -938.1 193.5)
+[02:47:30.106] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest draw (live-20261218-024730-draw): PASS, 18.7 s from reload to done
+[02:47:35.710] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:47:35.729] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:47:39.069] selftest PASS [strict]: draw: drawTextFont, fonts 0 to 5 (drawn for 2 s)
+[02:47:41.065] selftest PASS [strict]: draw: drawPoly, a blue star (drawn for 2 s)
+[02:47:43.081] selftest PASS [strict]: draw: drawLine, an orange X and a white hairline (drawn for 2 s)
+[02:47:45.102] selftest PASS [strict]: draw: beginMask and endMask, a white panel fading in from the left (drawn for 2 s)
+[02:47:47.098] selftest PASS [strict]: draw: drawImageAdd, a red glow on a dark panel (drawn for 2 s)
+[02:47:49.100] selftest PASS [strict]: draw: preloadTextures and releaseTexture, the white picture (drawn for 2 s)
+[02:47:49.100] selftest: done (part): 6 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest marker (live-20261218-024749-marker): PASS, 23.1 s from reload to done
+[02:47:49.690] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:47:49.708] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:47:50.702] selftest PASS [strict]: marker: mapMarkerAdd gives an id, and the game has the marker there (id 8707, 0.0 m from where it was put)
+[02:47:50.702] selftest PASS [strict]: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[02:47:51.667] selftest PASS [strict]: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 16386, 0.0 m from the ped)
+[02:47:52.167] selftest PASS [strict]: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[02:47:52.167] selftest PASS [strict]: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 14082, said 1; a name for an id not given said 0)
+[02:47:52.400] selftest PASS [strict]: B15: mapMarkerSprite changes the marker's sprite, read back from the game (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 0; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[02:48:12.435] selftest PASS [strict]: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[02:48:12.435] selftest: done (part): 7 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest helpers (live-20261218-024812-helpers): FAIL, 23.8 s from reload to done
+[02:48:13.037] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:48:13.054] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:48:14.034] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20000, checking $0, savings $0)
+[02:48:14.102] selftest PASS [strict]: B18: giveItem gives an item by its key (item 0x63701876: giveItem 1, HAS_PED_GOT_WEAPON 1)
+[02:48:14.735] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $5919 -> $6169)
+[02:48:14.835] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6169 -> $5919)
+[02:48:15.001] selftest PASS [strict]: B18: moneyAdd puts $100 into the stash and takes it out again (the stash: $20000, moneyAdd 100 1 -> $20100, moneyAdd -100 1 -> $20000; wallet $5919)
+[02:48:19.666] selftest PASS [accepted: the save's account is at $0, which has no cash to add to]: B18: moneyAdd puts $100 into checking and takes it out again (checking: $0, moneyAdd 100 0 -> $0, moneyAdd -100 0 -> $0; wallet $5919)
+[02:48:24.366] selftest PASS [accepted: the save's account is at $0, which has no cash to add to]: B18: moneyAdd puts $100 into savings and takes it out again (savings: $0, moneyAdd 100 0 -> $0, moneyAdd -100 0 -> $0; wallet $5919)
+[02:48:24.900] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[02:48:28.101] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0x1FE80042, the ped's 0x00F50043; mine on the ped 1, theirs on me 1, mine back 1)
+[02:48:28.406] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[02:48:31.588] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 218 -> 221 (player 1, new 1, not a live ped 0); vehicles 425 -> 426 (new 1, bad 0); objects 65 -> 66 (new 1, bad 0); pickups 0)
+[02:48:36.399] selftest FAIL [strict]: B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows (0 pickups before, 0 after the drop, 0 after the ped died, 0 not known to DOES_PICKUP_EXIST)
+[02:48:36.399] selftest: done (part): 11 PASS (2 accepted), 1 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest hud (live-20261218-024837-hud): PASS, 28.6 s from reload to done
+[02:48:37.804] selftest: player ped found, checking in 15 s (loaded into a running world)
+[02:48:37.823] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:48:54.734] selftest PASS [strict]: B11: hudObjective puts a line in the game's objective, read back from the game (before ""; hudObjective 1; the line holds "ViceHook test: reach the marker" (31 bytes); picture 1)
+[02:48:54.734] selftest PASS [strict]: B11: hudObjectiveClear takes it away (hudObjectiveClear 1; the line holds "")
+[02:48:58.167] selftest PASS [strict]: B11: hudHint posts a hint the game takes, and its status changes when it is cleared (hudHint id 1; message status 0x4 while up, 0x6 after hudHintClear; picture 1)
+[02:49:00.034] selftest PASS [strict]: B11: hudSubtitle shows a subtitle through the game's renderer (its count goes up by one), hudSubtitleClear takes it down (hudSubtitle handle 2; the renderer's count 1 -> 2; cleared 1; picture 1)
+[02:49:04.001] selftest PASS [strict]: B11: hudNotice posts a tip and a toast the game takes (an id each) (tip id 2 (picture 1), toast id 3 (picture 1))
+[02:49:05.969] selftest PASS [strict]: B11: hudPrompt makes a prompt the game has, and hudPromptDelete removes it (hudPrompt handle 192007; the game has it 1; after hudPromptDelete gone 1; picture 1)
+[02:49:05.969] selftest: done (part): 6 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest phone (live-20261218-024908-phone): FAIL, 37.2 s from reload to done
+[02:49:08.653] selftest: player ped found, checking in 15 s (loaded into a running world)
+[02:49:08.673] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:28.829] selftest PASS [strict]: phone: phoneAppAdd takes a tile (added, shown 0 times)
+[02:49:34.471] selftest PASS [strict]: phone: the tile is in the list once the phone is open (shown 1 times; INPUT_PHONE 4CF871D0 set on pad 0 (try 1), the native said 1)
+[02:49:44.900] selftest FAIL [strict]: phone: the tile takes focus, and ITEM_FOCUSED carries its id (focus FFC9F7A5 after: DOWN>12125E23 DOWN>E0C06D9F DOWN>FFC9F7A5 RIGHT>FFC9F7A5 RIGHT>FFC9F7A5 RIGHT>FFC9F7A5 RIGHT>FFC9F7A5 RIGHT>FFC9F7A5 RIGHT>FFC9F7A5)
+[02:49:44.900] selftest PASS [strict]: phone: phoneAppRemove takes it off ()
+[02:49:45.502] selftest: done (part): 3 PASS (0 accepted), 1 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest lock (live-20261218-024945-lock): PASS, 3.4 s from reload to done
+[02:49:46.125] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:46.144] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:49.185] selftest PASS [strict]: lock: a native that faults holding the natives' lock gives it back, and the game keeps running (the native faulted; the lock was given back; 61 frames in the 2 s after)
+[02:49:49.186] selftest PASS [strict]: lock: natives answer after it (player at -5.9 -937.3 194.0)
+[02:49:49.186] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest frame (live-20261218-024949-frame): PASS, 4.9 s from reload to done
+[02:49:49.714] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:49.732] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:53.236] selftest PASS [strict]: with in_frame off nothing changes: the swap chain isn't hooked (presentSeen FALSE)
+[02:49:54.201] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceHookTest default (live-20261218-024955-default): PASS, 8.9 s from reload to done
+[02:49:55.509] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:55.527] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:49:56.505] selftest PASS [strict]: player ped and position (ped f64b8603eb409887:000200036b250f3d at -5.9 -937.3 194.0)
+[02:49:56.505] selftest PASS [strict]: health (health 170 / 170)
+[02:49:56.837] selftest PASS [strict]: spawnObject: a prop (prop_am_gurney_01a f64b8603eb409887:000200e96b250fd4 visible 1)
+[02:49:57.139] selftest PASS [strict]: spawnPed: a person (a_f_m_aa_corporate_formal_mixed_high_00 f64b8603eb409887:000200ea6b250fd5 visible 1)
+[02:49:58.602] selftest PASS [strict]: spawnVehicle: a car (banshee f64b8603eb409887:000200ed6b250fd5 visible 1)
+[02:49:58.602] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0304, ViceVice 0.0609, the sample 0.3166 of the window's width; empty 0.0000)
+[02:50:00.068] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[02:50:02.168] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 246 calls by game scripts in 2 s, 0 more during 50 of mine)
+[02:50:02.363] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[02:50:02.363] selftest PASS [strict]: B9: a slow plugin's time per frame is measured (over 5 ms) (vh-slow.asi 8.4 ms a frame on average, 9.4 at most)
+[02:50:03.001] selftest PASS [strict]: B6: a plugin that faults three times is switched off; the others run on (after 3 faults: error 0x20564801)
+[02:50:03.162] selftest PASS [strict]: story: flow status (program 0xEA7000000  runner type rec 0xEA7BDD578 (hash 0x8976664462BD8B56)  state rec 0xEA7C5B9D0  provider rec 0xEA7BBF428)
+[02:50:03.517] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[02:50:04.098] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[02:50:04.098] selftest: done: 14 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu keys (live-20261218-025005-keys): PASS, 29.5 s from reload to done
+[02:50:06.326] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:50:06.344] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:50:07.702] selftest PASS [strict]: keys: F4 opens ViceMenu on the main page, first row (the key went through 1; now ViceMenu / Favourites)
+[02:50:08.334] selftest PASS [strict]: keys: a picture of the main page (keys-main)
+[02:50:09.767] selftest PASS [strict]: keys: row 0 (Favourites) opens its page and Backspace comes back (Down to the row 1; Enter showed Favourites / No favourites yet: Num * or Y on an option or a spawn list entry adds one 1; picture keys-page-00 1; Backspace back on the row 1 (now ViceMenu / Favourites))
+[02:50:11.301] selftest PASS [strict]: keys: row 1 (Player) opens its page and Backspace comes back (Down to the row 1; Enter showed Player / God mode 1; picture keys-page-01 1; Backspace back on the row 1 (now ViceMenu / Player))
+[02:50:13.037] selftest PASS [strict]: keys: row 2 (Weapons) opens its page and Backspace comes back (Down to the row 1; Enter showed Weapons / Explosive bullets (aimed target) 1; picture keys-page-02 1; Backspace back on the row 1 (now ViceMenu / Weapons))
+[02:50:14.768] selftest PASS [strict]: keys: row 3 (Vehicle) opens its page and Backspace comes back (Down to the row 1; Enter showed Vehicle / Looks 1; picture keys-page-03 1; Backspace back on the row 1 (now ViceMenu / Vehicle))
+[02:50:16.501] selftest PASS [strict]: keys: row 4 (Spawn) opens its page and Backspace comes back (Down to the row 1; Enter showed Spawn / Search 1; picture keys-page-04 1; Backspace back on the row 1 (now ViceMenu / Spawn))
+[02:50:18.236] selftest PASS [strict]: keys: row 5 (Story) opens its page and Backspace comes back (Down to the row 1; Enter showed Story / Flow status 1; picture keys-page-05 1; Backspace back on the row 1 (now ViceMenu / Story))
+[02:50:19.967] selftest PASS [strict]: keys: row 6 (Teleport) opens its page and Backspace comes back (Down to the row 1; Enter showed Teleport / To map waypoint 1; picture keys-page-06 1; Backspace back on the row 1 (now ViceMenu / Teleport))
+[02:50:21.603] selftest PASS [strict]: keys: row 7 (Time) opens its page and Backspace comes back (Down to the row 1; Enter showed Time / The Time mod isn't running: ViceMenu > Lua mods says why 1; picture keys-page-07 1; Backspace back on the row 1 (now ViceMenu / Time))
+[02:50:23.335] selftest PASS [strict]: keys: row 8 (Weather) opens its page and Backspace comes back (Down to the row 1; Enter showed Weather / Weather 1; picture keys-page-08 1; Backspace back on the row 1 (now ViceMenu / Weather))
+[02:50:24.968] selftest PASS [strict]: keys: row 9 (World) opens its page and Backspace comes back (Down to the row 1; Enter showed World / Traffic 1; picture keys-page-09 1; Backspace back on the row 1 (now ViceMenu / World))
+[02:50:26.701] selftest PASS [strict]: keys: row 10 (Misc) opens its page and Backspace comes back (Down to the row 1; Enter showed Misc / Show position 1; picture keys-page-10 1; Backspace back on the row 1 (now ViceMenu / Misc))
+[02:50:28.334] selftest PASS [strict]: keys: row 11 (Mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Mods / Install from a zip 1; picture keys-page-11 1; Backspace back on the row 1 (now ViceMenu / Mods))
+[02:50:30.068] selftest PASS [strict]: keys: row 12 (Lua mods) opens its page and Backspace comes back (Down to the row 1; Enter showed Lua mods / No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi 1; picture keys-page-12 1; Backspace back on the row 1 (now ViceMenu / Lua mods))
+[02:50:31.802] selftest PASS [strict]: keys: row 13 (Plugins) opens its page and Backspace comes back (Down to the row 1; Enter showed Plugins / No plugin has added a page (menuPageAdd in docs/PLUGINS.md) 1; picture keys-page-13 1; Backspace back on the row 1 (now ViceMenu / Plugins))
+[02:50:33.434] selftest PASS [strict]: keys: row 14 (Keys) opens its page and Backspace comes back (Down to the row 1; Enter showed Keys / Select one, then press the new key 1; picture keys-page-14 1; Backspace back on the row 1 (now ViceMenu / Keys))
+[02:50:35.068] selftest PASS [strict]: keys: row 15 (About) opens its page and Backspace comes back (Down to the row 1; Enter showed About / ViceHook 0.15.0 dev 1584e16 1; picture keys-page-15 1; Backspace back on the row 1 (now ViceMenu / About))
+[02:50:35.468] selftest PASS [strict]: keys: F4 closes it (the key went through 1; now closed)
+[02:50:35.468] selftest: done (part): 19 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu model (live-20261218-025046-model): PASS, 64.6 s from reload to done
+[02:50:46.723] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:50:46.746] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:50:53.241] selftest PASS [strict]: model: changed to an ambient ped (ped f64b8603eb409887:000201806b25100d model 05fe32fb3876d61d, own f64b8603eb409887:000200036b250f3d)
+[02:51:46.235] selftest PASS [strict]: model: own character again after dying as another model (back 1, player is own 1, model fbf1dae41545b75d (own fbf1dae41545b75d), dead 0)
+[02:51:51.002] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu garage (live-20261218-025153-garage): PASS, 92.4 s from reload to done
+[02:51:53.439] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:51:53.462] selftest: player ped found, checking in 15 s (loaded into a running world)
+[02:52:08.471] selftest PASS [strict]: lua: Garage loaded and running (2 mods, garage at 0)
+[02:52:11.473] selftest PASS [strict]: vehicle parts: a fresh banshee's parts are read from the game (146 parts: 00d34c67,012658df,0180c1fb,04611880,05f50f71,0750ac6a,09ad1256,0cd2b1a1,0cda4098,0d4b6f95,0d8a2752,13dfa405,16f1ee64,172cc303,1753a9ca,1771567a,19acf96a,19e54102,1a0723f2,1b246f88,1c06d296,22350452,232be68a,240dea09,2798da69,2954c7e7,2a5ca4f2,2a99048e,2b2c47f5,2c6f452a,2e11500e,2e64f7b5,39c92275,3a402c7e,3a5e7f0c,3bb5c845,3fd74cf9,42f9fbfd,43598a94,45b6809a,477493a9,4b253772,4b52fc69,502b23b2,50caf167,5131ca5f,513c7155,547568b0,5641ec2d,58212b9d,5ecf4c3f,5f4312f0,61c49cb3,63d800c8,6571813f,66579eb2,670f8d4c,67258400,674d1aa8,67d53b08,...)
+[02:52:13.505] selftest PASS [strict]: vehicle parts: a banshee of another trim is made exactly another (remove + add) (of 1 spawned, one differed in 41 parts; after: missing ; extra )
+[02:52:22.769] selftest PASS [strict]: vehicle parts: paint 1 set through ViceMenu shows in the list (paint 1 635d3720: not listed (a preset); new a094de29,aa7e2ef6; gone d03471e1,edbd13d1)
+[02:52:23.268] selftest PASS [strict]: vehicle parts: paint 2 set through ViceMenu shows in the list (paint 2 72f3a38b: not listed (a preset); new 9224162f,ffda2d5f; gone b729db02,c94c3e48)
+[02:52:23.770] selftest PASS [strict]: vehicle parts: window tint set through ViceMenu shows in the list (window tint ca30c7b9: not listed (a preset); new 01bc9c32,19f49b7b,3d6b5b2b,83f17461,951d9c0c,c7962957,de6c6db6; gone )
+[02:52:24.269] selftest PASS [strict]: vehicle parts: rims set through ViceMenu shows in the list (rims 84750a17: listed; new 84750a17; gone 8b6ed7ea)
+[02:52:24.769] selftest PASS [strict]: vehicle parts: engine set through ViceMenu shows in the list (engine eab2ba57: listed; new eab2ba57; gone )
+[02:52:25.768] selftest PASS [strict]: vehicle parts: the neon kit's lights show in the list (neon option 3 (part ccb1ebde, listed): new 36ab438a,785f13e4,7ea2cfd7,ccb1ebde, gone )
+[02:52:26.235] selftest PASS [strict]: garage: Save this vehicle writes every part, marked full (0x4892BE1F9E76DE37 0 =2597077719,2718799445,122727530,2334041623,3695887359,4200784735,1717018290,1001769029,3315205035,3822667038,604891657,1855846884,2357970559,2759618567,2229695516,2124439964,2630651399,1169588378,1478568861,4066195255,227157842,778368949,19290335,2623552808,710714610,745489706,)
+[02:52:31.638] selftest PASS [strict]: garage: the spawned copy has exactly the saved car's parts (copy 1, 158 parts, saved 158; missing ; extra )
+[02:52:31.638] selftest PASS [strict]: garage: the player is put in the copy ()
+[02:52:46.806] selftest PASS [strict]: garage: F11 spawns the favourite with its parts (F11 bound 1, F9 bound 0, spawned 1, parts match 1)
+[02:52:52.537] selftest PASS [strict]: garage: keep my last car records it when the player gets out (out 1; last= 1 full 1, 158 parts, at 658.0 370.2 4.7, car at 658.0 370.2 4.7)
+[02:52:55.537] selftest PASS [strict]: garage: Reload Lua mods brings no second copy of the last car (spawns after the reload: 0)
+[02:53:16.071] selftest PASS [strict]: garage: far away, the last car waits; near, it comes back on the ground (0 spawns while 2 km away; then at 658.02 370.23 4.65, 12 s later 658.02 370.23 4.65; left at 658.03 370.22 4.65)
+[02:53:16.071] selftest PASS [strict]: garage: it has exactly its saved parts ()
+[02:53:25.536] selftest: done (part): 17 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu weather1 (live-20261218-025326-weather1): PASS, 43.4 s from reload to done
+[02:53:27.224] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:53:27.252] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:54:09.744] selftest PASS [strict]: weather: every weather type is set and read back (167 of 167 read back; not: none)
+[02:54:10.251] selftest PASS [strict]: weather: put back as it was (weather 57f53c65, was 57f53c65; time-cycle index -1; thermal 0)
+[02:54:10.252] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu weather2 (live-20261218-025411-weather2): PASS, 34.2 s from reload to done
+[02:54:12.140] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:54:12.167] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:54:25.903] selftest PASS [strict]: weather: time-cycle presets (48 of 48 groups' first preset took an index of its own, 48 cleared to -1, 4591 presets in all)
+[02:54:27.370] selftest PASS [strict]: weather: thermal vision (on 1, off again 1)
+[02:54:45.406] selftest PASS [strict]: weather: night vision (time-cycle index on 747, off -1)
+[02:54:45.936] selftest PASS [strict]: weather: put back as it was (weather 57f53c65, was 57f53c65; time-cycle index -1; thermal 0)
+[02:54:45.937] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu player (live-20261218-025448-player): FAIL, 25.5 s from reload to done
+[02:54:48.523] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:54:48.548] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:55:07.103] selftest PASS [strict]: player: health regeneration (from 110 of 170, 8 s: off +0, x10 +60, wanted 0)
+[02:55:07.437] selftest PASS [strict]: player: fill focus (focus 11.0 -> 20.0)
+[02:55:07.570] selftest PASS [strict]: player: refill stamina (stamina 20.8 -> 40.8 of 40.8)
+[02:55:07.570] selftest FAIL [strict]: player: wallet, stash and bank read (wallet $5919, stash $20100 (its stack $20000), checking $0, savings $0; Jason's total $26019)
+[02:55:09.638] selftest PASS [strict]: player: heat read (wanted 2: heat 9500; cleared: heat 0, wanted 0)
+[02:55:09.638] selftest PASS [strict]: player: switch to the other character (player ped f64b8603eb409887:000200076b250f3d, was f64b8603eb409887:000200036b250f3d)
+[02:55:10.671] selftest PASS [strict]: player: and back (back)
+[02:55:13.670] selftest PASS [accepted: read only: nothing in the menu changes it to compare against]: player: relationship read (2 (00000002))
+[02:55:13.671] selftest: done (part): 7 PASS (1 accepted), 1 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu peds (live-20261218-025513-peds): PASS, 34.7 s from reload to done
+[02:55:14.276] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:55:14.297] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:55:15.305] selftest PASS [strict]: peds: the list holds every ped model of the game's files (2715 models in 24 categories)
+[02:55:15.607] selftest PASS [strict]: peds: Ambient women spawns (a_f_m_aa_corporate_formal_mixed_high_00 spawned)
+[02:55:16.042] selftest PASS [strict]: peds: Ambient men spawns (a_m_m_aa_bigshot_beachpop_mixed_high_00 spawned)
+[02:55:16.475] selftest PASS [strict]: peds: Service women spawns (s_f_m_dirtycops_00 spawned)
+[02:55:16.976] selftest PASS [strict]: peds: Service men spawns (s_m_m_aa_bouncerhigh_00 spawned)
+[02:55:17.442] selftest PASS [strict]: peds: Gangs spawns (g_f_m_cashcity_00 spawned)
+[02:55:17.776] selftest PASS [strict]: peds: Leads spawns (player_story000_00 spawned)
+[02:55:18.242] selftest PASS [strict]: peds: Story characters spawns (cs_abe_gonzales spawned)
+[02:55:18.675] selftest PASS [strict]: peds: Story scene characters (csc) spawns (csc_dig_data_f_00 spawned)
+[02:55:19.142] selftest PASS [strict]: peds: Mission characters (m) spawns (m_air_beach_f_00 spawned)
+[02:55:19.641] selftest PASS [strict]: peds: Encounter characters (ie) spawns (ie_abufo_f_00 spawned)
+[02:55:20.108] selftest PASS [strict]: peds: Characters (cmp) spawns (cmp_abcc_f_00 spawned)
+[02:55:20.575] selftest PASS [strict]: peds: Extras (ex) spawns (ex_discoasp_bmx_rider_m_00 spawned)
+[02:55:21.074] selftest PASS [strict]: peds: Characters (cti) spawns (cti_deal_blst_m_00 spawned)
+[02:55:21.540] selftest PASS [strict]: peds: Characters (sws) spawns (sws_annped_1_f_00 spawned)
+[02:55:22.008] selftest PASS [strict]: peds: Characters (com) spawns (com_cbo_cbint_f_00 spawned)
+[02:55:22.473] selftest PASS [strict]: peds: Mannequins spawns (shops_f_mannequin spawned)
+[02:55:22.907] selftest PASS [strict]: peds: Animals: mammals spawns (crm_armadillo_ninebanded_m_00 spawned)
+[02:55:23.373] selftest PASS [strict]: peds: Animals: birds spawns (crb_anhinga_anhinga_m_00 spawned)
+[02:55:23.839] selftest PASS [strict]: peds: Animals: fish spawns (crf_barracuda_great_m_00 spawned)
+[02:55:24.307] selftest PASS [strict]: peds: Animals: reptiles spawns (crr_alligator_american_m_00 spawned)
+[02:55:24.773] selftest PASS [strict]: peds: Animals: frogs and toads spawns (cra_frog_bullamerican_m_00 spawned)
+[02:55:25.238] selftest PASS [strict]: peds: Animals: crabs spawns (crc_crab_landcuban_m_00 spawned)
+[02:55:25.673] selftest PASS [strict]: peds: More characters spawns (aft_keysstash_f_00 spawned)
+[02:55:26.142] selftest PASS [strict]: peds: Unnamed (by key) spawns (00877b07824e6d74 spawned)
+[02:55:37.571] selftest PASS [strict]: peds: the nearest NPC is found (made one at 4.8 m, found it at 4.8 m)
+[02:55:37.571] selftest PASS [strict]: peds: play as the nearest NPC (player ped f64b8603eb409887:000203b76b251123, own f64b8603eb409887:000200036b250f3d)
+[02:55:37.571] selftest PASS [strict]: play as: back to the own character (back)
+[02:55:38.741] selftest PASS [strict]: peds: wear the nearest NPC's look (model 05fe32fb3876d61d, wanted 05fe32fb3876d61d)
+[02:55:38.741] selftest PASS [strict]: peds: a look is saved in ViceMenu.ini (saved)
+[02:55:38.742] selftest PASS [strict]: wear the look: back to the own character (back)
+[02:55:39.009] selftest PASS [strict]: peds: a saved look is put on again (the saved model)
+[02:55:39.009] selftest PASS [strict]: saved look: back to the own character (back)
+[02:55:39.409] selftest PASS [strict]: animals: the player is an animal (crm_dog_boxer_f_00)
+[02:55:41.204] selftest PASS [strict]: animals: jump (z 9.18, highest 11.16)
+[02:55:41.738] selftest PASS [strict]: animals: bite a ped (2.0 m away, its health 150 -> 110)
+[02:55:41.739] selftest PASS [strict]: dog: back to the own character (back)
+[02:55:48.604] selftest PASS [strict]: animals: a bird flies (crb_crow_american_m_00: z 5.3, highest 19.5)
+[02:55:48.605] selftest PASS [strict]: bird: back to the own character (back)
+[02:55:48.606] selftest: done (part): 39 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu objects (live-20261218-025549-objects): PASS, 27.3 s from reload to done
+[02:55:50.413] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:55:50.439] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:55:54.056] selftest PASS [strict]: objects: the list holds every object model of the game's files (26,531 or more) (26566 objects in 36 categories)
+[02:55:54.441] selftest PASS [strict]: objects: Animation spawns (made ib_attachmenthelper; refused: none)
+[02:55:55.106] selftest PASS [strict]: objects: Building spawns (made mint_aircon_ceiling_01a; refused: none)
+[02:55:55.906] selftest PASS [strict]: objects: Code spawns (made prop_am_code_block_1x1; refused: none)
+[02:55:56.805] selftest PASS [strict]: objects: Commercial spawns (made mint_flyers_fleeca_01a; refused: none)
+[02:55:57.404] selftest PASS [strict]: objects: Cvar spawns (made cvar_am_alligator_carcass_flat_01a; refused: none)
+[02:55:58.304] selftest PASS [strict]: objects: Destruction spawns (made des_ahat_balcony_collapse; refused: none)
+[02:55:58.704] selftest PASS [strict]: objects: Doors spawns (made prop_am_door_defenderlock_01a; refused: none)
+[02:55:59.271] selftest PASS [strict]: objects: Electronics spawns (made ec_sea_monster_rc_blockout; refused: none)
+[02:56:00.104] selftest PASS [strict]: objects: Furniture spawns (made mint_2d_crazy_pass_flamingo_01a; refused: none)
+[02:56:00.505] selftest PASS [strict]: objects: Garden spawns (made prefab_am_garden_hottub_01a; refused: none)
+[02:56:01.139] selftest PASS [strict]: objects: Industrial spawns (made mint_airport_barrier_01a; refused: none)
+[02:56:01.737] selftest PASS [strict]: objects: Interiors spawns (made mint_construction_debris_micro_01a; refused: none)
+[02:56:02.306] selftest PASS [strict]: objects: Level design spawns (made ec_missing_tourist_corpse_temp; refused: none)
+[02:56:02.906] selftest PASS [strict]: objects: Lighting spawns (made le_adverts_busstop_dix; refused: none)
+[02:56:03.539] selftest PASS [strict]: objects: Minigame spawns (made a_td_dcdoor_double_frame; refused: none)
+[02:56:04.371] selftest PASS [strict]: objects: Motorsport spawns (made prefab_am_raceway_tent_01; refused: none)
+[02:56:04.972] selftest PASS [strict]: objects: Recreational spawns (made prefab_am_beach_hut_02a; refused: none)
+[02:56:05.573] selftest PASS [strict]: objects: Roadside spawns (made prefab_sea_bridge_01; refused: none)
+[02:56:06.171] selftest PASS [strict]: objects: Rural spawns (made prefab_am_greenhouse_pots_01; refused: none)
+[02:56:06.837] selftest PASS [strict]: objects: Secmotion hair spawns (made hairaccs_band_small_002; refused: none)
+[02:56:07.436] selftest PASS [strict]: objects: Signs spawns (made mint_audacitysculpture_tile_01; refused: none)
+[02:56:08.103] selftest PASS [strict]: objects: Statues spawns (made mint_am_memoriam_plaque_01a; refused: none)
+[02:56:08.938] selftest PASS [strict]: objects: Storage spawns (made prop_am_barrel_biohazard_01a; refused: none)
+[02:56:09.536] selftest PASS [strict]: objects: Structures spawns (made prefab_am_barnacles_01; refused: none)
+[02:56:10.136] selftest PASS [strict]: objects: Tools spawns (made mint_pegboard_01a; refused: none)
+[02:56:10.703] selftest PASS [strict]: objects: Vegetation bushes spawns (made veg_bush_fern_low_01; refused: none)
+[02:56:11.370] selftest PASS [strict]: objects: Vegetation crops spawns (made veg_crop_cornstalks_debris_01; refused: none)
+[02:56:11.938] selftest PASS [strict]: objects: Vegetation far-away cards spawns (made veg_bush_agave_lrg_01_fm_imposter; refused: none)
+[02:56:12.608] selftest PASS [strict]: objects: Vegetation grass spawns (made veg_flw_blazing_star_lrg_01; refused: none)
+[02:56:13.204] selftest PASS [strict]: objects: Vegetation palms spawns (made veg_tree_palm_areca_grp_lrg_01; refused: none)
+[02:56:13.770] selftest PASS [strict]: objects: Vegetation rocks spawns (made prop_am_excon_stonestack_lrg; refused: none)
+[02:56:14.438] selftest PASS [strict]: objects: Vegetation trees spawns (made veg_tree_baldcypress_bo_airplant_01; refused: none)
+[02:56:15.007] selftest PASS [strict]: objects: Vegetation underwater spawns (made prefab_am_seaweed_cluster_large_01; refused: none)
+[02:56:15.870] selftest PASS [strict]: objects: Vehicles static spawns (made mint_airplane_sculpture_01a; refused: none)
+[02:56:16.703] selftest PASS [strict]: objects: Vendor spawns (made prop_am_food_cart_01a; refused: none)
+[02:56:17.071] selftest PASS [strict]: objects: Vfx spawns (made vfx_dm_bul_dirt_entry_01; refused: none)
+[02:56:17.372] selftest PASS [strict]: objects: spawn by a typed name and by a typed key (by name 1, by key 1 (0 -> 2 props))
+[02:56:17.373] selftest: done (part): 38 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu squad (live-20261218-025617-squad): PASS, 16.8 s from reload to done
+[02:56:17.915] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:56:17.943] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:56:22.140] selftest PASS [strict]: bodyguards: one is made and joins the player's group (made 1, in the player's group 1)
+[02:56:32.904] selftest PASS [strict]: bodyguards: the bodyguard follows (17.4 m away after the player moved, 5.9 m after up to 20 s)
+[02:56:33.475] selftest PASS [strict]: bodyguards: the bodyguard fights the ped it is sent at (target made 1; in combat or hurt 1 (health 150 -> 150))
+[02:56:34.341] selftest PASS [strict]: bodyguards: the nearest NPC is recruited (2 in the squad)
+[02:56:34.341] selftest PASS [strict]: bodyguards: dismissed, none left (squad 0, guard exists 0)
+[02:56:34.342] selftest: done (part): 5 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+-- ViceMenu vehicles (live-20261218-025634-vehicles): PASS, 25.2 s from reload to done
+[02:56:35.842] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:56:35.869] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:56:41.674] selftest PASS [strict]: vehicles: a car is made and the player is in it (ambulance, in it 1)
+[02:56:46.240] selftest PASS [strict]: vehicles: siren stages (off, lights only, lights and sound) (Lights and sound: on 1 audio 1, Lights only: on 1 audio 0, Off: on 0 audio 0)
+[02:56:50.243] selftest PASS [strict]: vehicles: auto drive drives the car (moved 12.2 m in 4.0 s)
+[02:56:56.774] selftest PASS [strict]: vehicles: a flying car stays up, and falls once fly is off (flying: 34.3 -> 34.3 m in 3 s; fly off: 3.6 m 3 s later)
+[02:56:59.677] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev 1584e16; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

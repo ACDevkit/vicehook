@@ -1,0 +1,27 @@
+B19: the game's running scripts (scriptList, scriptStatics, scriptNativeAs, scriptFunctionCall), ViceHookTest parts scripts and flow, one live larp game, 2026-12-18. ViceHook built from this tree before the commit (the build stamps e75f279-dirty). The flow part checks the story flow calls, which now call their functions through scriptFunctionCall and find the flow program without the fixed address.
+
+[16:17:52.667] selftest: waiting for the player ped
+[16:17:52.674] selftest: player ped found, checking in 1 s (loaded into a running world)
+[16:17:52.674] selftest: the start: 12:00, weather sunny
+[16:17:53.683] selftest PASS [strict]: B19: scriptList lists the running scripts, this one among them with the game's own id and hash (6 running: 7:5b5eeffe 25:368ee7b8 26:2fec8830 27:fe9e9cd7 28:074c5c69 29:71bd9cf7; this one 7 (5b5eeffe))
+[16:17:53.702] selftest PASS [strict]: B19: scriptStatics finds each running script's statics, and none for a thread that isn't running (6 of 6 with statics (this one's at 0000000D3230CE10); a thread id not running: 0000000000000000)
+[16:17:53.710] selftest PASS [strict]: B19: scriptNativeAs runs a native as another script, and this one is itself again after (as thread 25 (368ee7b8): ran 1, GET_HASH_OF_THIS_SCRIPT_NAME 368ee7b8; then for this one 5b5eeffe)
+[16:17:53.713] selftest PASS [strict]: B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import ()
+[16:17:53.713] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev e75f279-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[16:17:59.784] selftest: waiting for the player ped
+[16:17:59.785] selftest: player ped found, checking in 1 s (loaded into a running world)
+[16:17:59.785] selftest: the start: 12:00, weather sunny
+[16:18:00.816] selftest PASS [strict]: player ped and position (ped 15be591aeeea63e9:000200036b25cd20 at -5.9 -937.3 194.0)
+[16:18:00.816] selftest PASS [strict]: health (health 170 / 170)
+[16:18:01.147] selftest PASS [strict]: spawnObject: a prop (prop_am_gurney_01a 15be591aeeea63e9:000203f66b25cd39 visible 1)
+[16:18:01.480] selftest PASS [strict]: spawnPed: a person (a_f_m_aa_corporate_formal_mixed_high_00 15be591aeeea63e9:000203f76b25cd39 visible 1)
+[16:18:03.010] selftest PASS [strict]: spawnVehicle: a car (banshee 15be591aeeea63e9:000203f96b25cd39 visible 1)
+[16:18:03.010] selftest PASS [strict]: overlay: getTextWidth measures text (Vice 0.0308, ViceVice 0.0616, the sample 0.3202 of the window's width; empty 0.0000)
+[16:18:04.011] selftest: picture text-width overlay
+[16:18:04.512] selftest PASS [strict]: overlay: a picture of the bar and its two texts (text-width)
+[16:18:06.644] selftest PASS [strict]: watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls (registered 1, 278 calls by game scripts in 2 s, 0 more during 50 of mine)
+[16:18:06.847] selftest PASS [strict]: B3: a game function found by pattern is hooked and unhooked; its bytes come back (1 match(es), hook 1, first byte 41 then E9 then 41, called 0 times while hooked)
+[16:18:06.994] selftest PASS [strict]: story: flow status (program 0xEA7000000  runner type rec 0xEA7BDD578 (hash 0x8976664462BD8B56)  state rec 0xEA7C5B9D0  provider rec 0xEA7BBF428)
+[16:18:07.337] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[16:18:07.869] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[16:18:07.869] selftest: done: 12 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev e75f279-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

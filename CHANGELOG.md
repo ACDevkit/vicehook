@@ -1,5 +1,218 @@
 # Changelog
 
+## 0.20.0 (2026-12-18)
+
+- **A script that doesn't wait is named in the log.** A plugin's script holds up the frame until it waits, and after
+  about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
+  15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
+  work.
+- **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
+  `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
+- **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"
+  for a save whose account the game hasn't opened yet, so a test can tell that from $0.
+- **Keys in use.** A plugin says which keys or pad combo it uses with `inputClaim`, and a Lua mod with
+  `vh.input_claim`. When two want the same keys, or one takes a key the runner (larp, VODKA, darner, VIctory,
+  FoxHound) or ViceHook already has, ViceHook.log says so. ViceMenu's Keys > Keys in use page lists every claim, the
+  ones that clash first, then the runners' own keys and the keys of the VISE mods we know. Claiming takes no key away,
+  so nothing stops working when two mods want one.
+- **A mod's pictures where the game shows its own.** `mapSpriteAdd` gives a map marker a sprite of the mod's own,
+  `mapSpriteSwap` shows a mod's picture in place of one of the game's sprites, and `uiPictureSwap` does the same for a
+  picture of the game's UI, such as a stock phone icon. The pictures come from a texture dictionary the mod ships as a
+  loose file for vicerpf's mod loader. A plugin reload puts the game's own back.
+- **`tools/jobcheck.py`** checks a job file for the second PC before it's queued, for the setup faults that
+  cost whole runs (see docs/CONSOLE.md, "Jobs for a second PC").
+- **Game font text that stays sharp at any size.** `gameAtlasSdf` gives the game's fonts as one distance field picture,
+  and `drawImagePartSdf` draws from it at any size and colour without the edges going soft. ViceHook draws the field
+  from the fonts' outlines itself, and the overlay turns it into sharp text on the CPU, so it works where the overlay
+  draws in software too.
+- **Game functions and fields by name.** `gameFn("uilog.objective.set")` gives an engine function or global by a name
+  that stays the same from build to build. `gameFieldGet` and `gameFieldSet` read and write a field of a vehicle or a
+  ped by name (`vehicle.top_speed_modifier`, `vehicle.siren.state`, `ped.knock_off_vehicle`). ViceHook reads where
+  each field is out of the code of a native that uses it, so on a build whose code differs the field says
+  "unavailable" and why, never a wrong address. Lua has `vh.game_field`, `vh.game_field_set` and
+  `vh.game_field_info`. The list is in docs/PLUGINS.md.
+- **The game's fonts at any size.** `gameAtlasAt` makes the font atlas at the size you ask for, of every font or one
+  alone, so big text stays sharp: pricedown alone at 180 px is one picture of about 2000 x 1600.
+- **Rust, C and Zig plugins.** `sdk/rust/vicehook` is a Rust crate for plugins: `vicehook::sys` has every export,
+  made from `sdk/abi/exports.txt`, and `vicehook::natives` every native, typed. `vicehook::plugin!` sets up the script
+  and the keys. `template-rust` builds a plugin with `cargo build`. `examples/c` and `examples/zig` do the same from
+  the plain C header. All three put a Banshee in front of you on F7. See docs/rust.md.
+- **Bone poses.** `pedBoneRotationSet` turns one of a ped's bones on top of its animation, every frame, and the bones
+  under it follow, so a turned forearm carries the hand. `pedBoneRotationClear` gives it back, and a plugin reload
+  clears them all.
+- **giveItem tells you when the game gave nothing.** It returned TRUE once the game took the request, even when
+  the game then turned the give down or the item never reached the ped. Now it is TRUE only when the ped got it (a
+  weapon it hadn't had, or more of the item), and ViceHook.log says when it didn't.
+- **Test runs: the map's index.** A self-test part can ask `tools/live.py` for pictures of the pause map's index, one
+  per tab, with `selftest: pausemappic NAME`. ViceHookTest's `pausemap` part checks it. `live.py`'s window pictures
+  also come out right with Windows scaling on: a game window that isn't DPI aware used to come with black around it.
+- **Fixed: ViceHookTest's done line after a part reloads the plugins.** It counted only the checks after the reload.
+- **Fixed: one line could block the control pipe while the game was paused.** The pause menu holds the game's
+  scripts, and a pipe line that needs them (a native, say) waited for them with no limit, so not even `pad B` got
+  through to close the menu. Now such a line gives up after 10 s with `ok` false, and the pipe takes the next line.
+- **Lua: the game's own fonts and button icons.** `vh.game_atlas` gives the game atlas, with its fonts and icon
+  names, and `vh.game_atlas_glyph` and `vh.game_atlas_icon` say where each glyph and icon sits in it. `vh.draw.image_part`
+  draws part of a picture, so a mod can write in pricedown or show a button icon.
+- **Lua: bone poses.** `vh.bone_rotation(ped, "SKEL_L_FOREARM", 0, 0, 80)` turns a bone, by its tag or its name,
+  and `vh.bone_rotation_clear` gives it back. A mod's own turns are given back when it closes or reloads.
+- **Lua: the game's fonts at another size.** `vh.game_atlas("pricedown", 180)` makes the atlas of one font at 180 px to the em,
+  and `vh.game_atlas(nil, 64)` of every font at 64, so large text stays sharp. Pass that table to `vh.game_atlas_glyph` and
+  `vh.game_atlas_icon` to find a glyph in it.
+- **Lua: sharp game fonts at any size.** `vh.game_atlas_sdf("pricedown")` gives the font as a distance field, and
+  `vh.draw.image_part_sdf` draws a part of it sharp at any size and in any colour.
+
+## 0.19.0 (2026-12-18)
+
+- **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
+  17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
+  draws them itself from the outlines in your own game files (vicerpf copies the two files out). `drawImagePart`
+  draws part of a picture, so a mod can write a word in pricedown or show the A button.
+- **Where a plugin's script faulted.** The log line for a script that faults now says where, as
+  `module+offset`, and for an access violation the address it read or wrote:
+  `faulted (0xC0000005) at MyPlugin.asi+0x1A2B, writing 0x10`.
+- **Fixed:** a plugin built for a newer ViceHook made Windows show an "Entry Point Not Found" box at start, which
+  held the game until it was closed. Now only `ViceHook.log` says what the plugin needs, as it already did.
+- **JavaScript and TypeScript scripts.** `ViceJS.asi` runs `.js` files from `mods\js\` on QuickJS, each on its own,
+  and runs a file again when you save it. `vh.native` takes every native by name, and `SDK\js\vh.d.ts` types them
+  all for TypeScript, so a wrong argument is an error before the game starts: `docs/javascript.md`.
+- **The game's running scripts.** `scriptList` lists them with their name hashes, `scriptStatics` finds a running
+  script's statics, `scriptNativeAs` runs a native as another script, and `scriptFunctionCall` calls a function of
+  a program by its hash. The story flow calls now find their program the same way, so they no longer rely on a fixed
+  address.
+- **C# scripts.** `ViceHook.NET.asi` runs `.cs` files from `mods\dotnet\scripts\` on .NET 8, compiled when the game starts
+  and again when you save one. A script derives from `Script` and gets every native by name, `Ped` and `Vehicle`
+  classes, `World.CreateVehicle` and the keys. A compile error names the file and line. It ships in a zip of its own
+  (`ViceHook-dotnet-<version>-x64.zip`) and needs the .NET 8 runtime: `docs/csharp.md`.
+- **Lua: the mod loader's loose files.** `vh.stream_files` lists the loose streamed files vicerpf's mod loader
+  registered, a page at a time, and `vh.stream_files("clip_dictionary")` just the custom animations. It needs
+  `vicerpf_mods.dll` 0.2.2 or newer.
+- **gta6-mod-sdk mods run unchanged.** `ViceModSdk.asi` loads the mods in `mods\gta6-mod-sdk\` (the DLLs that
+  export `victory_mod_query`) and gives them that SDK's API on ViceHook, with its F5 menu. It stands aside when the
+  SDK's own `gta6-mod-sdk.dll` is loaded. What works and what doesn't yet: `docs/porting/from-gta6-mod-sdk.md`.
+- **Lua: shop lists.** `vh.shop_items` reads a shop's list, `vh.shop_item_add` and `vh.shop_item_remove` change
+  what it offers, the gun counter included, and `vh.shop_clear` undoes a mod's changes. They're undone when the mod
+  reloads too, and a change another mod made since is left alone.
+- **Shop item lists.** `shopItemAdd` and `shopItemRemove` change which items a shop offers, the gun counter
+  included, until the plugins reload. `shopItems` reads a shop's list. Each item goes under one of the shop's
+  categories, as in the game's own catalogue.
+- **The loose files a mod streamed.** `streamFiles` lists the models, map files and clip dictionaries the game
+  registered through vicerpf's mod loader (0.2.2 or newer), each with whether it replaced a game file or was added.
+  `VH_STREAM_CLIP_DICTIONARY` lists only the custom clip dictionaries.
+- **Lua: clothing and awards.** `vh.item_count` reads how many of an inventory item a ped has, and `vh.item_award`
+  grants one of the game's awards, the way the game gives its clothing. An award stays with the save, and a reload or
+  uninstall doesn't take it back.
+- **Money into BuckMe checking.** `moneyAdd(VH_MONEY_CHECKING, amount)` puts money into checking the way the game
+  deposits it, read back with `moneyGet`. It needs a save where the account is open (from Buck Me, in chapter 1);
+  before that it says no and nothing moves. Family Savings and taking money out of the bank aren't done yet.
+- **Clothing that stays with the save.** `itemAwardGrant` grants one of the game's awards into the player's
+  inventory the way its own scripts do, and an award is how the game gives clothing: 0xA7328FCC gives a set of 14
+  pieces. `itemCount` reads how many of an item a ped has, so a piece in the wardrobe counts 1.
+- **Lua: time-cycle values.** `vh.timecycle_var` reads one of the game's time-cycle values by name, such as
+  `"postfx_exposure"`. `vh.timecycle_var_set` holds one over the weather and the game's modifiers, and
+  `vh.timecycle_var_clear` gives it back. A mod's held values go back when it reloads.
+- **ViceLuau runs nofilter.** VISE's `_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE` and
+  `_GET_TIMECYCLE_VAR` now work in `.luau` scripts. One difference: while a value is held, `_GET_TIMECYCLE_VAR`
+  reads the held value, not the game's own from under it.
+
+## 0.18.0 (2026-12-18)
+
+- **Both MCP servers side by side.** `docs/CONSOLE.md` shows how to add vicerpf's server (0.6.0 and later) next to
+  `tools/mcp.py`, so one client can read an archive, pack a mod and check it in the running game.
+- **Fixed: Modmee's menu pages didn't show in ViceMenu.** Its menu code is in a second DLL, which looks for
+  vise-menu.asi by walking the loaded modules. DLLs that a VISE plugin loads itself now find ViceHook's menu table
+  too, so Modmee's "Look" and "Become someone" pages show under Plugins.
+- **Streamed files in a mod package.** `data/stream/<name>` holds models, map files, clip dictionaries and archetype
+  files as `vicerpf mod pack --loose` writes them, read by vicerpf-modloader 0.2.1 or newer. A file with one of the
+  game's names replaces it, a new name is added. A clip dictionary under a new name doesn't play yet (docs/PACKAGE.md).
+- **Lua: marker icons, colours and sizes.** `vh.marker_sprite`, `vh.marker_colour` and `vh.marker_scale` change a
+  mod's marker, and `vh.marker_info` reads back its style, icon, filter row and size. Colours go by name, such as
+  `"red"` or `"light_blue"`.
+- **Fixed: `tools/live.py` passed a part whose pictures failed.** It printed PASS from the part's own checks, and
+  the picture check ran after it. Now it checks the pictures before the verdict, so a failed picture fails the part.
+- **`selftest: fixedpic NAME` for before and after pictures.** `tools/live.py` takes them from one fixed camera, with
+  a pad press first so the HUD stays up and a wait for the change to show.
+- **Single time-cycle variables.** `timecycleVarGet` reads one variable's value this frame (by the joaat of its name,
+  `postfx_exposure` or `light_dir_mult` for example), and `timecycleVarSet` holds one at a value until
+  `timecycleVarClear` or a reload. It goes through the game's own modifier list, so nothing else of the look changes.
+- **Porting guides.** `docs/porting/` says how to move a VISE plugin or Luau script, a ScriptHook VI plugin or a
+  Menyoo DX12 plugin to ViceHook's own API, in English and Chinese. Each has a worked port in `examples/ports/`, and CI
+  builds them and runs the Lua port's test.
+
+## 0.17.0 (2026-12-18)
+
+- **ViceHook runs under Kelvaroq.** Kelvaroq maps the game itself and loads only "script hooks", so it gets an adapter,
+  `ViceHookKelvaroq.dll`: put it beside `ViceHook.dll` and add it on Kelvaroq's Mods page with **Add a script hook…**
+  (loader/LOADER.md). For a launcher of its own kind, `gameImageSet` tells ViceHook where the game is mapped.
+- **Fixed: `mapMarkerColour` changed nothing.** The game's colour native only colours blips that have another object
+  behind them, and a marker has none. It now puts on one of the game's blip modifiers that sets a colour:
+  `VH_MARKER_COLOUR_RED`, `_GREEN`, `_LIGHT_BLUE`, `_YELLOW`, `_GOLD`, `_ORANGE`, `_PURPLE`, `_PINK`, `_WHITE` and
+  `_GREY`, and 0 takes it off again.
+- **Debugging a running mod.** The console line `lua @MOD CODE` runs code inside a running Lua mod, and `menu` prints
+  the menu tree, both through the control pipe. The MCP server in `tools/mcp.py` gets a `menu` tool and a `mod`
+  argument for `lua`.
+- **ViceHook.log is written on a thread of its own.** A plugin or Lua mod that logs a lot no longer holds up the
+  game's frame while the disk catches up. A crash report still writes out every line that was waiting.
+- **Fixed: `giveItem` with a count other than 2 sent the game a request it doesn't take.** The count now goes where
+  the game reads it, with "exactly this amount".
+- **The mod list:** `install.bat -ListMods` shows the mods on
+  [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/), and
+  `install.bat -FromList <id>` installs one. It downloads the author's own GitHub release and refuses it unless its size
+  and SHA-256 are the ones the list approved. A plain `.asi` zip goes in by the entry's copy rules, and
+  `-RemoveMod <id>` takes it out again. The list links only; it hosts no files.
+- **VISE's Luau scripts run on ViceHook.** The new `ViceLuau.asi` runs the `.luau` scripts written for VISE,
+  unchanged, from `scripts\`: each in its own Luau VM with the `vise` functions, reloaded when you save one. All 51 of
+  VISE 0.8.0's example scripts load. What isn't there yet answers "not in ViceHook yet" ([docs/luau.md](docs/luau.md)).
+- **Any UI picture of the game.** `createTexture("game-picture:<name>")` loads a picture from the game's UI texture
+  store by its name (or `game-picture:#<key>` by its key), at its own size and with its transparency. A plugin draws
+  it with `drawImage` and frees it with `releaseTexture`. Phone wallpapers, icons and vehicle pictures all work this
+  way, except pictures stored with one compression ViceHook can't read yet. In a Lua mod it's
+  `vh.texture("game-picture:<name>")`.
+
+## 0.16.0 (2026-12-18)
+
+- **ViceMenu answers `vicehook.menu.tree`** with its pages, their items and values, and the page open now, so a
+  tool on the control pipe can show the whole menu.
+- **Fixed: no game pictures under a larp started away from the game's folder.** larp is started as
+  `larp run "<game folder>\game_scarlett_master.exe"`, and ViceHook didn't look there for the game's picture store. It
+  now checks the folders named on the layer's command line too.
+- **Fixed: Mods > Install from a zip did nothing under Wine and Proton.** It used Windows' `tar.exe`, which they don't
+  have. ViceMenu now reads the zip itself (stored or deflated, each file's CRC-32 checked), and uses `tar.exe` only for
+  a zip it can't read (#78).
+- **Fixed: the self-test's cash check failed on a wallet already at $20,000,** the most the cash cheat tops it up to.
+  It now takes the wallet down to $10,000 first (#78).
+- **`moneyGet` reads the stash and the bank the way the game totals them**, from the accounts' cash, not the stats
+  the game keeps of them. Those stats often lag behind.
+- **Fixed: ViceHook sometimes stayed off under larp-more-better** with "PLAYER_PED_ID, GET_FRAME_COUNT or
+  GET_ID_OF_THIS_THREAD missing". The layer can finish a few native handlers after the game is mapped. ViceHook now
+  scans again for up to 30 s before it gives up (#75).
+- **Teleports to the waypoint and to landmarks hold you on the ground until it loads.** In one test the player
+  was put on the ground and then fell through it, 138 m down.
+- **Removed from ViceMenu: rounds for the weapon in hand, and "Who plays it" on Animations.** Neither worked in the
+  game: the ammo kind never changed, and a clip didn't start on the nearest person. Clips play on you.
+- **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
+  with no file rebuilt, and can change it again while it shows. `textLabelClear` gives the game's text back and
+  `textLabelGet` reads what the game would show. A plugin's labels go when it reloads.
+- **Mod packages with loose files.** A package's `data/` can be plain files in `data/<mount>/<path>`, with no
+  `vicerpf-mod.json`. `install.bat -Mod` copies them to `loose\<id>` in the mods folder, where vicerpf's mod loader
+  reads them in place of the game's, and `-RemoveMod` takes them out again. Nothing is rebuilt.
+- **Lua mods without ViceMenu.** The zip has a new `ViceLua.asi` that runs the Lua mods in `scripts\` on its own, so
+  they work with Kerosene or with no menu at all. When ViceMenu is loaded it stands aside and ViceMenu runs them as
+  before, so a mod never runs twice. Without ViceMenu a mod's pages and `vh.ask_text` don't show, and the mods you
+  switched off in ViceMenu stay off ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
+- **More for Lua mods:** clips from the game's animation dictionaries (`vh.anim`), fonts from files or Windows
+  (`vh.font`), pictures from pixels (`vh.pixels`), a clip box for drawing (`vh.draw.clip`) and box outlines, the
+  game's text labels (`vh.text_label`), a choice of up to four buttons on the HUD (`vh.hud.choices`, and
+  `hudPromptFor` for plugins), `vh.on_unload` before a reload, moving a sound placed in the world
+  (`vh.audio.move`, and `audioMove` for plugins), the story's missions (`vh.missions`), the pad's kind, the window's
+  size, and a few smaller ones: `vh.store.keys` and `clear`, `vh.cancel_all`, `vh.mem_string`, `vh.native_id`,
+  `vh.imports`, `vh.platform`, `vh.stats`. Widgets get a separator, two on a row, and colours of your own. All in
+  [docs/lua-api.md](docs/lua-api.md).
+- **An MCP server for the running game:** `tools/mcp.py` lets an MCP client (Claude Code, an editor) run console lines,
+  natives and Lua, read `ViceHook.log`, take pictures, reload plugins and run self-test parts, all through the
+  control pipe. See docs/CONSOLE.md.
+- **New console lines** `where` (the mods folder and the log's path), `log [N] [TEXT]` (the log's last lines) and
+  `lua CODE` (run Lua in the game's Lua host).
+
 ## 0.15.0 (2026-12-18)
 
 - **Kerosene is the default menu in the installer.** `install.bat` asks: Kerosene (Enter), ViceMenu or none.
@@ -22,10 +235,8 @@
   `natives.html#ENTITY::GET_ENTITY_COORDS` now shows just that native.
 - **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
   and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
-- **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).
 - **Animation clips:** Animations > Clips plays 37,525 of the game's animations one by one, in six groups
-  (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them. "Who plays it" gives a clip or
-  a scenario to the nearest person instead of you.
+  (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them.
 - **Fixed: no PlayStation pad under larp builds without SDL.** LarpCity's larp reads the DualSense through Windows' HID
   driver, so ViceHook, which listened to XInput and SDL only, saw no pad there: ViceMenu didn't open with RB + d-pad
   right and Lua widgets got no pad. ViceHook now also reads DualSense, DualSense Edge and DualShock 4 pads from their HID
@@ -46,6 +257,10 @@
   On a page that fits, the wheel now moves the selection a row a notch.
 - **Fixed: a place teleport could leave you in the water** where a place's point lies at the water's edge. When the
   ground there is under water, you now go to the nearest dry ground within 150 m.
+- **Fixed: two places landed you in the sea:** Corsair Key, area 10 and Abismo Key, neighbourhood 1. Their points
+  are off the shore, so they're out of Places now.
+- **Fixed: an interior high up could drop you to your death** before its floor loaded. Going into an interior now holds
+  you still until it has, and puts you back where you were if there is still no floor.
 - **Fixed: going into a far interior** sometimes gave up before it loaded. It now waits up to 15 s.
 - **Fixed: `install.bat -Mod` with two mods.** The installer's help showed `-Mod a.zip -Mod b.zip`, which stops with an
   error. `install.bat -Mod a.zip,b.zip` now installs both.

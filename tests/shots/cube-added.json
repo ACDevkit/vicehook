@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the new prop is drawn at the spot",
+   "box": [
+    0.3,
+    0.2,
+    0.4,
+    0.5
+   ],
+   "expect": "differs",
+   "from": "cube-none",
+   "min": 0.05
+  }
+ ]
+}

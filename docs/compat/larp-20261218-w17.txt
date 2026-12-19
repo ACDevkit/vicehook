@@ -1,0 +1,21 @@
+W17 (the game's fonts as a distance field), self-test part sdf at d973174 under larp, 2026-12-18
+
+A live run (homePC job w17-d973174). gameAtlasSdf("pricedown") makes pricedown alone as a signed distance field at 48
+px to the em with a 6 px reach (one 2048 x 281 picture). The overlay draws VICEHOOK from it with drawImagePartSdf at
+32, 96 and 200 px to the em on a dark panel; by eye all three are sharp, with clean edges at every size. Every check is
+strict. The run's before-picture spec counted ViceHook's own "Plugins reloaded" toast in its box; the spec now keeps
+above that corner (tests/shots/sdf-before.json), and tools/shotcheck.py on the run's own pictures with it gives the
+four picture lines below.
+
+== Self-test lines
+[20:39:42.899] selftest: waiting for the player ped
+[20:39:42.900] selftest: player ped found, checking in 1 s (loaded into a running world)
+[20:39:42.900] selftest: the start: 12:00, weather sunny
+[20:39:44.855] selftest PASS [strict]: W17: pricedown as a distance field: a picture, its reach and the glyphs' places (state 1 : texture 0, 2048 x 281, em 48, reach 6; A 36x44 origin 5,37 advance 24.7)
+[20:39:44.855] selftest: picture sdf-before overlay
+[20:39:47.208] selftest: picture sdf-drawn overlay
+[20:39:47.749] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.19.0 dev d973174; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS sdf-before: nothing drawn yet (above the toast corner) (0.0% drawn)
+shot PASS sdf-drawn: VICEHOOK at 32 px, white (18.1% within 30 of #FFFFFF)
+shot PASS sdf-drawn: VICEHOOK at 96 px, white (30.6% within 30 of #FFFFFF)
+shot PASS sdf-drawn: VICEHOOK at 200 px, white (37.0% within 30 of #FFFFFF)

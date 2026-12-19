@@ -9,6 +9,8 @@ bin="$t/bin"
 mkdir -p "$bin"
 printf 'stand-in ViceHook.dll 1' > "$bin/ViceHook.dll"
 printf 'stand-in ViceMenu.asi 1' > "$bin/ViceMenu.asi"
+printf 'stand-in ViceLua.asi 1' > "$bin/ViceLua.asi"
+printf 'stand-in ViceLuau.asi 1' > "$bin/ViceLuau.asi"
 H="$t/home"
 
 check() {  # check <what> <condition as a shell test string>
@@ -34,7 +36,7 @@ printf 'game:\n  exe: x.exe\n  prefix: %s\n' "$other" > "$H/.config/lutris/games
 run --dry-run
 check 'dry run: says it, changes nothing' '[ $code -eq 0 ] && echo "$out" | grep -q "Dry run: nothing was changed" && [ ! -e "$steam/victory/mods/ViceHook.dll" ]'
 run
-check 'Steam (Proton): VIctory mods folder made and filled' '[ -f "$steam/victory/mods/ViceHook.dll" ] && [ -f "$steam/victory/mods/ViceMenu.asi" ]'
+check 'Steam (Proton): VIctory mods folder made and filled' '[ -f "$steam/victory/mods/ViceHook.dll" ] && [ -f "$steam/victory/mods/ViceMenu.asi" ] && [ -f "$steam/victory/mods/ViceLua.asi" ]'
 check 'Lutris: darner mods folder' '[ -f "$lutris/ViceHook.dll" ]'
 check 'Heroic: larp mods folder beside larp.exe' '[ -f "$heroic/mods/ViceMenu.asi" ]'
 check 'Bottles: VODKA mods folder beside vodka.exe' '[ -f "$bottles/mods/ViceHook.dll" ]'

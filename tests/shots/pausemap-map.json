@@ -1,0 +1,31 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the map's bar of tabs along the top",
+   "box": [
+    0.7,
+    0.005,
+    0.25,
+    0.065
+   ],
+   "expect": "colour",
+   "colour": "#1C1C2C",
+   "tol": 10,
+   "min": 0.8
+  },
+  {
+   "name": "no index list on the left yet",
+   "box": [
+    0.04,
+    0.45,
+    0.22,
+    0.5
+   ],
+   "expect": "colour",
+   "colour": "#1C202C",
+   "tol": 6,
+   "max": 0.2
+  }
+ ]
+}

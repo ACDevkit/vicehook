@@ -1,0 +1,30 @@
+C5 (a new prop made from a cube, vicerpf fit), self-test part cube at 075cf68 under larp, 2026-12-18
+
+A fresh boot (homePC job c5-075cf68) with vicerpf-modloader branch stream-fix 0a4e2d2 (the same code as v0.2.1) and
+two loose files in mods\loose\c5\stream, both made with vicerpf: vh_c5_cube.zdr, a 0.6 m cube (an OBJ with one normal
+a face) placed into mint_sign_biohazard_01a's .glb with vicerpf fit (12 of its 19 free triangles, the rest folded
+into the cube's centre) and packed with mod pack --loose under a new name; am_ld_icons.ztyp with one more archetype,
+vh_c5_cube. Nothing was rebuilt. The prop is spawned 3 m in front of the player, before a scripted camera, and
+pictured. Every check is strict. The picture compare is tools/shotcheck.py against tests/shots/cube-*.json. In the
+picture the box shows on the floor with the sign's texture on its faces. Its collision is the sign's.
+
+== Self-test lines
+[12:34:21.269] selftest: waiting for the player ped
+[12:34:21.272] selftest: player ped found, checking in 1 s (loaded into a running world)
+[12:34:21.272] selftest: the start: 12:00, weather sunny
+[12:34:22.445] selftest PASS [strict]: C5: the loader took stream\vh_c5_cube.zdr (\vh_c5_cube.zdr: added (streaming index 000104CD))
+[12:34:22.445] selftest PASS [strict]: C5: the loader took stream\am_ld_icons.ztyp (\am_ld_icons.ztyp: replaces the game's (archive handle 094F0000))
+[12:34:30.026] selftest PASS [strict]: C5: the new prop vh_c5_cube spawns (spawnObject A33107EE3BBFB912 at -5.43 -935.07 192.57: spawned)
+[12:34:30.026] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.17.0 dev 075cf68; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/cube-*.json)
+shot PASS cube-added: the new prop is drawn at the spot (27.6% differs from cube-none)
+shot PASS cube-none: the floor before the prop is spawned (spread 508)
+
+== The loader (vicerpf_mods.log)
+stream: 2 loose streamed files
+stream: RegisterStreamingFile 1 found, the one-file registration 1 found
+stream mods\loose\c5\stream\am_ld_icons.ztyp: type 74, hash 3E14412C, key 85E7038FCAD99E5D, handle 0000000C
+stream mods\loose\c5\stream\vh_c5_cube.zdr: type 2, hash F22ADC5F, key A33107EE3BBFB912, handle 0000000D
+stream mods\loose\c5\stream\vh_c5_cube.zdr: added (streaming index 000104CD)
+stream mods\loose\c5\stream\am_ld_icons.ztyp: replaces the game's (archive handle 094F0000)

@@ -1,0 +1,22 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "vise.ui.draw_rect: green in its box",
+   "box": [0.06, 0.41, 0.08, 0.08],
+   "expect": "colour",
+   "colour": "#00FF00",
+   "min": 0.8
+  },
+  {
+   "name": "vise.ui.draw_rect: nothing under the box",
+   "box": [0.06, 0.52, 0.08, 0.05],
+   "expect": "empty"
+  },
+  {
+   "name": "vise.ui.draw_text: LUAU",
+   "box": [0.20, 0.40, 0.10, 0.05],
+   "expect": "drawn"
+  }
+ ]
+}

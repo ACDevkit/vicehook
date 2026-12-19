@@ -1,0 +1,23 @@
+W6 (single time-cycle variables), self-test part tcvar at 4ba9c34 under larp, 2026-12-18
+
+A live run (homePC job w6-4ba9c34) on this build, started fresh. The part reads postfx_exposure and light_dir_mult
+with timecycleVarGet, holds postfx_exposure at -3 with timecycleVarSet, reads it back, clears it with
+timecycleVarClear and reads it again; pictures before, while set and after, from one scripted camera on the player,
+each 3 s after the change (the game eases exposure in over a second or two; try 2 took its picture at 0.5 s and it was
+barely darker). Every check is strict. The picture compare is tools/shotcheck.py against tests/shots/tcvar-*.json.
+Try 1 (w6-58cf0dd) was a probe that found the frame values and the modifier list the exports use.
+
+== Self-test lines
+[13:12:23.811] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[13:12:23.866] selftest: waiting for the player ped
+[13:12:23.868] selftest: player ped found, checking in 1 s (loaded into a running world)
+[13:12:23.868] selftest: the start: 12:00, weather sunny
+[13:12:24.970] selftest PASS [strict]: W6: getHookFeature has timecycleVarGet and timecycleVarSet (getHookFeature)
+[13:12:28.973] selftest PASS [strict]: W6: timecycleVarGet reads two variables and refuses a name the game hasn't (postfx_exposure 0.000, light_dir_mult 1.000; no_such_var refused)
+[13:12:36.758] selftest PASS [strict]: W6: a set variable reads back while set, and the game's value comes back once cleared (before 0.000, set to -3: TRUE, read -3.000; cleared, read 0.000)
+[13:12:36.760] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.17.0 dev 4ba9c34; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/tcvar-*.json)
+shot PASS tcvar-before: the game drew the player's spot (spread 554)
+shot PASS tcvar-cleared: cleared, the frame is lit again (49.1% differs from tcvar-set)
+shot PASS tcvar-set: postfx_exposure at -3 darkens the frame (66.2% differs from tcvar-before)

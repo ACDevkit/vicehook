@@ -81,22 +81,34 @@ author's own release, put in by hand. "Ten most starred" is from GitHub's search
 | Mod | Kind | Stars | Runs | What worked |
 |---|---|---|---|---|
 | Modmee Character Editor 0.4.3 | VISE plugin | 174 | 2 per layer | loads on the VISE host (its ABI 1.1), "core loaded", 20 s with no fault in all four. Its F5 menu reads the real keyboard only (GetAsyncKeyState), so the test's key press doesn't open it |
-| nofilter | VISE Luau script | 63 | none | not run: ViceHook runs Lua 5.4 mods, not VISE's Luau (a Luau host is row D3) |
-| Leonida Patrol | VISE Luau script with a small native helper | 17 | none | not run: its release is an installer program only, and the mod itself is Luau |
-| GTA VI Rich Presence | VISE Luau script with a Discord program | 15 | none | not run: Luau |
-| ai-npcs | VISE Luau script with a Python helper | 14 | none | not run: no release, and it needs an outside voice service |
+| nofilter | VISE Luau script | 63 | 1 (larp, ViceLuau) | loads and runs on ViceLuau, then stops by itself: it needs VISE's timecycle override natives (`VISE::_GET_TIMECYCLE_VAR` and the two others), which ViceLuau doesn't have, and says so in the log |
+| Leonida Patrol | VISE Luau script with a small native helper | 17 | 1 (larp, ViceLuau) | its scripts from the repository (not the installer) run on ViceLuau with VISE's game_ui module: the police station's marker goes on the map, its UI kit draws on ViceHook's overlay with its own font, keyboard hints, 0.4 to 0.6 ms a tick. Map symbols and the game's own UI look aren't in ViceLuau yet, and its dispatch voice skips the character check (`PLAYER::_GET_PLAYER_CHARACTER_HASH` missing) |
+| GTA VI Rich Presence | VISE Luau script with a Discord program | 15 | 1 (larp, ViceLuau) | the script runs on ViceLuau: its settings window draws on ViceHook's overlay and it keeps `scripts\.data\discord_rpc.json` up to date (place, activity, radio). Its Discord program wasn't run, so nothing reached Discord |
+| ai-npcs | VISE Luau script with a Python helper | 14 | 1 (larp, ViceLuau) | the script loads on ViceLuau ("v3 loaded"), but its scan of nearby people is off: `ITEMSETS::CREATE_ITEMSET` isn't there. Its Python voice service wasn't run, so no one talks |
 | VI-Stance 0.8.5-alpha.1 | VISE plugin | 5 | 1 per layer | loads on the VISE host, its Mod Shop backend "verified", 20 s with no fault under both. Its F6 page doesn't draw on ViceHook's overlay |
 | vice-hud-meters | ViceHook plugin (no VISE or ScriptHook VI entry) | 5 | 1 per layer | loads as a ViceHook plugin, 20 s with no fault, and F12 shows its meters on the overlay under both (the part's host check fails: it is not on either host) |
 | Bank Heist Mod 0.9.9 | VISE plugin (bhm-alarm-guard) with a Luau script | 5 | 1 per layer | the plugin loads on the VISE host, "vault alarm hook active", 20 s with no fault; the heist itself is the Luau script, not run |
-| lightbar | VISE Luau script | 4 | none | not run: Luau |
-| Palmshift | VISE Luau phone app | 4 | none | not run: Luau |
+| lightbar | VISE Luau script | 4 | 1 (larp, ViceLuau) | loads on ViceLuau and waits for an emergency vehicle; no police car was near the start, so its lights and siren weren't tried |
+| Palmshift | VISE Luau phone app | 4 | none | not run: its script is made by its own Python packager (package.py), and running another project's build program is out for these runs |
 | Chiev VI trainer 0.7.6 | ScriptHook VI plugin | | 2 per layer | loads on the ScriptHook VI host, 20 s with no fault in all four. Its F4 menu doesn't draw on ViceHook's overlay |
 | vi-menu | ScriptHook VI plugin | | 2 per layer | loads on the ScriptHook VI host, 20 s with no fault in all four. Its F4 menu doesn't draw on ViceHook's overlay |
 | gta6-spotify-radio | ScriptHook VI plugin | 9 | 1 per layer | loads on the ScriptHook VI host, 20 s with no fault under both. No Spotify was running, so it played nothing |
 | OpenVault 0.2.0 | VISE plugin | | 2 per layer | loads on the VISE host, reads its ini and waits for the world, 20 s with no fault; one larp boot ended in a GPU reset of larp's own ("host GPU device removed") before the part finished |
 | prone-firing 0.1.0 | VISE plugin | | 2 per layer | loads on the VISE host, 20 s with no fault in all four |
 
-Evidence: [VIctory](compat/victory-nvidia-20261217-others.txt), [larp](compat/larp-20261217-others.txt).
+Evidence: [VIctory](compat/victory-nvidia-20261217-others.txt), [larp](compat/larp-20261217-others.txt). The Luau mods ran
+later, on 2026-12-18, on ViceLuau under larp, with VISE v0.8.0's Luau modules beside them: [larp](compat/larp-20261218-d9.txt).
+
+### Other mod platforms
+
+What each one needs to run on ViceHook, as of 2026-12-18:
+
+| Platform | Licence | On ViceHook |
+|---|---|---|
+| [gta6-mod-sdk](https://github.com/KillianG/gta6-mod-sdk) mods | MIT (its C ABI 1) | They run unchanged on `ViceModSdk.asi`, from `mods\gta6-mod-sdk\`. The SDK's own example and a check mod ran under larp: the F5 panel, god mode, the clock, the wallet and a weapon, 13 checks passed ([larp](compat/larp-20261218-d8.txt)). The weapon list, vehicles and jam guns aren't there yet: [from-gta6-mod-sdk.md](porting/from-gta6-mod-sdk.md) |
+| Menyoo DX12 plugins and `.ms` macros | MIT | A port: [from-menyoo.md](porting/from-menyoo.md), with a worked port of a plugin and a table for the macros. Its Lua is for its multiplayer server, so nothing moves there |
+| gta6master Lua scripts | MIT | A port: most of a script drives gta6master's own trainer by name. [from-gta6master.md](porting/from-gta6master.md), with its quick-actions example ported and tested |
+| VIper mods | GPL-3.0 | A port, written from what the mod does: [from-viper.md](porting/from-viper.md) |
 
 ## Beside other projects
 

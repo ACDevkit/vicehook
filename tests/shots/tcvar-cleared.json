@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "cleared, the frame is lit again",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "differs",
+   "from": "tcvar-set",
+   "min": 0.3
+  }
+ ]
+}

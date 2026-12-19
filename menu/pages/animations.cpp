@@ -1,17 +1,11 @@
 // ViceMenu's Animations page: the game's scenarios by category (menu/scenariolist.h). Included by menu.cpp before
 // build(), and built as part of it: it uses the menu's state and helpers above that point.
 
-// Who plays what the page starts: you (0), or the nearest person (1: the one you aim at, else the nearest within 30 m)
-int g_animWho = 0;
 Ped g_animPed;  // the last one given an animation, for Stop
+// Who plays what the page starts: the player, on foot.
 Ped animTarget() {
-    if (g_animWho == 0) {
-        if (myVehicle().valid()) return notify("Get out of the vehicle first"), Ped{};
-        return me();
-    }
-    const Ped p = nearestPed();
-    if (!p.valid()) notify("No one near you");
-    return p;
+    if (myVehicle().valid()) return notify("Get out of the vehicle first"), Ped{};
+    return me();
 }
 
 // A scenario where the ped stands, facing the way it faces. Stop ends it.
@@ -53,7 +47,7 @@ bool playClip(Ped ped, const char* dict, const char* clip, bool loop) {
 // Animations > Clips: a group's dictionaries, and one shared page that holds the clips of the dictionary picked
 int g_clipsPage = -1;
 std::pair<const char*, const char*> g_clipPlaying;  // the dictionary and clip Stop ends
-// A clip row: CLIP of DICT on whoever "Who plays it" names. False, with a note, when no one or the game said no.
+// A clip row: CLIP of DICT on the player. False, with a note, when the player is in a vehicle or the game said no.
 bool playPicked(const char* dict, const std::string& clip) {
     const Ped who = animTarget();
     if (!who.valid()) return false;
@@ -88,7 +82,6 @@ void stopClip() {
 // No hotkey ids and no favourites for the 1,212 rows: the names are the game's, not ours to keep.
 int animationsPage() {
     Page top{tr("Animations"), {
-        choice("Who plays it", &g_animWho, {tr("You"), tr("The nearest person")}),
         action("Stop the animation", [] { stopClip(), stopScenario(); }),
         info("The animal ones play when you are that animal (Change model)"),
     }};

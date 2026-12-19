@@ -1,0 +1,55 @@
+B24: giveItem is TRUE only when the ped got the item. ViceHookTest part helpers, run twice in one live larp game on the second game PC, 2026-12-18. ViceHook built from 1ba066d (the build stamps 0.19.0 dev 1ba066d), this change on top of 0.19.0's version commit.
+
+== live-20261218-192404-helpers.keep.txt
+[19:24:06.750] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20000, checking $0, savings $0)
+[19:24:07.091] giveItem: gave 0x63701876 (mode 1, amount 1)
+[19:24:07.091] giveItem: 0x63701876: has the weapon 0 -> 1, count 0 -> 0
+[19:24:07.098] giveItem: the game gave nothing for 0x63900E61 (it turned the give down, or the ped has it already)
+[19:24:07.410] giveItem: gave 0x78F78BAD (mode 1, amount 1)
+[19:24:07.410] giveItem: 0x78F78BAD: has the weapon 0 -> 1, count 0 -> 0
+[19:24:07.431] giveItem: the game gave nothing for 0x29E48687 (it turned the give down, or the ped has it already)
+[19:24:07.438] giveItem: the game gave nothing for 0x63701876 (it turned the give down, or the ped has it already)
+[19:24:07.438] selftest PASS [strict]: B24: giveItem is TRUE when the game gave the item and FALSE when it didn't (0x63701876: had 0, giveItem 1, has 1; 0x63900E61: had 0, giveItem 0, has 0; 0x78F78BAD: had 0, giveItem 1, has 1; 0x29E48687: had 0, giveItem 0, has 0; 0x63701876: had 1, giveItem 0, has 1 (2 TRUE, 3 FALSE, 0 not what happened))
+[19:24:07.446] giveItem: the game gave nothing for 0x7C407083 (it turned the give down, or the ped has it already)
+[19:24:07.972] selftest INFO: B18: a give of cash (giveItem(currency_cash, 100) 0: wallet $5919 -> $5919)
+[19:24:08.043] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $5919 -> $6169)
+[19:24:08.115] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6169 -> $5919)
+[19:24:08.222] selftest PASS [strict]: B18: moneyAdd deposits $100 into the stash (moneyAdd 1: the stash $20000 -> $20100; wallet $5919)
+[19:24:08.733] selftest PASS [strict]: B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves (refused 1: the stash $20100 -> $20100, checking $0 -> $0, savings $0 -> $0)
+[19:24:09.318] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[19:24:13.166] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0x00EE0044, the ped's 0x00950042; mine on the ped 1, theirs on me 1, mine back 1)
+[19:24:13.731] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[19:24:18.027] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 142 -> 192 (player 1, new 1, not a live ped 0); vehicles 290 -> 437 (new 1, bad 0); objects 57 -> 61 (new 1, bad 0); pickups 0)
+[19:24:18.276] selftest PASS [strict]: B20: worldGetAll lists a pickup the game made, each one DOES_PICKUP_EXIST knows, and not after it's removed (the console's CREATE_PICKUP answered 1, made one 1; pickups 0 -> 1, it listed 1, 0 not known to DOES_PICKUP_EXIST; after REMOVE_PICKUP 0, it gone 1)
+[19:24:18.277] selftest: done (part): 12 PASS (1 accepted), 0 FAIL; ViceHook 0.19.0 dev 1ba066d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== live-20261218-192420-helpers.keep.txt
+[19:24:21.610] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20100, checking $0, savings $0)
+[19:24:21.627] giveItem: gave 0x29EB8AE0 (mode 1, amount 1)
+[19:24:21.627] giveItem: 0x29EB8AE0: has the weapon 0 -> 0, count 0 -> 0
+[19:24:21.627] giveItem: the game made 0x29EB8AE0 but the ped hasn't got it
+[19:24:21.628] giveItem: gave 0x63900E61 (mode 1, amount 1)
+[19:24:21.628] giveItem: 0x63900E61: has the weapon 0 -> 0, count 0 -> 0
+[19:24:21.628] giveItem: the game made 0x63900E61 but the ped hasn't got it
+[19:24:21.736] giveItem: gave 0x5EA6E528 (mode 1, amount 1)
+[19:24:21.736] giveItem: 0x5EA6E528: has the weapon 0 -> 1, count 0 -> 0
+[19:24:21.738] giveItem: the game gave nothing for 0x29E48687 (it turned the give down, or the ped has it already)
+[19:24:21.741] giveItem: gave 0x29EB8AE0 (mode 1, amount 1)
+[19:24:21.741] giveItem: 0x29EB8AE0: has the weapon 0 -> 0, count 0 -> 0
+[19:24:21.741] giveItem: the game made 0x29EB8AE0 but the ped hasn't got it
+[19:24:21.741] selftest PASS [strict]: B24: giveItem is TRUE when the game gave the item and FALSE when it didn't (0x29EB8AE0: had 0, giveItem 0, has 0; 0x63900E61: had 0, giveItem 0, has 0; 0x5EA6E528: had 0, giveItem 1, has 1; 0x29E48687: had 0, giveItem 0, has 0; 0x29EB8AE0: had 0, giveItem 0, has 0 (1 TRUE, 4 FALSE, 0 not what happened))
+[19:24:21.742] giveItem: gave 0x7C407083 (mode 1, amount 100)
+[19:24:21.742] giveItem: 0x7C407083: has the weapon 0 -> 0, count 5919 -> 5919
+[19:24:21.742] giveItem: the game made 0x7C407083 but the ped hasn't got it
+[19:24:22.282] selftest INFO: B18: a give of cash (giveItem(currency_cash, 100) 0: wallet $5919 -> $5919)
+[19:24:22.405] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $5919 -> $6169)
+[19:24:22.533] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6169 -> $5919)
+[19:24:22.598] selftest PASS [strict]: B18: moneyAdd deposits $100 into the stash (moneyAdd 1: the stash $20100 -> $20200; wallet $5919)
+[19:24:23.131] selftest PASS [strict]: B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves (refused 1: the stash $20200 -> $20200, checking $0 -> $0, savings $0 -> $0)
+[19:24:23.704] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[19:24:27.482] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0x03CC0042, the ped's 0x015A0043; mine on the ped 1, theirs on me 1, mine back 1)
+[19:24:28.291] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[19:24:32.083] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 199 -> 202 (player 1, new 1, not a live ped 0); vehicles 426 -> 427 (new 1, bad 0); objects 66 -> 67 (new 1, bad 0); pickups 0)
+[19:24:32.345] selftest PASS [strict]: B20: worldGetAll lists a pickup the game made, each one DOES_PICKUP_EXIST knows, and not after it's removed (the console's CREATE_PICKUP answered 1, made one 1; pickups 0 -> 1, it listed 1, 0 not known to DOES_PICKUP_EXIST; after REMOVE_PICKUP 0, it gone 1)
+[19:24:32.346] selftest: done (part): 12 PASS (1 accepted), 0 FAIL; ViceHook 0.19.0 dev 1ba066d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+

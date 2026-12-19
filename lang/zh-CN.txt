@@ -727,11 +727,9 @@ Lights only	仅灯光
 Lights and sound	灯光和声音
 Clips	片段
 The game didn't load that animation	游戏没有载入该动画
-Who plays it	由谁来做
-You	你
-The nearest person	最近的人
-No one near you	附近没有人
-Rounds for the weapon in hand	手中武器的弹药
-Standard	标准
-Rubber or non-lethal	橡胶弹或非致命弹
-This weapon has one kind of round	这把武器只有一种弹药
+Keys in use	已占用的按键
+No plugin or Lua mod has claimed a key	没有插件或 Lua 模组占用按键
+%d of them share keys with something else	其中 %d 个与其他内容共用按键
+ViceHook and this runner	ViceHook 和此运行器
+Other runners and VISE mods	其他运行器和 VISE 模组
+This ViceHook is older than the list of keys in use	此 ViceHook 版本早于已占用按键列表

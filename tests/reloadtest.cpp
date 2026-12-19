@@ -64,6 +64,35 @@ int wmain(int argc, wchar_t** argv) {
         expect(both && runsA == 2 && runsB == 2 && g_scripts.empty(),
                "scriptRegisterAdditionalThread: two scripts of one module both run; scriptUnregister ends both");
     }
+    // A script that faults: the log says where, as module+offset, and the address it wrote.
+    {
+        wchar_t t[MAX_PATH];
+        GetTempPathW(MAX_PATH, t);
+        const std::wstring flog = std::wstring(t) + L"vh-reloadtest-fault.log";
+        g_log = _wfsopen(flog.c_str(), L"w", _SH_DENYNO);
+        HMODULE exe = GetModuleHandleW(nullptr);
+        scriptRegister(exe, [] {
+            *reinterpret_cast<volatile int*>(static_cast<uintptr_t>(0x10)) = 1;
+            for (;;) scriptWait(0);
+        });
+        runScripts();
+        runScripts();
+        fclose(g_log);
+        g_log = nullptr;
+        scriptUnregister(exe);
+        runScripts();
+        std::string text;
+        if (FILE* f = _wfopen(flog.c_str(), L"r")) {
+            char b[1024];
+            while (fgets(b, sizeof(b), f)) text += b;
+            fclose(f);
+        }
+        const size_t at = text.find("script of module");
+        const std::string line = at == std::string::npos ? "no line" : text.substr(at, text.find('\n', at) - at);
+        expect(line.find("(reloadtest.exe+0x0) faulted (0xC0000005) at reloadtest.exe+0x") != std::string::npos &&
+                   line.find(", writing 0x10 and was stopped") != std::string::npos,
+               ("a script's fault names where, as module+offset, and the address: " + line).c_str());
+    }
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     g_dir = std::wstring(tmp) + L"vh-reloadtest-mods";

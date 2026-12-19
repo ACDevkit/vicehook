@@ -1,0 +1,24 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game on ViceHook.dll built from main 0cb815d's sources (its version line below names c9296c5, where CMake last configured), branch e3. Row E3: Rust, C and Zig plugins.
+mods: my-plugin.asi (template-rust, cargo build --release), spawn-car-c.asi (examples/c, MSVC C11), spawn-car-zig.asi (examples/zig, Zig 0.17.1).
+Console 'key F7' at 20:15:07 (first build: the C and Zig examples only notified, so their lines are missing); both changed to log their car, reloaded, 'key F7' again at 20:17:27.
+
+== ViceHook.log
+[20:13:45.206] ViceHook 0.19.0 (dev c9296c5-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[20:14:47.939] plugin my-plugin.asi loaded
+[20:14:47.992] plugin spawn-car-c.asi loaded
+[20:14:48.053] plugin spawn-car-zig.asi loaded
+[20:14:48.107] my-plugin (Rust): started, F7 for a Banshee
+[20:14:48.107] spawn-car (C): started, F7 for a Banshee
+[20:14:48.107] spawn-car (Zig): started, F7 for a Banshee
+[20:15:07.124] pipe: key F7: key: pressed for 150 ms
+[20:15:07.559] my-plugin (Rust): a banshee at -8.8 -933.2 194.0, it exists: true
+[20:17:23.239] plugin my-plugin.asi loaded
+[20:17:24.452] plugin spawn-car-c.asi loaded
+[20:17:24.519] plugin spawn-car-zig.asi loaded
+[20:17:24.574] my-plugin (Rust): started, F7 for a Banshee
+[20:17:24.574] spawn-car (C): started, F7 for a Banshee
+[20:17:24.574] spawn-car (Zig): started, F7 for a Banshee
+[20:17:27.376] pipe: key F7: key: pressed for 150 ms
+[20:17:27.528] spawn-car (C): a banshee at -8.8 -933.2 194.0
+[20:17:27.562] my-plugin (Rust): a banshee at -8.8 -933.2 194.0, it exists: true
+[20:17:27.563] spawn-car (Zig): a banshee at -8.8 -933.2 194.0

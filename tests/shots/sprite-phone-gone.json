@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "no magenta on the phone after the reload",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "colour",
+   "colour": "#D000C0",
+   "tol": 50,
+   "max": 5e-05
+  }
+ ]
+}

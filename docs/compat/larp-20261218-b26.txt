@@ -1,0 +1,29 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, rt.ps1 -NoMenu -Word keys on ViceHook dev 12268d2 with the B26 changes (branch b26), ViceLua.asi beside it and scripts\vh-keys (tests/luamods) in the mods folder. Row B26: keys in use.
+Results: b26-larp-nomenu-keys-20261218-214716-run1 (one boot, all checks passed; the boot before it, on the same code with longer labels, passed 5 of 5 too).
+
+== ViceHook.log
+[21:47:17.000] ViceHook 0.19.0 (dev 12268d2-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[21:47:22.142] plugin ViceHookTest.asi loaded
+[21:47:23.487] plugin ViceLua.asi loaded
+[21:48:07.993] keys: F10 for test: a menu (ViceHookTest.asi) is also larp: its menu
+[21:48:07.993] selftest PASS [strict]: B26: a plugin's claim of F10 under larp names larp's menu key (claims 1 and 2; F10 conflicts 1: larp: its menu)
+[21:48:08.009] keys: F7 for lua: spawn a car (ViceHookTest key checks) is also ViceHookTest.asi: test: spawn a car
+[21:48:08.056] selftest PASS [strict]: B26 lua: vh.input_claim of F7 names ViceHookTest's claim of it (3: ViceHookTest.asi: test: spawn a car)
+[21:48:08.056] selftest PASS [strict]: B26 lua: vh.input_claims lists both claims of F7 (F7: test: spawn a car (ViceHookTest.asi), also ViceHookTest key checks: lua: spawn a car
+[21:48:08.056] selftest PASS [strict]: B26: after the Lua mod claims F7, the plugin's claim names it as a conflict (Lua checks 2 (ready 1); F7 conflicts 1: ViceHookTest key checks: lua: spawn a car)
+[21:48:08.056] selftest PASS [strict]: B26: the Keys in use list has both claims of F7, each naming the other, and larp's own keys as this runner's (the list's lines)
+[21:48:08.056] selftest: done (part): 5 PASS (0 accepted), 0 FAIL; ViceHook 0.19.0 dev 12268d2-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== The Keys in use page in ViceMenu (live game, larp, the same build): two Lua mods claimed F7 from the console
+lua @garage return vh.input_claim({0x76}, "spawn a saved car") -> 14
+lua @time return vh.input_claim({0x76}, "next hour") -> 15, Garage: spawn a saved car
+ViceHook.log: keys: F7 for next hour (Time) is also Garage: spawn a saved car
+Keys > Keys in use (overlay picture H:\GTA6\layers\b26\keys-in-use.png), first rows:
+  2 of them share keys with something else
+  F7: spawn a saved car (Garage), also Time: next hour
+  F7: next hour (Time), also Garage: spawn a saved car
+  F4: open / close ViceMenu (ViceMenu)
+  ViceHook and this runner
+  `: the console (ViceHook)
+  Insert: reload plugins (ViceHook)
+  F5: force on-foot mode (larp) ...

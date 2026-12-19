@@ -1,0 +1,22 @@
+W15 (the custom clip dictionaries the loose-file loader registered), self-test parts streamlist and streamgone at ac3b947
+under larp, 2026-12-18
+
+Two fresh boots (homePC job w15-ac3b947) with vicerpf_mods.dll built from vicerpf-modloader main 5478185, which exports
+vicerpf_stream_files; the kit loads it as vicerpf_mods-5478185.dll, and streamFiles finds it by that export. Boot 1 has
+one loose file, mods\loose\w7\stream\vh_w7_dance.zcd (a clip dictionary the game doesn't ship, which the loader adds);
+part streamlist reads streamFiles(VH_STREAM_CLIP_DICTIONARY). Boot 2 has no loose files; part streamgone reads it again.
+Every check is strict. Try 1 (w15-ed13b6a) looked for the loader by the name vicerpf_mods.dll and found none.
+
+== Boot 1 (with the file)
+[15:17:49.603] selftest PASS [strict]: W15: the loose clip dictionary vh_w7_dance is listed as one the loader added (1: vh_w7_dance type 67 hash 101ED28F index 000F9B1F flags 2; every type: 1)
+[15:17:49.603] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev ac3b947; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== Boot 2 (the file removed)
+[15:22:41.534] selftest PASS [strict]: W15: with the file removed and the game restarted, vh_w7_dance is gone from the list (0: ; every type: 0)
+[15:22:41.534] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev ac3b947; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== The loader, boot 1 (vicerpf_mods.log)
+stream: 1 loose streamed files
+stream: RegisterStreamingFile 1 found, the one-file registration 1 found
+stream mods\loose\w7\stream\vh_w7_dance.zcd: type 67, hash 101ED28F, key FF5328EB14BC6013, handle 0000000C
+stream mods\loose\w7\stream\vh_w7_dance.zcd: added (streaming index 000F9B1F)

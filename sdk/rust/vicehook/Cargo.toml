@@ -1,0 +1,10 @@
+[package]
+name = "vicehook"
+version = "0.20.0"
+edition = "2021"
+description = "Rust bindings for ViceHook, the GTA VI script hook: its exports and every native, typed"
+license = "MIT"
+repository = "https://github.com/0x000NULL/vicehook"
+rust-version = "1.82"
+
+[dependencies]

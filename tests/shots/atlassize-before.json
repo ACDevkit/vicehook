@@ -1,0 +1,15 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "nothing drawn yet",
+   "box": [
+    0,
+    0.2,
+    1,
+    0.35
+   ],
+   "expect": "empty"
+  }
+ ]
+}

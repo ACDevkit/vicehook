@@ -1,0 +1,78 @@
+larp (second PC), 2026-12-18, one run (owner's rule: larp only); ViceHook dev build 8f79828 (B18, branch b18-bank; on main after a rebase with no conflict), ViceHook + ViceHookTest.asi only (rt.ps1 -NoMenu), part helpers. moneyAdd into and out of the stash passes, read back with moneyGet. Checking and savings are accepted: this save has $0 in both, and an account at $0 has no cash to change. One FAIL, reported apart: B5's pickups (worldGetAll listed 0), not part of B18.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[02:03:09.668] ViceHook 0.15.0 (dev 8f79828) in <mods>
+[02:03:10.159] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[02:03:10.159] natives bound: 6820
+[02:03:10.180] pattern pin: game+0x381A110
+[02:03:10.199] pattern unpin: game+0x205D410
+[02:03:10.213] pattern script_call: game+0x3DE1F10
+[02:03:10.227] pattern newobj: game+0x7CD470
+[02:03:10.242] pattern young_space: game+0xABCE178
+[02:03:10.242] pattern old_space: game+0xABCE1E8
+[02:03:10.272] pattern autosave_job: game+0x78B2680
+[02:03:10.289] pattern outfit_request: game+0x27993D0
+[02:03:10.332] pattern pay_credit: game+0x11FC930
+[02:03:10.374] pattern no_transaction: game+0xAB3CD80
+[02:03:10.386] pattern local_inventory: game+0x2EDE700
+[02:03:10.404] pattern pay_out: game+0x11FC840
+[02:03:10.432] pattern ped_pool: game+0xABB6918
+[02:03:10.450] pattern vehicle_pool: game+0xABBE8C8
+[02:03:10.468] pattern object_pool: game+0xABBE2E8
+[02:03:10.477] pattern entity_handle: game+0x2A6520
+[02:03:10.494] pattern pickup_resolve: game+0x5897A00
+[02:03:10.517] pattern item_definition: game+0x3338D40
+[02:03:10.535] pattern objective_set: game+0x44CD584
+[02:03:10.553] pattern objective_clear: game+0x44BC7A0
+[02:03:10.566] pattern hint_builder: game+0x44F2520
+[02:03:10.580] pattern subtitle_add: game+0x27F76F0
+[02:03:10.610] pattern subtitle_remove: game+0x27F7D40
+[02:03:10.633] pattern subtitle_data: game+0xAB83DC8
+[02:03:10.645] pattern tip_ctor: game+0x237EA50
+[02:03:10.658] pattern toast_ctor: game+0x5A7A130
+[02:03:10.672] pattern prompt_lookup: game+0x29E8D30
+[02:03:10.693] pattern prompt_set_text: game+0x508D30
+[02:03:10.712] pattern blip_pool: game+0x7BC6828
+[02:03:10.726] pattern text_lookup: game+0x37580D0
+[02:03:10.744] pattern text_of_label: game+0xB85CF0
+[02:03:10.755] pattern inventory_for_each: game+0x2EB7360
+[02:03:10.767] pattern item_lookup: game+0x2EB6CA0
+[02:03:10.786] pattern inventory_ready: game+0x129270
+[02:03:10.841] tick on PLAYER_PED_ID at game+0x4504480
+[02:03:11.104] plugin ViceHookTest.asi loaded
+[02:03:53.804] selftest: waiting for the player ped
+[02:03:53.814] selftest: player ped found, checking in 15 s
+[02:03:53.814] selftest: the start: 12:00, weather sunny
+[02:04:08.813] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20000, checking $0, savings $0)
+[02:04:08.909] selftest PASS [strict]: B18: giveItem gives an item by its key (item 0x63701876: giveItem 1, HAS_PED_GOT_WEAPON 1)
+[02:04:09.456] selftest INFO: B18: a give of cash (giveItem(currency_cash, 100) 1: wallet $5919 -> $5919)
+[02:04:09.567] selftest PASS [strict]: B18: moneyAdd pays $250 into the wallet (moneyAdd 1: wallet $5919 -> $6169)
+[02:04:09.673] selftest PASS [strict]: B18: moneyAdd takes $250 out of the wallet (moneyAdd -250 1: wallet $6169 -> $5919)
+[02:04:09.898] selftest PASS [strict]: B18: moneyAdd puts $100 into the stash and takes it out again (the stash: $20000, moneyAdd 100 1 -> $20100, moneyAdd -100 1 -> $20000; wallet $5919)
+[02:04:14.636] selftest PASS [accepted: the save's account is at $0, which has no cash to add to]: B18: moneyAdd puts $100 into checking and takes it out again (checking: $0, moneyAdd 100 0 -> $0, moneyAdd -100 0 -> $0; wallet $5919)
+[02:04:19.180] selftest PASS [accepted: the save's account is at $0, which has no cash to add to]: B18: moneyAdd puts $100 into savings and takes it out again (savings: $0, moneyAdd 100 0 -> $0, moneyAdd -100 0 -> $0; wallet $5919)
+[02:04:19.790] selftest PASS [strict]: B18: timecycleSet puts a modifier on, timecycleClear takes it off (set 1, index on 747, off -1)
+[02:04:22.712] selftest: picture helpers-outfit window
+[02:04:22.964] selftest PASS [strict]: B18: outfitSave and outfitApply put one ped's outfit on another and back (saved mine 0x082B0042, the ped's 0x00A00043; mine on the ped 1, theirs on me 1, mine back 1)
+[02:04:23.537] selftest PASS [strict]: B18: spawnPedOutfit makes a ped in a saved outfit (spawnPedOutfit 1, ped made 1)
+[02:04:24.554] selftest: picture helpers-dressed window
+[02:04:27.597] selftest PASS [strict]: B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind (peds 214 -> 215 (player 1, new 1, not a live ped 0); vehicles 417 -> 418 (new 1, bad 0); objects 67 -> 68 (new 1, bad 0); pickups 0)
+[02:04:29.502] selftest INFO: B5: the dropped weapon (MAKE_PED_DROP_WEAPON dropped from slot -1 an entity that exists 0, an object 0, a pickup object 0, a pickup 0, in worldGetAll's objects 0, in its pickups 0; pickups 0 -> 0)
+[02:04:32.526] selftest FAIL [strict]: B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows (0 pickups before, 0 after the drop, 0 after the ped died, 0 not known to DOES_PICKUP_EXIST)
+[02:04:32.526] selftest: done (part): 11 PASS (2 accepted), 1 FAIL; ViceHook 0.15.0 dev 8f79828; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

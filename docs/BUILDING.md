@@ -123,10 +123,20 @@ A word in the file runs only part of it:
 - `frame`: drawing in the game's own frame (`ViceHook.ini` `[overlay]` `in_frame` on or off)
 - `lock`: a native that faults while it holds the natives' lock
 - `drill`: a build ViceHook doesn't know (see [NEW-BUILD.md](NEW-BUILD.md))
+- `pausemap`: the run script's way into the map's index (`selftest: pausemappic`, see [CONSOLE.md](CONSOLE.md))
+
+A part that reloads the plugins itself (`textlabel`) calls `carryOverReload()` just before, so its PASS and FAIL
+counts so far go to the new copy of the plugin and the done line counts the whole part.
 - `others KEY`: another project's plugin on the VISE or ScriptHook VI host, opened with KEY
 - `pipe`: `GET_ENTITY_COORDS` sent through the control pipe with the console closed (needs the run script)
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
 - `hold`: no checks, only in the world, for the console and the pipe
+
+It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
+reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the
+file sets the wait to N seconds. The line `selftest: player ped found, checking in N s (...)` says which. Checks that
+look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line from an
+earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each in a live game, not 20 s.
 
 ## ViceMenu's self-test
 
@@ -148,8 +158,16 @@ First it drives the Garage Lua mod's own menu items. Then, in order, it:
 - reads ViceMenu.ini again after something else changed it (the garage is kept)
 - changes the player's model and back
 - opens the menu for a minute while it changes the paint and rims every 8 s
+- draws three of the game's own previews (a vehicle, a weapon icon and a rim) for 2 s each
 
 A word in the file runs only part of it:
 
 - `garage`: only the Garage mod's menu items
 - `model`: only Change model, and what dying as the other model does
+- `weather`: every weather type, time-cycle presets, thermal and night vision, with pictures; `weather1` is the
+  first half (the sky pictures and every weather type), `weather2` the second (presets, thermal, night vision)
+- `gamepic`: only the game's own previews: a vehicle, a weapon icon and a rim, each from the game's UI texture
+  store and drawn for 2 s, and a key the store doesn't have
+
+It waits 15 s after reaching the world. After a reload in a live game it waits 1 s, except `garage`, `guard` and
+`edge`, which keep 15 s; `settle N` in the file sets it, and the "checking in N s" line says which.

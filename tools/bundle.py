@@ -17,7 +17,7 @@ import zipfile
 REPO = '0x000NULL/vicehook'
 GAME_BUILDS = ['1.0.2.1']  # the game builds this release was tested on (docs/COMPAT.md)
 # What a launcher copies, from the zip, into the layer's mods folder; the rest of the zip is docs and the installers
-INSTALL = ['bin/ViceHook.dll', 'bin/ViceMenu.asi']
+INSTALL = ['bin/ViceHook.dll', 'bin/ViceMenu.asi', 'bin/ViceLua.asi', 'bin/ViceLuau.asi']
 
 
 def sha256(data):
@@ -83,6 +83,8 @@ def selftest():
         with zipfile.ZipFile(zp, 'w') as z:
             z.writestr('bin/ViceHook.dll', b'hook')
             z.writestr('bin/ViceMenu.asi', b'menu')
+            z.writestr('bin/ViceLua.asi', b'lua')
+            z.writestr('bin/ViceLuau.asi', b'luau')
             z.writestr('README.md', b'readme')
         out = os.path.join(t, 'vicehook-bundle.json')
         write('9.9.9', zp, out)
@@ -91,6 +93,8 @@ def selftest():
         with zipfile.ZipFile(zp, 'w') as z:  # the same name, other bytes
             z.writestr('bin/ViceHook.dll', b'other')
             z.writestr('bin/ViceMenu.asi', b'menu')
+            z.writestr('bin/ViceLua.asi', b'lua')
+            z.writestr('bin/ViceLuau.asi', b'luau')
         problems = check(out, zp)
         changed = any('ViceHook.dll' in p for p in problems) and any('zip\'s SHA-256' in p for p in problems)
         print(('pass' if changed else 'FAIL') + ' a changed zip and a changed DLL are found')
@@ -100,6 +104,8 @@ def selftest():
         with zipfile.ZipFile(zp, 'w') as z:
             z.writestr('bin/ViceHook.dll', b'hook')
             z.writestr('bin/ViceMenu.asi', b'menu')
+            z.writestr('bin/ViceLua.asi', b'lua')
+            z.writestr('bin/ViceLuau.asi', b'luau')
             z.writestr('README.md', b'readme')
         url = any('URL' in p for p in check(out, zp))
         print(('pass' if url else 'FAIL') + ' a URL of another version is found')

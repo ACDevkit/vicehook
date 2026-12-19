@@ -95,6 +95,8 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\crashtest.exe build\Release\testplugin.asi
         Run build\Release\oldhost.exe
         Run build\Release\oldpluginhost.exe
+        Run build\Release\nettest.exe
+        Run build\Release\jstest.exe
         Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
         Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
@@ -203,6 +205,10 @@ if (-not ($Publish -or $Finish)) {
             New-Item -ItemType Directory -Force "$stage\other-names" | Out-Null
             Copy-Item $loaderFiles $stage
             Copy-Item (Get-ChildItem build\loader\Release\*.dll | Where-Object Name -ne 'xinput1_4.dll').FullName "$stage\other-names"
+            # Kelvaroq's adapter (loader\kelvaroq.cpp): Kelvaroq takes a script hook, not a proxy DLL (loader\LOADER.md)
+            if (-not (Test-Path build\Release\ViceHookKelvaroq.dll)) { throw 'the loader zip needs build\Release\ViceHookKelvaroq.dll' }
+            New-Item -ItemType Directory -Force "$stage\kelvaroq" | Out-Null
+            Copy-Item build\Release\ViceHookKelvaroq.dll "$stage\kelvaroq"
             Compress-Archive -Path "$stage\*" -DestinationPath $loaderZip -Force
             Write-Sha256 $loaderZip
         }
@@ -211,6 +217,18 @@ if (-not ($Publish -or $Finish)) {
         $confZip = "ViceHook-conformance-$Version-x64.zip"
         Compress-Archive -Path build\Release\ViceHookConformance.asi, sdk\conformance\README.md -DestinationPath $confZip -Force
         Write-Sha256 $confZip
+
+        # C# scripts: ViceHook.NET.asi and its managed half (dotnet\), for players with the .NET 8 runtime. A zip of its
+        # own, as the installer copies only bin's top-level files and most players have no .NET 8.
+        $netZip = "ViceHook-dotnet-$Version-x64.zip"
+        $stage = 'build\dotnet-stage'
+        if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+        New-Item -ItemType Directory -Force "$stage\dotnet\scripts", "$stage\examples" | Out-Null
+        Copy-Item build\Release\ViceHook.NET.asi, docs\csharp.md $stage
+        Copy-Item build\Release\dotnet\* "$stage\dotnet" -Exclude *.pdb
+        Copy-Item examples\csharp\*.cs "$stage\examples"
+        Compress-Archive -Path "$stage\*" -DestinationPath $netZip -Force
+        Write-Sha256 $netZip
 
         # Every release page ends with the same links, kept once in footer.md: change them there, not in each
         # release's notes. The release workflow posts this page.
@@ -367,6 +385,7 @@ if ($Finish) {
     }
     Publish-Template template vicehook-plugin-template 'Start a C++ plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, with a one-item menu.'
     Publish-Template template-lua vicehook-lua-template 'Start a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI), with offline tests against a stand-in game.'
+    Publish-Template template-rust vicehook-rust-template 'Start a Rust plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, F7 puts a car in front of you.'
 }
 
 Write-Host @"

@@ -177,6 +177,9 @@ uint64_t scriptThread(uint64_t* tls = nullptr) {
     return th;
 }
 
+uint64_t wrapperOf(uint32_t id);                       // below, with the script access exports
+uint64_t importEntry(uint64_t prog, uint32_t module);  // below
+
 // The shared program, from the thread's root program's imports (24-byte entries: +0 program, +8 name hash).
 uint64_t libProgram(uint64_t thread, bool strict) {
     uint64_t root = q64(thread + 0x20), tab = q64(root + 0x148);
@@ -184,9 +187,12 @@ uint64_t libProgram(uint64_t thread, bool strict) {
     for (uint32_t i = 0; tab && i < n && i < 512; i++)
         if (q32(tab + i * 24ull + 8) == kLib) return q64(tab + i * 24ull);
     if (strict) return 0;
-    // shortcut: the program image has loaded at 0x550000000 in every run so far; checked by its name hash.
-    constexpr uint64_t kUsualBase = 0x550000000ull;
-    return q32(kUsualBase + 0x10) == kLib ? kUsualBase : 0;
+    // The current thread doesn't import it: another running script's root program may (scriptList, wrapperOf)
+    uint32_t ids[64];
+    const int running = scriptList(ids, nullptr, 64);
+    for (int i = 0; i < running && i < 64; i++)
+        if (const uint64_t w = wrapperOf(ids[i]), e = w ? importEntry(q64(w + 0x270), kLib) : 0; e) return q64(e);
+    return 0;
 }
 
 // Program NAME from PROG's imports, if the program found there carries that name hash itself.
@@ -322,6 +328,7 @@ using NewObjFn = void (*)(uint64_t* out, uint64_t rec);
 // from here, so only the state byte is put back and every later call is refused (g_vmSuspect). A function that did
 // not return (a native changed the state, 0x3DE6E6D) leaves its frame pushed the same way.
 bool g_vmSuspect = false;
+DWORD g_lastFunctionCall = 0;  // scriptFunctionCall's scriptCall result, for the flow's messages
 DWORD scriptCall(uint64_t thread, FnRef* fn, uint32_t argc, const uint64_t* args, uint64_t* ret = nullptr,
                  uint32_t retc = 0) {
     if (g_vmSuspect) return kVmSuspect;
@@ -408,8 +415,14 @@ std::string native(uint64_t id, std::vector<uint64_t> args) {
 std::string call(uint64_t thread, uint64_t prog, uint32_t off, std::vector<uint64_t> args, uint64_t* ret = nullptr,
                  uint32_t retc = 1) {
     vhLog("flow: calling 0x%X in %08X, %zu args", off, q32(prog + 0x10), args.size());
-    FnRef fn{off, 0, prog};
-    DWORD x = scriptCall(thread, &fn, static_cast<uint32_t>(args.size()), args.data(), ret, ret ? retc : 0);
+    DWORD x = 0;
+    if (thread == scriptThread()) {  // the flow's calls go through the export (B19); its result code for the messages
+        scriptFunctionCall(q32(prog + 0x10), off, args.data(), static_cast<int>(args.size()), ret, ret ? static_cast<int>(retc) : 0);
+        x = g_lastFunctionCall;
+    } else {
+        FnRef fn{off, 0, prog};
+        x = scriptCall(thread, &fn, static_cast<uint32_t>(args.size()), args.data(), ret, ret ? retc : 0);
+    }
     vhLog("flow: 0x%X -> %s, result 0x%llX", off, x ? "failed" : "ok", static_cast<unsigned long long>(ret ? *ret : 0));
     if (!x) return "";
     if (x == kVmSuspect) return "refused: an earlier script call faulted, the script thread is suspect (reload the game)";
@@ -989,6 +1002,66 @@ std::string storyCash() {
     return call(thread, cheat, kCashBody, {obj, 1}, &ret, 1);
 }
 
+// A new VM array of LENGTH elements of type ELEM, made by the VM's own array helper; 0 if it faulted (the heap may be
+// half-updated then, so every later VM call is refused).
+uint64_t newArrayGuarded(uint32_t length, uint64_t elem) {
+    __try {
+        return reinterpret_cast<uint64_t (*)(uint32_t, uint32_t, uint64_t)>(pattern(P_NEW_ARRAY).at)(length, length, elem);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_vmSuspect = true;
+        vhLog("award grant: new_array faulted 0x%08X: the script thread is suspect, every later flow call is refused", GetExceptionCode());
+        return 0;
+    }
+}
+
+// An award the way the game's scripts give one (research 2026-12-18, vicemenu-lane's B18 and vh-reach): its one grant
+// native, _0xD164F9540BA81328(inventory id, request). The request is a VM object of 48391b87:T3079, which the native's
+// worker (game+0x3EABFC0) takes only with that type's identity hash, filled as 08d17348 f_57101a fills it: VM +0 the
+// reason (0x43B7248B, the one it puts for none), +8 a value (0), +12 the award, +16 an array of T1626 {attribute,
+// value as float bits, u8 0}, +24 none. A cash award reads its amount from attribute 0x5A4BCFC9 (0xFE3D7BB4 the
+// wallet); an award that gives items (clothing: vh-reach) takes none. Its transaction id, or 0 and WHY.
+uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why) {
+    constexpr uint32_t kProgram = 0x48391B87, kRequestType = 3079, kAttrType = 1626;
+    constexpr uint64_t kRequestHash = 0xC2C570759322BA5Bull, kAttrHash = 0x66ACC9FF61642ACBull, kGrant = 0xD164F9540BA81328ull;
+    const uint32_t reason = 0x43B7248B, zero = 0;
+    if (n < 0 || n > 16 || (n && !attrs)) return why = "bad attributes", 0;
+    if (!storyLayoutKnown()) return why = "this game build's programs are not known", 0;
+    if (std::string off = patternNeed({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE}); !off.empty()) return why = off, 0;
+    if (g_vmSuspect) return why = "an earlier script call faulted, the script thread is suspect", 0;
+    const uint64_t thread = scriptThread(), lib = thread ? libProgram(thread, true) : 0;
+    const uint64_t prog = lib ? importOf(lib, kProgram) : 0;
+    if (!prog) return why = "program 48391B87 not found through the script thread's imports", 0;
+    const uint64_t rec = typeRecord(prog, kRequestType), elem = typeRecord(prog, kAttrType);
+    if (q64(rec + kRecHash) != kRequestHash || q64(elem + kRecHash) != kAttrHash) return why = "the grant request's types are not as expected", 0;
+    void* h = nativeHandler(kGrant);
+    if (!h) return why = "the grant native is not in this build", 0;
+    // The request and its array are held only here: a collection would move or free them, so nothing is sent when
+    // the heap's collection count changed while they were made (as the phone tiles do).
+    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
+    if (!block || !readable(collections, 8)) return why = "the VM heap's collection count is not readable", 0;
+    const uint64_t gc0 = q64(collections), req = newObj(rec), arr = req ? newArrayGuarded(static_cast<uint32_t>(n), elem) : 0;
+    const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
+    auto isYoung = [&](uint64_t p) { return p >= young && p - young < kYoungSize; };
+    if (!req || !arr) return why = "making the request failed", 0;
+    if (q64(collections) != gc0) return why = "a garbage collection ran while the request was made", 0;
+    // plain stores are right only while both are young (an old object would need the VM's card mark)
+    if (!is(req, rec) || !isYoung(req) || !isYoung(arr) || q32(arr + 8) != static_cast<uint32_t>(n) || q32(arr + 0x10) != 12)
+        return why = "the request or its array is not as expected (array length " + std::to_string(q32(arr + 8)) + ", element size " +
+                     std::to_string(q32(arr + 0x10)) + ")", 0;
+    if (!wr(req + 8, &reason, 4) || !wr(req + 16, &zero, 4) || !wr(req + 20, &award, 4) || !wr(req + 24, &arr, 8))
+        return why = "writing the request failed", 0;
+    const uint8_t flag = 0;
+    for (int i = 0; i < n; i++)
+        if (!wr(arr + 0x28 + i * 12, &attrs[i].attribute, 4) || !wr(arr + 0x2C + i * 12, &attrs[i].value, 4) || !wr(arr + 0x30 + i * 12, &flag, 1))
+            return why = "writing the request failed", 0;
+    uint64_t args[2] = {inventory, req}, ret[4] = {};
+    NativeContext c{args, ret, 2, 4};
+    if (DWORD x = runHandler(h, &c)) return why = "the grant native faulted " + hex(x), 0;
+    vhLog("award grant: award 0x%08X (%d attributes) into inventory %u: transaction 0x%08X", award, n, inventory, static_cast<uint32_t>(ret[0]));
+    if (!static_cast<uint32_t>(ret[0])) why = "the game made no transaction (0)";
+    return static_cast<uint32_t>(ret[0]);
+}
+
 // The story exports run the game's script VM and share this file's statics with the tick: script thread only.
 VH_API BOOL addStoryCash() {
     if (!onScriptThread()) return vhLog("addStoryCash: refused off the script thread"), FALSE;
@@ -1294,4 +1367,114 @@ int phoneListCount(uint64_t list, uint32_t* lastId) {
     if (!phoneList(list, s)) return 0;
     if (lastId) *lastId = s.lastId;
     return static_cast<int>(s.count);
+}
+
+// ---- Script access (scriptList, scriptStatics, scriptFunctionCall, scriptNativeAs) ------------------------------
+// The running scripts come from the game's own iterator natives. A thread id goes to its thread object (the wrapper)
+// the way IS_THREAD_ACTIVE's handler does it: its call at +0x1A to a check (game+0x20F2E30 on 1.0.2.1) whose two
+// calls turn the id into a handle (+0x12) and the handle into the wrapper (+0x1D). The wrapper keeps the script's hash
+// at +0x2B8, its root program at +0x270 and its statics block at +0x2C0, the block the VM's static loads read (cases
+// 90 to 97: the block plus the module's static offset, +0xC of its entry in the root program's imports). The VM
+// thread running now (TLS +0x1478) points at its own wrapper at +8, which is where natives read "this thread" from
+// (GET_ID_OF_THIS_THREAD, GET_HASH_OF_THIS_SCRIPT_NAME). Measured in game on 1.0.2.1, 2026-12-18.
+namespace {
+constexpr uint64_t kIterReset = 0x232797B2C6C7D147ull, kIterNext = 0x817C8283C31C04E9ull, kHashOfThread = 0xCA4D7C2F8DB34762ull,
+                   kIsThreadActive = 0x27059BE8B91651C9ull;
+struct ThreadLookup { void (*idToHandle)(uint32_t*, uint32_t); uint64_t (*handleToWrapper)(uint32_t); };
+const ThreadLookup& threadLookup() {
+    static const ThreadLookup t = [] {
+        ThreadLookup r{};
+        static const uint8_t kHead[] = {0x56, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x74, 0x24, 0x24, 0x89, 0xD3, 0x89, 0xCA, 0x48, 0x89, 0xF1, 0xE8};
+        auto target = [](uint64_t call) { int32_t d = static_cast<int32_t>(q32(call + 1)); return call + 5 + d; };
+        const uint64_t h = reinterpret_cast<uint64_t>(nativeHandler(kIsThreadActive));
+        if (!h || q8(h + 0x1A) != 0xE8) return r;
+        const uint64_t f = target(h + 0x1A);
+        uint8_t b[sizeof(kHead)];
+        if (!rd(f, b, sizeof(b)) || memcmp(b, kHead, sizeof(kHead)) || q8(f + 0x1D) != 0xE8) return r;
+        r.idToHandle = reinterpret_cast<void (*)(uint32_t*, uint32_t)>(target(f + 0x12));
+        r.handleToWrapper = reinterpret_cast<uint64_t (*)(uint32_t)>(target(f + 0x1D));
+        return r;
+    }();
+    return t;
+}
+uint64_t wrapperGuarded(const ThreadLookup& l, uint32_t id) {
+    __try {
+        uint32_t handle = 0;
+        l.idToHandle(&handle, id);
+        return handle ? l.handleToWrapper(handle) : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+// Thread ID's wrapper, 0 when it isn't running or isn't laid out as measured (its program must carry its hash)
+uint64_t wrapperOf(uint32_t id) {
+    const ThreadLookup& l = threadLookup();
+    if (!id || !l.idToHandle || !knownBuild()) return 0;
+    const uint64_t w = wrapperGuarded(l, id), prog = w && readable(w + 0x2C0, 8) ? q64(w + 0x270) : 0;
+    return prog && readable(prog + 0x148, 8) && q32(prog + 0x10) == q32(w + 0x2B8) && q64(w + 0x2C0) ? w : 0;
+}
+// PROG's import entry for MODULE (0: PROG itself, entry 0); 0 when it doesn't import it
+uint64_t importEntry(uint64_t prog, uint32_t module) {
+    const uint64_t tab = q64(prog + 0x148);
+    const uint32_t n = q32(prog + 0x144);
+    if (!tab || !n) return 0;
+    if (!module) return tab;
+    for (uint32_t i = 0; i < n && i < 512; i++)
+        if (q32(tab + i * 24ull + 8) == module) return tab + i * 24ull;
+    return 0;
+}
+}  // namespace
+
+VH_API int scriptList(uint32_t* ids, uint32_t* hashes, int cap) {
+    if (!onScriptThread() || !knownBuild() || cap < 0 || (cap && !ids)) return -1;
+    nativeInit(kIterReset), nativeCall();
+    int n = 0;
+    for (int guard = 0; guard < 1024; guard++) {
+        nativeInit(kIterNext);
+        const uint32_t id = static_cast<uint32_t>(nativeCall()[0]);
+        if (!id) break;
+        if (n < cap) {
+            ids[n] = id;
+            if (hashes) nativeInit(kHashOfThread), nativePush64(id), hashes[n] = static_cast<uint32_t>(nativeCall()[0]);
+        }
+        n++;
+    }
+    return n;
+}
+
+VH_API void* scriptStatics(uint32_t threadId, uint32_t module) {
+    const uint64_t w = wrapperOf(threadId), e = w ? importEntry(q64(w + 0x270), module) : 0;
+    return e ? reinterpret_cast<void*>(q64(w + 0x2C0) + q32(e + 0xC)) : nullptr;
+}
+
+VH_API BOOL scriptFunctionCall(uint32_t program, uint32_t offset, const uint64_t* args, int argc, uint64_t* ret, int retc) {
+    g_lastFunctionCall = kVmSuspect + 1;
+    if (!onScriptThread() || !knownBuild() || argc < 0 || argc > 64 || (argc && !args) || retc < 0 || retc > 16 || (retc && !ret))
+        return FALSE;
+    if (!pattern(P_SCRIPT_CALL).at) return vhLog("scriptFunctionCall: %s", patternNeed({P_SCRIPT_CALL}).c_str()), FALSE;
+    const uint64_t thread = scriptThread(), root = thread ? q64(thread + 0x20) : 0;
+    const uint64_t e = root ? importEntry(root, program) : 0, prog = e ? q64(e) : 0;
+    if (!prog) return vhLog("scriptFunctionCall: program %08X isn't imported by the script ViceHook runs in", program), FALSE;
+    FnRef fn{offset, 0, prog};
+    const DWORD x = scriptCall(thread, &fn, static_cast<uint32_t>(argc), args, ret, static_cast<uint32_t>(retc));
+    g_lastFunctionCall = x;
+    if (x) vhLog("scriptFunctionCall: 0x%X in %08X %s", offset, program, x == kVmSuspect ? "refused: an earlier call faulted" : x == kNoResult ? "did not return" : "faulted");
+    return x ? FALSE : TRUE;
+}
+
+VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* args, int argc, uint64_t* ret, int retc) {
+    if (!onScriptThread() || argc < 0 || argc > 32 || (argc && !args) || retc < 0 || retc > 4 || (retc && !ret)) return FALSE;
+    const uint64_t thread = scriptThread(), w = wrapperOf(threadId);
+    void* h = nativeHandler(native);
+    if (!thread || !w || !h) return FALSE;
+    uint64_t cells[32] = {}, out[4] = {};
+    if (argc) memcpy(cells, args, sizeof(uint64_t) * argc);
+    NativeContext c{cells, out, argc, 4};
+    const uint64_t own = q64(thread + 8);
+    *reinterpret_cast<uint64_t*>(thread + 8) = w;  // the natives read "this thread" through it
+    const DWORD x = runHandler(h, &c);
+    *reinterpret_cast<uint64_t*>(thread + 8) = own;
+    if (x) return vhLog("scriptNativeAs: native %016llX as thread %u faulted 0x%08lX", static_cast<unsigned long long>(native), threadId, x), FALSE;
+    if (retc) memcpy(ret, out, sizeof(uint64_t) * retc);
+    return TRUE;
 }

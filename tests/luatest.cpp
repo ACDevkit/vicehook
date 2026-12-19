@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../menu/luahost.h"
+#include "../lua/runner.h"
 
 namespace {
 
@@ -80,6 +81,11 @@ struct FakeGame : lh::Game {
     void drawImage(int id, float x, float y, float w, float h, float o) override { put("image %d %.2f %.2f %.2f %.2f %.2f", id, x, y, w, h, o); }
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
     int texture(const std::wstring& path) override { return GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ? -1 : 3; }
+    // the game's UI store: one picture by name, one by key, one name pending while the store opens
+    int gameTexture(const std::string& name) override {
+        return name == "game-picture:GRID_SML_L_VEH_FLAMINGO" ? 7 : name == "game-picture:#0132d0f02d2ee1ee" ? 8
+               : name == "game-picture:SLOW" ? -2 : -1;
+    }
     bool hasPad = false;
     VhPad padState{};
     bool pad(VhPad* out) override { return hasPad && (*out = padState, true); }
@@ -359,6 +365,10 @@ try("colour not an integer", function() vh.draw.rect(0, 0, 1, 1, 0.5) end)
 try("texture outside the folder", function() vh.texture("../icon.png") end)
 try("texture in a subfolder", function() vh.texture("sub\\icon.png") end)
 vh.notify("drawing " .. table.concat(r, " "))
+local function both(a, b) return tostring(a) .. "/" .. tostring(b) end
+vh.notify("game pictures " .. both(vh.texture("game-picture:GRID_SML_L_VEH_FLAMINGO")) .. " " ..
+  both(vh.texture("game-picture:#0132d0f02d2ee1ee")) .. " " .. both(vh.texture("game-picture:SLOW")) .. " " ..
+  both(vh.texture("game-picture:NONE")))
 )");
     {
         FakeGame dg;
@@ -381,6 +391,8 @@ vh.notify("drawing " .. table.concat(r, " "))
                                 "font 6", "colour not an integer", "texture outside the folder", "texture in a subfolder"})
             check((std::string("draw: refused: ") + bad).c_str(), res.find(std::string(bad) + "=blocked") != std::string::npos, res);
         check("draw: the mod is still on after its refused calls", dh.mods().size() == 1 && dh.mods()[0]->on);
+        check("draw: vh.texture takes a game picture by name or key, says pending while the store opens, nil without one",
+              dg.noted("game pictures 7/nil 8/nil nil/pending nil/no such picture"));
     }
 
     // ---- input: vh.key_down, key_pressed, on_key, pad, mouse, block_input
@@ -905,6 +917,508 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- marker sprite, colour, size and what the game holds (B15's exports): false for an id the game doesn't know
+    struct MarkerGame : FakeGame {
+        std::vector<std::string> did;
+        int markerAdd(Vector3, uint32_t) override { return 21; }
+        bool markerSprite(int id, uint32_t s) override { return did.push_back("sprite " + std::to_string(id) + " " + std::to_string(s)), id == 21; }
+        bool markerColour(int id, uint32_t c) override { return did.push_back("colour " + std::to_string(id) + " " + std::to_string(c)), id == 21; }
+        bool markerScale(int id, float s) override { return did.push_back("scale " + std::to_string(id) + " " + std::to_string(int(s * 100))), id == 21; }
+        bool markerInfo(int id, VhMarkerInfo* i) override { return id == 21 && (*i = VhMarkerInfo{1, 2, 3, 1.5f}, true); }
+    };
+    CreateDirectoryW((g_root + L"\\markers").c_str(), nullptr);
+    put(L"markers\\m\\main.lua", R"(
+local a = vh.marker_add({x = 0, y = 0, z = 0})
+local i = vh.marker_info(a)
+vh.notify(string.format("marker %s %s %s %s %s %s %s|%d %d %d %.1f|%s", tostring(vh.marker_sprite(a, 0x8A7166BC)),
+  tostring(vh.marker_sprite(a, "BLIP_BANK")), tostring(vh.marker_colour(a, "red")), tostring(vh.marker_colour(a)),
+  tostring(vh.marker_colour(a, 0x1234)), tostring(vh.marker_scale(a, 1.5)), tostring(vh.marker_sprite(99, 1)),
+  i.style, i.sprite, i.category, i.scale, tostring(vh.marker_info(99))))
+vh.notify("marker errors " .. tostring(pcall(vh.marker_colour, a, "teal")) .. " " .. tostring(pcall(vh.marker_scale, a)))
+vh.notify("bank " .. vh.joaat("BLIP_BANK"))
+)");
+    {
+        MarkerGame mg;
+        lh::Host mh(mg);
+        mh.loadAll(g_root + L"\\markers");
+        std::string bank;
+        for (auto& n : mg.notes)
+            if (n.rfind("bank ", 0) == 0) bank = n.substr(5);
+        check("markers: sprite, colour by name, by hash and back to the style's own, size, info; false and nil for id 99",
+              mg.noted("marker true true true true true true false|1 2 3 1.5|nil"));
+        const std::vector<std::string> want = {"sprite 21 2322687676", "sprite 21 " + bank, "colour 21 1241754690",
+                                               "colour 21 0", "colour 21 4660", "scale 21 150", "sprite 99 1"};
+        check("markers: what reaches the game (a sprite name hashed, red is its blip modifier)", mg.did == want,
+              mg.did.empty() ? "" : mg.did[0]);
+        check("markers: an unknown colour and a missing size are errors", mg.noted("marker errors false false"));
+    }
+
+    // ---- time-cycle variables (W6): by name or hash, nil/false for one the game doesn't have, a mod's own given back
+    struct CycleGame : FakeGame {
+        std::map<uint32_t, float> held;
+        std::vector<uint32_t> cleared;
+        uint32_t known = 0;
+        bool timecycleVarGet(uint32_t v, float* out) override {
+            if (v != known) return false;
+            return *out = held.count(v) ? held[v] : 0.25f, true;
+        }
+        bool timecycleVarSet(uint32_t v, float x) override { return v == known && (held[v] = x, true); }
+        void timecycleVarClear(uint32_t v) override { cleared.push_back(v), held.erase(v); }
+    };
+    CreateDirectoryW((g_root + L"\\cycle").c_str(), nullptr);
+    put(L"cycle\\c\\main.lua", R"(
+vh.notify("cycle key " .. vh.joaat("postfx_exposure"))
+local before = vh.timecycle_var("postfx_exposure")
+local set = vh.timecycle_var_set("postfx_exposure", -3)
+local now = vh.timecycle_var(vh.joaat("postfx_exposure"))
+vh.notify(string.format("cycle %.2f %s %.2f %s %s|%s", before, tostring(set), now, tostring(vh.timecycle_var("no_such_var")),
+  tostring(vh.timecycle_var_set("no_such_var", 1)), tostring(pcall(vh.timecycle_var_set, "postfx_exposure"))))
+vh.notify("cycle not mine " .. tostring(vh.timecycle_var_clear("color_temperature_tint")))
+)");
+    {
+        CycleGame cg;
+        lh::Host ch(cg);
+        {  // the game knows postfx_exposure: learn its hash the way the mod makes it
+            FakeGame probe;
+            lh::Host ph(probe);
+            ph.loadAll(g_root + L"\\cycle");
+            for (auto& n : probe.notes)
+                if (n.rfind("cycle key ", 0) == 0) cg.known = static_cast<uint32_t>(std::stoul(n.substr(10)));
+        }
+        ch.loadAll(g_root + L"\\cycle");
+        check("timecycle: vh.timecycle_var reads, _set holds (read back), nil and false for a name the game hasn't, a missing value is an error",
+              cg.noted("cycle 0.25 true -3.00 nil false|false"), cg.notes.empty() ? std::to_string(cg.known) : cg.notes[0]);
+        check("timecycle: clearing a value the mod doesn't hold says false and leaves the game alone (another mod's)",
+              cg.noted("cycle not mine false") && cg.cleared.empty());
+        cg.cleared.clear();
+        ch.loadAll(g_root + L"\\cycle");
+        check("timecycle: a mod's held variable is given back when it reloads, and only that one",
+              cg.cleared.size() == 1 && cg.cleared[0] == cg.known && cg.known != 0);
+    }
+
+    // ---- items and awards (W5): a count by name or hash, nil when unreadable; an award's id, nil when refused
+    struct ItemGame : FakeGame {
+        std::vector<std::string> did;
+        int itemCount(Entity e, uint32_t item) override {
+            return did.push_back("count " + std::to_string(e.a) + " " + std::to_string(item)), item == 0x28B9713Fu ? 1 : item == 7 ? -1 : 0;
+        }
+        uint32_t itemAward(uint32_t award) override { return did.push_back("award " + std::to_string(award)), award == 0xA7328FCCu ? 0x55u : 0; }
+    };
+    CreateDirectoryW((g_root + L"\\items").c_str(), nullptr);
+    put(L"items\\i\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+vh.notify(string.format("items %s %s %s %s %s|%s", tostring(vh.item_count(me, 0x28B9713F)), tostring(vh.item_count(me, 0xE3C07CEB)),
+  tostring(vh.item_count(me, 7)), tostring(vh.item_award(0xA7328FCC)), tostring(vh.item_award("no_such_award")),
+  tostring(pcall(vh.item_count, me))))
+vh.notify("items key " .. vh.joaat("no_such_award"))
+)");
+    {
+        ItemGame ig;
+        ig.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ih(ig);
+        ih.loadAll(g_root + L"\\items");
+        std::string key;
+        for (auto& n : ig.notes)
+            if (n.rfind("items key ", 0) == 0) key = n.substr(10);
+        check("items: vh.item_count gives a count (nil when unreadable), vh.item_award the game's id (nil when refused), a missing item is an error",
+              ig.noted("items 1 0 nil 85 nil|false"), ig.notes.empty() ? "" : ig.notes[0]);
+        const std::vector<std::string> want = {"count 5 683241791", "count 5 3821042923", "count 5 7", "award 2805108684", "award " + key};
+        check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
+    }
+
+    // ---- key claims (B26): a mod claims keys as itself, sees what else has them, and its claims go when it unloads
+    struct KeyGame : FakeGame {
+        std::vector<std::string> did;
+        int next = 1;
+        int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
+            std::string k;
+            for (int v : keys) k += std::to_string(v) + ",";
+            did.push_back("claim " + owner + " " + k + " " + label);
+            return keys.empty() ? 0 : next++;
+        }
+        void inputRelease(int id) override { did.push_back("release " + std::to_string(id)); }
+        int inputConflicts(int id, std::string* with) override { return *with = id == 2 ? "larp: its menu" : "", id == 2; }
+        std::string inputClaimsText() override { return "F7: spawn (keys)\n--\n--\n"; }
+    };
+    CreateDirectoryW((g_root + L"\\keys").c_str(), nullptr);
+    put(L"keys\\k\\main.lua", R"(
+local a, aw = vh.input_claim({0x76}, "spawn")
+local b, bw = vh.input_claim({0x12, 0x50}, "duty")
+local c, cw = vh.input_claim({}, "none")
+local other = vh.input_release(99)
+local mine = vh.input_release(a)
+vh.notify(string.format("keys %s [%s] %s [%s] %s %s|%s %s|%s|%s", tostring(a), aw, tostring(b), bw, tostring(c), cw,
+  tostring(other), tostring(mine), vh.input_claims(), tostring(pcall(vh.input_claim, 7))))
+)");
+    {
+        KeyGame kg;
+        {
+        lh::Host kh(kg);
+        kh.loadAll(g_root + L"\\keys");
+        check("key claims: vh.input_claim gives an id and what else has the keys; bad keys nil and why; only the mod's own release",
+              kg.noted("keys 1 [] 2 [larp: its menu] nil keys are 1 to 3 virtual-key codes, 1 to 254|false true|F7: spawn (keys)\n--\n--\n|false"),
+              kg.notes.empty() ? "" : kg.notes[0]);
+        }  // the host closes its mods
+        const std::vector<std::string> want = {"claim k 118, spawn", "claim k 18,80, duty", "release 1", "release 2"};
+        std::string got;
+        for (auto& d : kg.did) got += d + "|";
+        check("key claims: the mod's name and keys reach ViceHook, and its claims are released when it unloads", kg.did == want, got.c_str());
+    }
+
+    // ---- game fields (B25): read and write by name; nil and the reason when unavailable or the entity isn't one
+    struct FieldGame : FakeGame {
+        std::map<std::string, double> v;
+        std::vector<std::string> did;
+        bool gameFieldGet(Entity e, const char* name, double* out) override {
+            if (e.a != 5 || !v.count(name)) return false;
+            return *out = v[name], true;
+        }
+        bool gameFieldSet(Entity e, const char* name, double x) override {
+            did.push_back(std::string(name) + "=" + std::to_string(static_cast<int>(x)) + " on " + std::to_string(e.a));
+            if (e.a != 5 || !v.count(name)) return false;
+            return v[name] = x, true;
+        }
+        int gameFieldInfo(const char* name, std::string* text) override {
+            if (!strcmp(name, "vehicle.siren.state")) return *text = "unavailable: the siren code has changed", 0;
+            if (v.count(name)) return *text = "a float of a vehicle", 1;
+            return *text = "no game field of that name", -1;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\fields").c_str(), nullptr);
+    put(L"fields\\f\\main.lua", R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local a = vh.game_field(car, "vehicle.top_speed_modifier")
+local set = vh.game_field_set(car, "vehicle.top_speed_modifier", 30)
+local b = vh.game_field(car, "vehicle.top_speed_modifier")
+local c, cwhy = vh.game_field(car, "vehicle.siren.state")
+local d, dwhy = vh.game_field(car, "vehicle.nothing")
+local ok, what = vh.game_field_info("vehicle.top_speed_modifier")
+vh.notify(string.format("fields %s %s %s %s|%s %s|%s %s %s|%s", tostring(a), tostring(set), tostring(b), tostring(c), cwhy,
+  tostring(d), dwhy, tostring(ok), what, tostring(pcall(vh.game_field, car))))
+)");
+    {
+        FieldGame fg;
+        fg.v["vehicle.top_speed_modifier"] = 1;
+        fg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host fh(fg);
+        fh.loadAll(g_root + L"\\fields");
+        check("game fields: vh.game_field reads and writes by name; nil and the reason when unavailable or no such field; info says what it is",
+              fg.noted("fields 1.0 true 30.0 nil|unavailable: the siren code has changed nil|no game field of that name true a float of a vehicle|false"),
+              fg.notes.empty() ? "" : fg.notes[0]);
+        check("game fields: the entity and the value reach the game", fg.did.size() == 1 && fg.did[0] == "vehicle.top_speed_modifier=30 on 5",
+              fg.did.empty() ? "" : fg.did[0]);
+    }
+
+    // ---- bone poses (W9): a bone by tag or name (the tags W9 read from the game), one entry per (ped, tag), the mod's
+    // own given back on reload, a ped that is gone left alone
+    struct BoneGame : FakeGame {
+        std::vector<std::string> did;
+        uint64_t gone = 0;  // a ped handle that no longer exists
+        bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+            if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, cells, n, ret, why);
+            return ret[0] = cells[0] != gone, true;  // DOES_ENTITY_EXIST
+        }
+        int boneSet(Entity e, int tag, float x, float, float z) override {
+            did.push_back("set " + std::to_string(e.a) + " " + std::to_string(tag) + " " + std::to_string(int(x)) + " " + std::to_string(int(z)));
+            return tag == 0xD1AB || tag == 0x93F1 || tag == 0x872E;
+        }
+        void boneClear(Entity e, int tag) override { did.push_back("clear " + std::to_string(e.a) + " " + std::to_string(tag)); }
+    };
+    CreateDirectoryW((g_root + L"\\bone").c_str(), nullptr);
+    put(L"bone\\b\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local other = vh.native("PLAYER::GET_PLAYER_PED", 0)
+local s1 = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, 80)
+for _ = 1, 3 do vh.bone_rotation(me, 0xD1AB, 0, 0, 80) end
+local s2 = vh.bone_rotation(me, "skel_l_upperarm", 10, 0, 0)
+local s3 = vh.bone_rotation(me, 0x1234, 0, 0, 1)
+vh.bone_rotation(other, "SKEL_L_HAND", 0, 0, 5)
+vh.notify(string.format("bone %s %s %s|%s %s %s", tostring(s1), tostring(s2), tostring(s3),
+  tostring(pcall(vh.bone_rotation, me, 1.5, 0, 0, 0)), tostring(pcall(vh.bone_rotation, me, 0x10000, 0, 0, 0)),
+  tostring(pcall(vh.bone_rotation, me, "SKEL_HEAD", 0, 0))))
+vh.notify(string.format("bone clear %s %s", tostring(vh.bone_rotation_clear(me, "SKEL_L_UPPERARM")),
+  tostring(vh.bone_rotation_clear(me, "SKEL_HEAD"))))
+)");
+    {
+        BoneGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        bg.results[0x2DFE46C8D8A0DAA1ull] = {9, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bone");
+        check("bones: vh.bone_rotation says true for a bone the game turned, false for one it refused; a float tag, one over "
+              "16 bits and a missing angle are errors", bg.noted("bone true true false|false false false"), bg.notes.empty() ? "" : bg.notes[0]);
+        const std::vector<std::string> want = {"set 5 53675 0 80", "set 5 53675 0 80", "set 5 53675 0 80", "set 5 53675 0 80",
+                                               "set 5 37873 10 0", "set 5 4660 0 1"};
+        bool sets = bg.did.size() > want.size() && std::equal(want.begin(), want.end(), bg.did.begin());
+        check("bones: names hash to the tags W9 read from the game (SKEL_L_FOREARM 0xD1AB, skel_l_upperarm 0x93F1)", sets,
+              bg.did.empty() ? "" : bg.did[0]);
+        check("bones: clearing gives back only the mod's own bone (false for one it never set)",
+              bg.noted("bone clear true false") && std::count(bg.did.begin(), bg.did.end(), "clear 5 37873") == 1);
+    }
+    {  // the reload: the forearm set four times is given back once; a ped that is gone is left alone
+        BoneGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        bg.results[0x2DFE46C8D8A0DAA1ull] = {9, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bone");
+        bg.did.clear();
+        bg.gone = 9;
+        bh.close();
+        const std::vector<std::string> want = {"clear 5 53675"};
+        check("bones: a closing mod gives back its own bones once each, and leaves a ped that no longer exists alone",
+              bg.did == want, bg.did.empty() ? "none" : bg.did[0]);
+    }
+
+    // ---- shop lists (W4): read, add, remove; a mod undoes only the pairs it changed, and only while still as it left them
+    struct ShopGame : FakeGame {
+        std::vector<uint32_t> gun = {0x10, 0x200, 0x11, 0x200};  // the gun counter's stock pairs
+        std::vector<std::string> did;
+        int shopItems(uint32_t shop, std::vector<uint32_t>* out) override { return shop == 0x15812A9Bu ? (*out = gun, int(gun.size() / 2)) : -1; }
+        bool shopAdd(uint32_t shop, uint32_t item, uint32_t cat) override {
+            if (shop != 0x15812A9Bu) return false;
+            did.push_back("add " + std::to_string(item) + " " + std::to_string(cat));
+            return gun.push_back(item), gun.push_back(cat), true;
+        }
+        bool shopRemove(uint32_t shop, uint32_t item, uint32_t cat) override {
+            if (shop != 0x15812A9Bu) return false;
+            did.push_back("remove " + std::to_string(item) + " " + std::to_string(cat));
+            bool any = false;
+            for (size_t i = 0; i + 1 < gun.size();)
+                if (gun[i] == item && (!cat || gun[i + 1] == cat)) gun.erase(gun.begin() + i, gun.begin() + i + 2), any = true;
+                else i += 2;
+            return any;
+        }
+        bool has(uint32_t item, uint32_t cat) const {
+            for (size_t i = 0; i + 1 < gun.size(); i += 2)
+                if (gun[i] == item && gun[i + 1] == cat) return true;
+            return false;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\shops").c_str(), nullptr);
+    put(L"shops\\s\\main.lua", R"(
+local G = 0x15812A9B
+local before = #vh.shop_items(G)
+vh.notify(string.format("shop %d %s %s %s %s %s %s %d", before, tostring(vh.shop_item_add(G, 0x100, 0x200)),
+  tostring(vh.shop_item_add(G, 0x10, 0x200)), tostring(vh.shop_item_remove(G, 0x10)), tostring(vh.shop_item_remove(G, 0x999)),
+  tostring(vh.shop_items(1)), tostring(vh.shop_item_add(1, 1, 1)), #vh.shop_items(G)))
+)");
+    {
+        ShopGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\shops");
+        check("shops: read a list, add (one already there says true), remove under any category, false for one not there, nil for no such shop",
+              sg.noted("shop 2 true true true false nil false 2"), sg.notes.empty() ? "" : sg.notes[0]);
+        check("shops: the adds and removes reach the game (no add for a pair already there; a remove with no category is 0)",
+              sg.did == std::vector<std::string>{"add 256 512", "remove 16 0"} && sg.has(0x100, 0x200) && !sg.has(0x10, 0x200),
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sh.loadAll(g_root + L"\\shops");  // reload: undo first, then the mod runs again
+        check("shops: a reload undoes the mod's own changes, newest first (its removal put back, its add removed)",
+              sg.did.size() >= 2 && sg.did[0] == "add 16 512" && sg.did[1] == "remove 256 512", sg.did.empty() ? "" : sg.did[0]);
+        sg.gun = {0x11, 0x200, 0x10, 0x200};  // another mod puts back the pair this one took out, and takes out the one it added
+        sg.did.clear();
+        sh.loadAll(g_root + L"\\shops");
+        check("shops: a pair another mod changed since is left alone on reload",
+              !sg.did.empty() && sg.did[0] == "add 256 512", sg.did.empty() ? "" : sg.did[0]);
+    }
+
+    // ---- the loader's loose streamed files (W15): by type, a page at a time, nil without the loader's list
+    struct StreamGame : FakeGame {
+        bool loader = true;
+        int streamFiles(uint32_t type, VhStreamFile* out, int cap) override {
+            if (!loader) return -1;
+            static const VhStreamFile all[] = {{"vh_dance.zcd", 0x11, 67, 0x1111, 0, 2}, {"walk.zcd", 0x22, 67, 0x2222, 1, 1},
+                                               {"car.yft", 0x33, 5, 0x3333, 2, 2}};
+            int n = 0;
+            for (auto& f : all)
+                if (!type || f.type == type) {
+                    if (n < cap) out[n] = f;
+                    n++;
+                }
+            return n;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\stream").c_str(), nullptr);
+    put(L"stream\\s\\main.lua", R"(
+local all, n = vh.stream_files()
+if not all then vh.notify("stream nil " .. tostring(n)) return end
+local clips, cn = vh.stream_files("clip_dictionary")
+local page, pn = vh.stream_files(nil, 2, 1)
+vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #clips, cn, clips[1].name, tostring(clips[1].added),
+  tostring(clips[2].replaced), tostring(clips[2].added), page[1].name, pn, tostring(pcall(vh.stream_files, nil, 1, 257)),
+  tostring(pcall(vh.stream_files, "nope"))))
+)");
+    {
+        StreamGame stg;
+        lh::Host sth(stg);
+        sth.loadAll(g_root + L"\\stream");
+        check("stream files: every type and clip dictionaries, replaced and added, a page of one, count over 256 and a bad type are errors",
+              stg.noted("stream 3 3 2 2 vh_dance.zcd true true false walk.zcd 3|false false"), stg.notes.empty() ? "" : stg.notes[0]);
+        StreamGame none;
+        none.loader = false;
+        lh::Host nh(none);
+        nh.loadAll(g_root + L"\\stream");
+        check("stream files: nil without the loader's list", none.noted("stream nil nil"), none.notes.empty() ? "" : none.notes[0]);
+    }
+
+    // ---- the game atlas (W13): making, failed, ready with its fonts and icons; glyphs by character or code; image_part
+    struct AtlasGame : FakeGame {
+        int state = 0;
+        std::vector<std::string> parts;
+        int atlas(int* t, int* w, int* h, float* em) override { return state == 1 && (*t = 7, *w = 2048, *h = 1024, *em = 32), state; }
+        std::string atlasError() override { return "no vicerpf.exe"; }
+        bool atlasFont(int i, std::string* n, float* a, float* d) override { return i == 0 && (*n = "pricedown", *a = 28, *d = 6, true); }
+        bool atlasIconName(int i, std::string* n) override { return i < 2 && (*n = "Main_Button_" + std::to_string(i + 1), true); }
+        bool atlasGlyph(const std::string& f, uint32_t c, VhAtlasPlace* p) override {
+            return f == "pricedown" && (c == 65 || c == 233) && (*p = VhAtlasPlace{int(c), 2, 24, 30, 1.5f, 26, 22}, true);
+        }
+        bool atlasIcon(const std::string& n, VhAtlasPlace* p) override { return n == "Main_Button_2" && (*p = VhAtlasPlace{100, 0, 40, 40, 0, 0, 40}, true); }
+        bool imageSize(int t, int* w, int* h) override { return (t == 7 && (*w = 2048, *h = 1024, true)) || (t == 21 && (*w = 1024, *h = 512, true)); }
+        void drawImagePart(int t, float sx, float sy, float sw, float sh, float x, float, float, float, float) override {
+            char b[96];
+            snprintf(b, sizeof(b), "%d %g %g %g %g %g", t, sx, sy, sw, sh, x);
+            parts.push_back(b);
+        }
+        // W16: em 77 is still being made, font "nope" failed; a glyph's x is the em it was asked at, y 1 every font, 2 alone
+        int atlasAt(const std::string& f, float em, int* t, int* w, int* h) override {
+            if (em == 77) return 0;
+            if (f == "nope") return -1;
+            return *t = f.empty() ? 8 : 9, *w = int(em) * 10, *h = int(em) * 5, 1;
+        }
+        std::string atlasAtError(const std::string& f, float) override { return "no font " + f; }
+        bool atlasAtGlyph(const std::string& af, float em, const std::string& f, uint32_t c, VhAtlasPlace* p) override {
+            return f == "pricedown" && c == 65 && (*p = VhAtlasPlace{int(em), af.empty() ? 1 : 2, 10, 10, 0, 0, 9}, true);
+        }
+        bool atlasAtIcon(float em, const std::string& n, VhAtlasPlace* p) override {
+            return n == "Main_Button_2" && (*p = VhAtlasPlace{1000 + int(em), 0, 40, 40, 0, 0, 40}, true);
+        }
+        // W17: a font alone is 48 px with a reach of 6, every font 32 with 4; "making" for font "slow"; a glyph's x is 500 + the reach
+        int atlasSdf(const std::string& f, int* t, int* w, int* h, float* em, float* spread) override {
+            if (f == "slow") return 0;
+            if (f == "nope") return -1;
+            *t = f.empty() ? 20 : 21, *w = 1024, *h = 512, *em = f.empty() ? 32.f : 48.f, *spread = f.empty() ? 4.f : 6.f;
+            return 1;
+        }
+        std::string atlasSdfError(const std::string& f) override { return "no sdf " + f; }
+        bool atlasSdfGlyph(const std::string& af, const std::string& f, uint32_t c, VhAtlasPlace* p) override {
+            return f == "pricedown" && c == 65 && (*p = VhAtlasPlace{500 + (af.empty() ? 4 : 6), 0, 20, 20, 0, 0, 9}, true);
+        }
+        void drawImagePartSdf(int t, float sx, float sy, float sw, float sh, float x, float, float w, float, uint32_t rgba, float spread) override {
+            char b[120];
+            snprintf(b, sizeof(b), "sdf %d %g %g %g %g %g %g %08X %g", t, sx, sy, sw, sh, x, w, rgba, spread);
+            parts.push_back(b);
+        }
+    };
+    CreateDirectoryW((g_root + L"\\atlas").c_str(), nullptr);
+    put(L"atlas\\a\\main.lua", R"(
+local a, why = vh.game_atlas()
+if not a then vh.notify("atlas nil " .. tostring(why)) return end
+local g, e, c, i = vh.game_atlas_glyph("pricedown", "A"), vh.game_atlas_glyph("pricedown", "\u{e9}"), vh.game_atlas_glyph("pricedown", 65.0),
+  vh.game_atlas_icon("Main_Button_2")
+vh.notify(string.format("atlas edge %s %s", tostring(vh.game_atlas_glyph("pricedown", "\x80A")), tostring(pcall(vh.game_atlas_glyph, "pricedown", 65.5))))
+vh.notify(string.format("atlas %d %d %d %g %s %d %s %d|%d %g %g %d %d %s %d %s", a.texture, a.width, a.height, a.em, a.fonts[1].name,
+  #a.icons, a.icons[2], g.x, e.x, g.origin_x, g.advance, c.x, i.x, tostring(vh.game_atlas_glyph("pricedown", "Z")),
+  #a.fonts, tostring(vh.game_atlas_icon("nope"))))
+vh.on_frame(function()
+  vh.draw.image_part(a.texture, g.x, g.y, g.w, g.h, 10, 10, 24, 30)
+  vh.draw.image_part(a.texture, 2040, -5, 30, 20, 20, 10, 24, 30)
+  vh.draw.image_part(a.texture, 5, 5, 0, 10, 30, 10, 24, 30)
+  vh.draw.image_part(a.texture, 0 / 0, 5, 10, 10, 40, 10, 24, 30)
+  vh.draw.image_part(99, 5, 5, 0 / 0, 10, 50, 10, 24, 30)
+end)
+)");
+    CreateDirectoryW((g_root + L"\\atlasat").c_str(), nullptr);
+    put(L"atlasat\\a\\main.lua", R"(
+local big, all, d = vh.game_atlas("pricedown", 180), vh.game_atlas(nil, 64), vh.game_atlas()
+local function x(p) return p and p.x .. "/" .. p.y or "nil" end
+vh.notify(string.format("atlasat %s %d %d %d %g %g %d %d|%s %s %s|%s %s %s", big.font, big.size, big.texture, big.width, big.em,
+  big.fonts[1].ascent, #big.icons, #all.icons, x(vh.game_atlas_glyph("pricedown", "A", big)), x(vh.game_atlas_glyph("pricedown", "A", all)),
+  x(vh.game_atlas_glyph("pricedown", "A", d)), x(vh.game_atlas_icon("Main_Button_2", all)), x(vh.game_atlas_icon("Main_Button_2", big)),
+  x(vh.game_atlas_icon("Main_Button_2", d))))
+local m1, m2 = vh.game_atlas("pricedown", 77)
+local f1, f2 = vh.game_atlas("nope", 64)
+vh.notify(string.format("atlasat states %s %s %s %s", tostring(m1), m2, tostring(f1), f2))
+vh.notify(string.format("atlasat errors %s %s %s %s %s %s", tostring(pcall(vh.game_atlas, "pricedown", 600)), tostring(pcall(vh.game_atlas, "pricedown", 64.5)),
+  tostring(pcall(vh.game_atlas, "pricedown")), tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 9, font = "pricedown"})), tostring(pcall(vh.game_atlas_icon, "x", 5))))
+)");
+    CreateDirectoryW((g_root + L"\\atlassdf").c_str(), nullptr);
+    put(L"atlassdf\\a\\main.lua", R"(
+local all, one = vh.game_atlas_sdf(), vh.game_atlas_sdf("pricedown")
+local sized = vh.game_atlas(nil, 64)
+local function x(p) return p and p.x or "nil" end
+vh.notify(string.format("atlassdf %s %g %g %d %s|%s %g %g %d|%s %s %s %s", tostring(all.sdf), all.em, all.spread, all.texture, all.font == "",
+  one.font, one.em, one.spread, one.texture, x(vh.game_atlas_glyph("pricedown", "A", all)), x(vh.game_atlas_glyph("pricedown", "A", one)),
+  x(vh.game_atlas_glyph("pricedown", "A", sized)), x(vh.game_atlas_icon("Main_Button_2", one))))
+local slow, why = vh.game_atlas_sdf("slow")
+local bad, why2 = vh.game_atlas_sdf("nope")
+vh.notify(string.format("atlassdf states %s %s %s %s", tostring(slow), why, tostring(bad), why2))
+vh.notify(string.format("atlassdf errors %s %s %s %s %s %s", tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true, font = "pricedown", size = 48})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, font = "pricedown", size = 48, sdf = false})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, font = "pricedown", size = 48, sdf = 5})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 8, font = "pricedown", size = 100000})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 8, font = "pricedown", size = 0}))))
+vh.on_frame(function()
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.1, 0.2, 0.3, 0.1, 0xFF8800FF, one.spread)
+  vh.draw.image_part_sdf(21, 5, 6, 0, 20, 0.2, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
+  vh.draw.image_part_sdf(21, 0 / 0, 6, 20, 20, 0.3, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.4, 0.2, 0, 0.1, 0xFF8800FF, 6)
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.5, 0.2, 0.3, 0.1, 0xFF8800FF, 0 / 0)
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.6, 0.2, 0.3, 0.1, 0xFF8800FF, 500)
+  vh.draw.image_part_sdf(21, 1020, 508, 30, 30, 0.7, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
+end)
+)");
+    {
+        AtlasGame sd;
+        sd.state = 1;
+        lh::Host sh(sd);
+        sh.loadAll(g_root + L"\\atlassdf");
+        sd.now += 16, sh.frame();
+        check("atlas sdf: every font at 32 px with a reach of 4, one font alone at 48 with 6, each marked sdf; a glyph is read in the "
+              "SDF atlas its table names, and a sized or sdf table has no icons for one font alone",
+              sd.noted("atlassdf true 32 4 20 true|pricedown 48 6 21|504 506 64 nil"),
+              sd.notes.empty() ? "" : sd.notes[0]);
+        check("atlas sdf: nil and \"making\" while one is made, nil and the reason when it failed",
+              sd.noted("atlassdf states nil making nil no sdf nope"));
+        check("atlas sdf: a table with sdf and no font, with sdf and a size, or with sdf false or 5, or a size of 0 or 100000 is an error, not a read",
+              sd.noted("atlassdf errors false false false false false false"), sd.notes.size() > 2 ? sd.notes[2] : "");
+        check("atlas sdf: vh.draw.image_part_sdf passes the part, colour and reach through, keeps the part in the picture, and draws "
+              "nothing for no size, NaN, a zero width or a negative reach; a reach over 64 counts as 64",
+              sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
+                                                   "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
+              [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame at;
+        at.state = 1;
+        lh::Host ah(at);
+        ah.loadAll(g_root + L"\\atlasat");
+        check("atlas sizes: pricedown alone at 180 px and every font at 64; font and size in the table, ascent scaled, icons only "
+              "with every font; glyphs and icons read in the atlas the table names (the default one too)",
+              at.noted("atlasat pricedown 180 9 1800 180 157.5 0 2|180/2 64/1 65/2|1064/0 nil 100/0"), at.notes.empty() ? "" : at.notes[0]);
+        check("atlas sizes: nil and \"making\" while one is made, nil and the reason when it failed",
+              at.noted("atlasat states nil making nil no font nope"));
+        check("atlas sizes: a size outside 8 to 512, a fraction, a font with no size, and a table not from vh.game_atlas are errors",
+              at.noted("atlasat errors false false false false false false"));
+    }
+    {
+        AtlasGame making, failed, ready;
+        failed.state = -1, ready.state = 1;
+        lh::Host mh2(making), fh2(failed), rh(ready);
+        mh2.loadAll(g_root + L"\\atlas"), fh2.loadAll(g_root + L"\\atlas"), rh.loadAll(g_root + L"\\atlas");
+        check("atlas: nil and \"making\" while it's made, nil and the reason when it failed",
+              making.noted("atlas nil making") && failed.noted("atlas nil no vicerpf.exe"));
+        check("atlas: the picture, its fonts and icons; a glyph by character (UTF-8 too) or code, an icon, nil for what isn't there",
+              ready.noted("atlas 7 2048 1024 32 pricedown 2 Main_Button_2 65|233 1.5 22 65 100 nil 1 nil"), ready.notes.empty() ? "" : ready.notes[0]);
+        ready.now += 16, rh.frame();
+        check("atlas: a code as a float (65.0) is a code, 65.5 is an error, and a stray UTF-8 continuation byte gives nil",
+              ready.noted("atlas edge nil false"));
+        check("atlas: vh.draw.image_part draws a glyph, keeps a part inside the picture, and draws nothing for a part of no size or NaN",
+              ready.parts == std::vector<std::string>{"7 65 2 24 30 10", "7 2040 0 8 20 20"},
+              [&] { std::string t; for (auto& x : ready.parts) t += x + "; "; return t; }());
+    }
+
     // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;
@@ -1003,6 +1517,37 @@ vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pc
         check("hud: a mod's prompts are deleted when it reloads", !hg2.cleared.empty() && hg2.cleared[0] == std::make_pair(200, 3));
     }
 
+    // vh.hud.choices: up to 4 prompts on A, B, X and Y (hudPromptFor), the one pressed, and clear
+    {
+        struct ChoiceGame : HudGame {
+            std::vector<std::pair<std::string, uint32_t>> prompts;
+            int promptFor(const std::string& text, uint32_t action) override {
+                prompts.push_back({text, action});
+                return 10 + static_cast<int>(prompts.size());
+            }
+            bool hudPromptPressed(int id) override { return id == 12; }
+        };
+        CreateDirectoryW((g_root + L"\\choice").c_str(), nullptr);
+        put(L"choice\\c\\main.lua", R"(
+local id = vh.hud.choices({"Yes", "No", "Later"}, "Take the job?")
+vh.notify("chosen " .. tostring(vh.hud.chosen(id)) .. " " .. tostring(vh.hud.chosen(99)))
+vh.notify("too many " .. tostring(pcall(vh.hud.choices, {"a", "b", "c", "d", "e"})))
+vh.hud.clear(id, "choices")
+vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
+)");
+        ChoiceGame cg2;
+        lh::Host ch2(cg2);
+        ch2.loadAll(g_root + L"\\choice");
+        check("choices: one prompt per choice, on A, B and X, and the title as a hint",
+              cg2.prompts.size() == 3 && cg2.prompts[0] == std::make_pair(std::string("Yes"), 0x5181713Du) &&
+                  cg2.prompts[1].second == 0x3B24C470u && cg2.prompts[2].second == 0xE3BF959Bu && cg2.shown.size() == 1 &&
+                  cg2.shown[0] == "7||Take the job?|600");
+        check("choices: chosen gives the place of the one pressed; five is an error", cg2.noted("chosen 2 nil") && cg2.noted("too many false"));
+        int gone = 0;
+        for (auto& c : cg2.cleared) gone += (c.first == 200 && c.second >= 11 && c.second <= 13) || c.first == 7;
+        check("choices: clear takes its prompts and title down", gone == 4 && cg2.noted("after clear nil"));
+    }
+
     // ---- tools/vh.d.lua (editor stubs) names every vh function the host has, and nothing it hasn't
     std::wstring apiList = g_root + L"\\apilist";
     CreateDirectoryW(apiList.c_str(), nullptr);
@@ -1010,7 +1555,7 @@ vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pc
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end
@@ -1124,6 +1669,245 @@ vh.notify("ui " .. type(vh.ui.window))
         check("settings: a change is told, kept in the values and saved in store.json",
               sg.noted("changed on false") && sg.noted("values false 2 a") && readText(setDir + L"\\cfg\\store.json").find("\"mode\":\"a\"") != std::string::npos,
               readText(setDir + L"\\cfg\\store.json"));
+    }
+
+    // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
+    {
+        struct L2Game : FakeGame {
+            std::map<int, Vector3> sounds;  // id -> place (x 0: a plain one)
+            std::vector<std::string> did;
+            int soundPlay(const std::wstring&, float, bool, const Vector3* pos, float, std::string*) override {
+                const int id = static_cast<int>(sounds.size()) + 1;
+                return sounds[id] = pos ? *pos : Vector3{}, id;
+            }
+            int soundPlaying(int id) override { return sounds.count(id) ? 1 : -1; }
+            bool soundMove(int id, Vector3 at) override { return sounds.count(id) && sounds[id].x != 0 && (sounds[id] = at, true); }
+            int padKind() override { return 2; }
+            int font(const std::string& what, int weight, bool italic) override {
+                return did.push_back("font " + what.substr(what.find_last_of('\\') + 1) + " " + std::to_string(weight) + " " +
+                                     (italic ? "i" : "-")), what == "No Such Font" ? -1 : 64;
+            }
+            int pixels(int tex, const uint32_t* px, int w, int h) override {
+                char b[96];
+                snprintf(b, sizeof(b), "pixels %d %dx%d %08X", tex, w, h, px[0]);
+                return did.push_back(b), tex < 0 ? 77 : tex;
+            }
+            bool screen(int* w, int* h) override { return *w = 1280, *h = 720, true; }
+            void mask(const uint8_t* a, int w, int h) override {
+                if (!a) return did.push_back("unmask");
+                int on = 0;
+                for (int i = 0; i < w * h; i++) on += a[i] == 255;
+                did.push_back("mask " + std::to_string(w) + " " + std::to_string(on));
+            }
+            std::vector<Mission> missions() override { return {{0x8584206E, "Gone Fishing", "int_chase", "Story", 1, 2, true}}; }
+            std::map<uint32_t, std::string> labels{{0x1234u, "Settings"}};
+            std::map<uint32_t, std::string> set;
+            bool labelSet(uint32_t id, const std::string& text) override { return set[id] = text, true; }
+            void labelClear(uint32_t id) override { set.erase(id); }
+            bool labelGet(uint32_t id, std::string* out) override {
+                auto it = set.count(id) ? set.find(id) : labels.find(id);
+                return it != labels.end() && (*out = it->second, true);
+            }
+            bool memRead(uint64_t at, void* out, size_t n) override {
+                static const char text[] = "hello\0rest";
+                if (at < 0x2000 || at >= 0x2000 + sizeof(text)) return false;
+                memset(out, 'x', n);
+                memcpy(out, text + (at - 0x2000), std::min(n, sizeof(text) - static_cast<size_t>(at - 0x2000)));
+                return true;
+            }
+        };
+        CreateDirectoryW((g_root + L"\\l2").c_str(), nullptr);
+        put(L"l2\\a\\main.lua", R"(
+local n = vh.notify
+vh.exports.hello = function() return 1 end
+vh.on_unload(function(why) vh.notify("unload first " .. why) end)
+vh.on_unload(function(why) vh.notify("unload last " .. why) end)
+n("platform " .. vh.platform())
+local s = vh.stats()
+n(string.format("stats %d %d %s", s.mods, s.running, tostring(s.memory > 0 and s.memory_cap > 0)))
+n("joaat " .. tostring(vh.joaat("ABC", true) ~= vh.joaat("ABC")) .. " " .. tostring(vh.joaat("abc", true) == vh.joaat("ABC")))
+n("native_id " .. tostring(vh.native_id("PLAYER::PLAYER_PED_ID") ~= nil) .. " " .. tostring(vh.native_id("NO::SUCH")))
+n("mem_string " .. tostring(vh.mem_string(0x2000)) .. " " .. tostring(vh.mem_string(0x10)))
+local t1 = vh.after(1000, function() end)
+vh.every(500, function() end)
+n("cancel_all " .. vh.cancel_all() .. " " .. tostring(vh.cancel(t1)))
+vh.store.set("b", 1) vh.store.set("a", 2)
+local k = vh.store.keys()
+vh.store.clear()
+n("store " .. table.concat(k, ",") .. " " .. tostring(vh.store.get("a")) .. " " .. #vh.store.keys())
+local plain, at = vh.audio.play("x.wav"), vh.audio.play_at("x.wav", {x = 5, y = 0, z = 0})
+n("audio " .. tostring(vh.audio.playing(at)) .. " " .. tostring(vh.audio.move(at, {x = 9, y = 1, z = 2})) .. " " ..
+  tostring(vh.audio.move(plain, {x = 1, y = 1, z = 1})) .. " " .. tostring(vh.audio.playing(99)))
+n("pad " .. tostring(vh.pad() and vh.pad().kind))
+n("font " .. tostring(vh.font("Arial Black", 700, true)) .. " " .. tostring(vh.font("No Such Font")) .. " " ..
+  tostring(pcall(vh.font, "..\\x.ttf")) .. " " .. tostring(pcall(vh.font, "x", 1000)))
+vh.draw.text("hi", 0.1, 0.1, 0.03, 0xFFFFFFFF, 0, 64)
+n("font arg " .. tostring(pcall(vh.draw.text, "hi", 0.1, 0.1, 0.03, 0xFFFFFFFF, 0, 10)))
+local tex = vh.pixels(string.rep("\255\0\0\255", 4), 2, 2)
+n("pixels " .. tostring(tex) .. " " .. tostring(vh.pixels(string.rep("\0", 4), 1, 1, tex)) .. " " ..
+  tostring(pcall(vh.pixels, "abc", 2, 2)))
+local w, h = vh.screen()
+n("screen " .. w .. " " .. h)
+vh.draw.clip(0, 0, 0.5, 0.5)
+vh.draw.clip()
+local m = vh.missions()[1]
+n(string.format("missions %d %s %s %d %s", #vh.missions(), m.title, m.id, m.order, tostring(m.self_start)))
+vh.anim.request("dict@a")
+n("anim " .. tostring(vh.anim.loaded("dict@a")) .. " " .. tostring((vh.anim.play(vh.native("PLAYER::PLAYER_PED_ID"), "dict@a", "clip", {loop = true}))) ..
+  " " .. tostring(vh.anim.playing(vh.native("PLAYER::PLAYER_PED_ID"), "dict@a", "clip")))
+n("imports " .. table.concat(vh.imports().a or {}, ","))
+n("label " .. tostring(vh.text_label(0x1234, "Mine")) .. " " .. tostring(vh.text_label_get(0x1234)) .. " " ..
+  tostring(vh.text_label("PM_SETTINGS", "Two")) .. " " .. tostring(vh.text_label_get(0x999)) .. " " ..
+  tostring(pcall(vh.text_label, 1, string.rep("x", 512))))
+vh.text_label_clear(0x1234)
+n("label cleared " .. tostring(vh.text_label_get(0x1234)))
+)");
+        L2Game lg;
+        lg.hasPad = true;
+        lh::Host lh2(lg);
+        lh2.loadAll(g_root + L"\\l2");
+        const uint32_t dict = 0;
+        (void)dict;
+        check("l2: vh.platform, vh.stats, vh.joaat(text, true), vh.native_id",
+              lg.noted("platform windows") && lg.noted("stats 1 1 true") && lg.noted("joaat true true") &&
+                  lg.noted("native_id true nil"), lg.notes.empty() ? "" : lg.notes.back());
+        check("l2: vh.mem_string stops at the 0 byte; nil where it can't read",
+              lg.noted("mem_string hello nil"));
+        check("l2: vh.cancel_all stops every timer", lg.noted("cancel_all 2 false"));
+        check("l2: vh.store.keys (sorted) and vh.store.clear", lg.noted("store a,b nil 0"));
+        check("l2: vh.audio.playing, and vh.audio.move moves a sound at a place only",
+              lg.noted("audio true true false false") && lg.sounds[2].x == 9);
+        check("l2: vh.pad().kind", lg.noted("pad playstation"));
+        check("l2: vh.font by family or file, nil when there is none, its number in vh.draw.text",
+              lg.noted("font 64 nil false false") && lg.noted("font arg false") && lg.drew("text hi 0.10 0.10 0.03 FFFFFFFF 0 64"));
+        check("l2: vh.pixels makes a picture, gives it new pixels, and checks the size",
+              lg.noted("pixels 77 77 false") && lg.did.size() > 3);
+        bool masked = false;
+        for (auto& d : lg.did) masked |= d == "mask 512 65536";  // a quarter of the 512 x 512 grid
+        check("l2: vh.screen, and vh.draw.clip masks a box then ends", lg.noted("screen 1280 720") && masked &&
+              std::find(lg.did.begin(), lg.did.end(), "unmask") != lg.did.end());
+        check("l2: vh.missions", lg.noted("missions 1 Gone Fishing int_chase 2 true"));
+        check("l2: vh.imports names each mod's exports", lg.noted("imports hello"));
+        check("w2: vh.text_label sets, reads back and clears a label; a text of 512 bytes is an error",
+              lg.noted("label true Mine true nil false") && lg.noted("label cleared Settings"));
+        lg.results[0xFF64BF35D8009017ull] = {1};  // HAS_ANIM_DICT_LOADED
+        lg.results[0x593B6EB7211B62A3ull] = {1};  // IS_ENTITY_PLAYING_ANIM
+        check("w2: a mod's labels stay until it closes", lg.set.size() == 1);
+        lh2.loadAll(g_root + L"\\l2");  // "reload": on_unload newest first, then the mod again
+        check("l2: vh.on_unload runs newest first on a reload", [&] {
+            size_t a = lg.notes.size(), b = a;
+            for (size_t i = 0; i < lg.notes.size(); i++) {
+                if (lg.notes[i] == "unload last reload" && a == lg.notes.size()) a = i;
+                if (lg.notes[i] == "unload first reload") b = i;
+            }
+            return a < b && b < lg.notes.size();
+        }());
+        bool played = false;
+        for (auto& c : lg.calls) played |= c.first == 0xB818030E885E113Aull;  // PLAY_ENTITY_SCRIPTED_ANIM
+        check("l2: vh.anim asks for the dictionary, plays the clip once it has loaded, and sees it playing",
+              lg.noted("anim false false false") && lg.noted("anim true true true") && played);
+    }
+
+    // A reload from an edit: the old version's vh.on_unload runs before the new main.lua; an edit that doesn't compile
+    // touches nothing
+    {
+        FakeGame og;
+        CreateDirectoryW((g_root + L"\\order").c_str(), nullptr);
+        put(L"order\\b\\main.lua", "vh.on_unload(function(why) vh.notify('b unload ' .. why) end)\nvh.notify('b load 1')\n");
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\order");
+        Sleep(20);
+        put(L"order\\b\\main.lua", "vh.on_unload(function(why) vh.notify('b unload ' .. why) end)\nvh.notify('b load 2')\n");
+        og.now += 600, oh.frame();
+        auto at = [&](const char* s) {
+            for (size_t i = 0; i < og.notes.size(); i++)
+                if (og.notes[i] == s) return static_cast<int>(i);
+            return -1;
+        };
+        check("reload: the old version's vh.on_unload runs before the new main.lua",
+              at("b unload reload") >= 0 && at("b load 2") > at("b unload reload"));
+        Sleep(20);
+        put(L"order\\b\\main.lua", "vh.notify('b load 3'\n");
+        const size_t notes = og.notes.size();
+        og.now += 600, oh.frame();
+        bool unloadedAgain = false;
+        for (size_t i = notes; i < og.notes.size(); i++) unloadedAgain |= og.notes[i] == "b unload reload";
+        check("reload: an edit that doesn't compile leaves the running version as it was", !unloadedAgain && oh.find("b")->on && at("b load 3") < 0);
+    }
+
+    // F3: the console's "lua" line, through the event bus: vicehook.lua.run in, vicehook.lua.result out
+    {
+        FakeGame cg;
+        cg.bus = true;
+        lh::Host ch(cg);
+        CreateDirectoryW((g_root + L"\\f3").c_str(), nullptr);
+        put(L"f3\\named\\main.lua", "count = 5\nlocal mine = print\nvh.on_frame(function() same = print == mine end)\n");
+        ch.loadAll(g_root + L"\\f3");
+        auto run = [&](const char* json) {
+            cg.emitted.clear();
+            ch.event("vicehook.lua.run", json);
+            ch.frame();
+            for (auto& e : cg.emitted)
+                if (e.rfind("vicehook.lua.result ", 0) == 0) return e.substr(20);
+            return std::string("(no answer)");
+        };
+        std::string r = run(R"x({"id":3,"code":"print('hi', 2) return 1 + 2, vh.version()"})x");
+        check("f3: statements run, print and the return values come back", r == R"x({"id":3,"ok":true,"out":["hi\t2","3","0.9.0"]})x", r);
+        r = run(R"x({"id":4,"code":"1 + 2"})x");
+        check("f3: an expression gives its value", r == R"x({"id":4,"ok":true,"out":["3"]})x", r);
+        r = run(R"x({"id":5,"code":"error('nope')"})x");
+        check("f3: an error comes back with ok false and the message", r.rfind(R"x({"id":5,"ok":false,"out":[")x", 0) == 0 &&
+              r.find("nope") != std::string::npos, r);
+        r = run(R"x({"id":6,"code":"while true do end"})x");
+        check("f3: an endless loop is stopped and said", r.rfind(R"x({"id":6,"ok":false)x", 0) == 0 && r.find("too long") != std::string::npos, r);
+        r = run(R"x({"id":7,"code":"return os.execute ~= nil, io ~= nil"})x");
+        check("f3: the code gets a mod's sandbox", r == R"x({"id":7,"ok":true,"out":["false","false"]})x", r);
+        r = run(R"x({"id":8,"mod":"named","code":"count = count + 1 print('in', count)"})x");
+        check("w11: with a mod named, the line runs in that mod and sees its globals", r == R"x({"id":8,"ok":true,"out":["in\t6"],"mod":"named"})x", r);
+        r = run(R"x({"id":9,"mod":"named","code":"return same, count"})x");
+        check("w11: the mod keeps its own print and the change after the line, and the answer names the mod", r == R"x({"id":9,"ok":true,"out":["true","6"],"mod":"named"})x", r);
+        r = run(R"x({"id":10,"mod":"named","code":"error('nope')"})x");
+        check("w11: an error in a named mod comes back and the mod keeps running",
+              r.rfind(R"x({"id":10,"ok":false)x", 0) == 0 && r.find("nope") != std::string::npos && r.find(R"x(,"mod":"named"})x") != std::string::npos && ch.find("named")->on, r);
+        r = run(R"x({"id":11,"mod":"nobody","code":"1"})x");
+        check("w11: a mod that isn't running is said, with ok false", r == R"x({"id":11,"ok":false,"out":["no Lua mod nobody is running"]})x", r);
+    }
+
+    // ViceLua.asi's runner (lua/runner.h): the same host on a mods folder, standing aside while ViceMenu is loaded.
+    {
+        CreateDirectoryW((g_root + L"\\vl").c_str(), nullptr);
+        CreateDirectoryW((g_root + L"\\vl\\scripts").c_str(), nullptr);
+        put(L"vl\\scripts\\one\\main.lua", R"(
+local cfg = vh.settings({{key = "shown", label = "Shown", default = true}})
+vh.on_frame(function() if not said then said = true vh.notify("one frame " .. tostring(cfg.shown)) end end)
+vh.hotkey("F7", function() vh.notify("one hotkey") end)
+vh.on_key(function(k, down) if k == "A" and down then vh.notify("one key A") end end)
+vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
+)");
+        put(L"vl\\scripts\\two\\main.lua", "vh.notify('two ran')\n");
+        put(L"vl\\ViceMenu.ini", "[mods]\noff = two\n[lua]\nmemory_mb = 32\n");
+        FakeGame vg;
+        vl::Runner r{vg, g_root + L"\\vl\\"};
+        r.check(false);
+        check("vicelua: runs the mods folder's scripts, minus what ViceMenu.ini switched off",
+              r.host && vg.logged("Lua mods: 1 of 2 running") && !vg.noted("two ran") &&
+                  r.host->memoryCap() == (32u << 20));
+        r.key(0x76, true), r.key(0x76, false), r.key(0x41, true), r.key(0x41, false);
+        r.frame();
+        r.frame();
+        check("vicelua: frames, hotkeys and vh.on_key run with no menu, and a settings page doesn't stop the mod",
+              vg.noted("one frame true") && vg.noted("one hotkey") && vg.noted("one key A"));
+        check("vicelua: vh.ask_text is dropped with no menu to ask", !vg.noted("asked") && [&] { std::string t1, t2; return !r.host->takeAsk(&t1, &t2); }());
+        const size_t logs = vg.logs.size();
+        r.check(true);
+        r.check(true);
+        check("vicelua: stands aside once ViceMenu is loaded, saying so once", !r.host && vg.logs.size() == logs + 1 &&
+              vg.logs.back() == vl::kAside);
+        r.key(0x76, true);
+        r.frame();
+        check("vicelua: nothing runs while it stands aside", r.hot.empty());
+        r.check(false);
+        check("vicelua: starts again when ViceMenu is gone", r.host && vg.logs.back() == "Lua mods: 1 of 2 running");
     }
 
     // Tidy up the temp folder.

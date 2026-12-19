@@ -1,0 +1,32 @@
+W11 (the debug link over the control pipe: lua @MOD, menu, log, a frame picture), self-test part debuglink at 978e375
+under larp, 2026-12-18
+
+A live run (tools/live.py), the game booted on this build with ViceMenu (live.ps1 start -Menu), whose Lua host runs
+the garage mod. The part sends each line through the run script's pipe (pipeask), as tools/mcp.py does, and checks the
+JSON answer: lua @garage runs inside the running mod, lua @no_such_mod is refused with why, menu gives ViceMenu's own
+pages, log gives the tail. Then it takes a frame picture through the pipe (frameshot). Every check is strict.
+
+== Self-test lines
+[10:20:46.844] selftest: waiting for the player ped
+[10:20:46.848] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:20:46.848] selftest: the start: 12:00, weather sunny
+[10:20:46.889] selftest: waiting for the player ped
+[10:20:46.889] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:20:46.889] selftest: hold: in the world, no checks (for the console and the pipe)
+[10:20:48.126] selftest: pipeask w11-lua lua @garage return 40 + 2
+[10:20:48.828] selftest PASS [strict]: W11: lua @garage runs in the running mod and its result comes back ({"ok":true,"lines":["42"]})
+[10:20:48.828] selftest: pipeask w11-lua-none lua @no_such_mod return 1
+[10:20:49.098] selftest PASS [strict]: W11: lua @MOD for a mod that isn't running says so ({"ok":false,"lines":["no Lua mod no_such_mod is running"]})
+[10:20:49.098] selftest: pipeask w11-menu menu
+[10:20:49.325] selftest PASS [strict]: W11: menu gives the menu tree, ViceMenu's pages included (35382 bytes: {"ok":true,"lines":["no plugin menu pages","{\"id\":3,\"pages\":[{\"title\":\"ViceMenu\",\"items\":[{\"label\":\"Favourites\",\"kind\":\"page\",\"value\":\"\"},{\"label\":\"Player\",\"kind\":\"page\",\"value\":\"\"},{\"label\":\"Weapons\",\"kind\":\"page\",\"value\":\"\"},{\"label\":\"Vehi
+[10:20:49.325] selftest: pipeask w11-log log 5 selftest
+[10:20:49.542] selftest PASS [strict]: W11: log gives the log's tail ({"ok":true,"lines":["[10:20:48.828] selftest: pipeask w11-lua-none lua @no_such_mod return 1","[10:20:49.098] selftest PASS [strict]: W11: lua @MOD for a mod that isn't running says so ({\"ok\":false,\"lines\":[\"no Lua mod no_such_mod is running\"]})","[10:20:49.098] selftest: pipeask w11-menu menu)
+[10:20:49.542] selftest: picture w11-frame frame
+[10:20:50.599] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev 978e375; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck
+shot PASS w11-frame: the game's frame, through the pipe (frameshot) (spread 603)
+
+== Build
+ViceHook.dll B27182C6E8518B2D; ViceHookTest.asi CB2443B2D028FA13; part debuglink; by pc2-runner
+Branch w11-debug, homePC job w11-978e375-menu.

@@ -1,0 +1,18 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, rt.ps1 -NoMenu -Word fields on ViceHook dev 1b1702a with the B25 changes (branch b25), ViceLua.asi beside it and scripts\vh-fields (tests/luamods) in the mods folder. Row B25: game functions and fields by name.
+Results: b25-larp-nomenu-fields-20261218-210148-run1 (one boot; the boot before it failed only its Lua car check, which passed a name to vh.spawn_vehicle where it takes the model key).
+
+== ViceHook.log
+[21:01:51.123] ViceHook 0.19.0 (dev 1b1702a-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[21:01:54.346] plugin ViceHookTest.asi loaded
+[21:01:54.494] plugin ViceLua.asi loaded
+[21:02:45.840] game fields: 3 of 3 confirmed for this build
+[21:02:45.840] selftest PASS [strict]: B25: each game field is confirmed for this build (a float of a vehicle, at +0x460 of its component | a byte of a vehicle, at +0x60 of its component | bits of a ped, at +0xB08 of its component)
+[21:02:45.840] selftest PASS [strict]: B25: gameFn finds the objective and the vehicle pool by name, and not a name it lacks (gameFn)
+[21:02:46.271] selftest PASS [strict]: B25: the top speed modifier reads what MODIFY_VEHICLE_TOP_SPEED set and takes a write; a ped's field on a car is refused (car 1; after the native's 25: 1 25.00; set 40.5 1, read 1 40.50; a ped's field on it 0)
+[21:02:46.672] selftest PASS [strict]: B25: writing the siren state turns IS_VEHICLE_SIREN_ON on and off (police car 1; state read 1 (0x0), siren on before 0; with 0x08 set 1; with it cleared 0)
+[21:02:46.672] selftest PASS [strict]: B25: the knock-off setting follows SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE and takes a write (was 0; after the native's 1: 1; set 3: 3; after the native's 0: 0)
+[21:02:46.905] selftest PASS [strict]: B25 lua: vh.game_field_info confirms ped.knock_off_vehicle (bits of a ped, at +0xB08 of its component)
+[21:02:46.905] selftest PASS [strict]: B25 lua: vh.game_field reads what the native set, and vh.game_field_set writes it (was 0.0, after the native's 1: 1.0, set 2 true, then 2.0)
+[21:02:46.905] selftest PASS [strict]: B25 lua: a car's top speed modifier reads the native's 20 and takes 35.5; a ped field on a car is nil (20.0, set true, 35.5; the ped field: nil (not that kind of entity))
+[21:02:46.905] selftest PASS [strict]: B25: the Lua mod read and wrote game fields under ViceLua (scripts\vh-fields) (3 checks reported)
+[21:02:46.905] selftest: done (part): 9 PASS (0 accepted), 0 FAIL; ViceHook 0.19.0 dev 1b1702a-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

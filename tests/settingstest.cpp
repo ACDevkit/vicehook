@@ -8,6 +8,7 @@
 #include "../menu/hash64.h"
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
+#include "../menu/zipread.h"
 #include "../menu/weaponlist.h"
 #include "../menu/spawnlist.h"
 #include "../menu/placelist.h"
@@ -231,6 +232,48 @@ int main() {
             auto again = readProfiles(Ini::parse(pw.text()), &pbad);
             check(pbad == 0 && again.size() == ps.size() && again[0].values == ps[0].values && again[2].name == "Profile 1",
                   "profiles written and read back");
+        }
+
+        // #78: ViceMenu's own zip reader, for Wine and Proton, which have no tar.exe. A zip Python's zipfile made: a
+        // folder, a deflated main.lua and a stored README.
+        {
+            const std::string z(
+                "\x50\x4b\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00\x21\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00"
+                "\x00\x00\x73\x63\x72\x69\x70\x74\x73\x2f\x50\x4b\x03\x04\x14\x00\x00\x00\x08\x00\x94\x11\x92\x5d\x6c\x0a\x62\xaa"
+                "\x2d\x00\x00\x00\x57\x03\x00\x00\x16\x00\x00\x00\x73\x63\x72\x69\x70\x74\x73\x2f\x72\x61\x64\x69\x6f\x2f\x6d\x61"
+                "\x69\x6e\x2e\x6c\x75\x61\xd3\xd5\x55\x48\x54\x28\x4a\x4c\xc9\xcc\x57\xc8\xcd\x4f\xe1\x2a\xcb\xd0\xcb\xc9\x4f\xd7"
+                "\x50\x2a\x2e\x49\x2c\xc9\xcc\xcf\x53\x50\x4d\x51\xd2\x1c\x15\x1c\x15\x1c\x15\x24\x4d\x10\x00\x50\x4b\x03\x04\x14"
+                "\x00\x00\x00\x00\x00\x94\x11\x92\x5d\xcf\x62\x20\x19\x05\x00\x00\x00\x05\x00\x00\x00\x18\x00\x00\x00\x73\x63\x72"
+                "\x69\x70\x74\x73\x2f\x72\x61\x64\x69\x6f\x2f\x52\x45\x41\x44\x4d\x45\x2e\x74\x78\x74\x70\x6c\x61\x69\x6e\x50\x4b"
+                "\x01\x02\x14\x00\x14\x00\x00\x00\x00\x00\x00\x00\x21\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00"
+                "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x01\x00\x00\x00\x00\x73\x63\x72\x69\x70\x74\x73\x2f\x50\x4b\x01\x02"
+                "\x14\x00\x14\x00\x00\x00\x08\x00\x94\x11\x92\x5d\x6c\x0a\x62\xaa\x2d\x00\x00\x00\x57\x03\x00\x00\x16\x00\x00\x00"
+                "\x00\x00\x00\x00\x00\x00\x00\x00\x80\x01\x26\x00\x00\x00\x73\x63\x72\x69\x70\x74\x73\x2f\x72\x61\x64\x69\x6f\x2f"
+                "\x6d\x61\x69\x6e\x2e\x6c\x75\x61\x50\x4b\x01\x02\x14\x00\x14\x00\x00\x00\x00\x00\x94\x11\x92\x5d\xcf\x62\x20\x19"
+                "\x05\x00\x00\x00\x05\x00\x00\x00\x18\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x01\x87\x00\x00\x00\x73\x63"
+                "\x72\x69\x70\x74\x73\x2f\x72\x61\x64\x69\x6f\x2f\x52\x45\x41\x44\x4d\x45\x2e\x74\x78\x74\x50\x4b\x05\x06\x00\x00"
+                "\x00\x00\x03\x00\x03\x00\xc0\x00\x00\x00\xc2\x00\x00\x00\x00\x00",
+                408);
+            std::vector<vm::ZipEntry> es;
+            std::string why, main, readme;
+            check(vm::zipEntries(z, &es, &why) && es.size() == 3 && es[0].name == "scripts/" && es[1].name == "scripts/radio/main.lua" &&
+                      es[1].method == 8 && es[2].method == 0,
+                  "zip reader: the entries of a zip, deflated and stored");
+            std::string want = "-- a radio mod\n";
+            for (int i = 0; i < 40; i++) want += "vh.log(\"station %d\")\n";
+            check(es.size() == 3 && vm::zipRead(z, es[1], &main, &why) && main == want, "zip reader: a deflated file comes out whole");
+            check(es.size() == 3 && vm::zipRead(z, es[2], &readme, &why) && readme == "plain", "zip reader: a stored file");
+            std::string bad = z;
+            bad[bad.find("plain")] = 'P';  // the stored file's bytes, not its CRC
+            check(es.size() == 3 && !vm::zipRead(bad, es[2], &readme, &why) && why.find("CRC-32") != std::string::npos,
+                  "zip reader: a changed file is refused by its CRC-32");
+            check(!vm::zipEntries("not a zip at all, but long enough to look", &es, &why) && why == "no zip end record",
+                  "zip reader: not a zip");
+            const std::string made = vm::zipStore({{"scripts/m/main.lua", "x = 1\n"}, {"vicemod.json", "{}"}});
+            std::string got;
+            check(vm::zipEntries(made, &es, &why) && es.size() == 2 && es[0].name == "scripts/m/main.lua" &&
+                      vm::zipRead(made, es[0], &got, &why) && got == "x = 1\n",
+                  "zip writer: a zip it makes reads back");
         }
 
         // M10: what the Mods page installs from a zip, and the versions it reads.
@@ -529,8 +572,8 @@ int main() {
         int regions = 0;
         bool everyKind = true;
         for (int k = 0; k < static_cast<int>(std::size(kinds)); k++) k < 7 ? regions += kinds[k] : everyKind &= kinds[k] > 0;
-        check(regions == 1088 && std::size(kPlaces) >= 2757 && everyKind && named >= 94 && onMap && kinds[3] == 50 && kinds[4] == 173,
-              "places: 1,088 map regions with ground, 2,757 or more with the activity spots, every kind, 94 or more named, on the map");
+        check(regions == 1086 && std::size(kPlaces) >= 2757 && everyKind && named >= 94 && onMap && kinds[3] == 50 && kinds[4] == 172,
+              "places: 1,086 map regions with ground, 2,757 or more with the activity spots, every kind, 94 or more named, on the map");
         // and the interiors' names (tools/interiornames.py): sorted by key, and the one seen in game names right
         bool sorted = true, seen = false;
         for (size_t i = 0; i < std::size(kInteriorNames); i++) {

@@ -1,0 +1,16 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the raised billboard, looked up at from below",
+   "box": [
+    0.3,
+    0.1,
+    0.4,
+    0.5
+   ],
+   "expect": "drawn",
+   "accepted": "only that the scene is drawn there; the probes are the strict check"
+  }
+ ]
+}

@@ -17,7 +17,8 @@ the game window (PrintWindow). SPECS (default tests/shots) holds <name>.json for
 box is x, y, width, height in 0..1 of the picture. drawn: in an overlay picture, at least min (0.02) of the pixels
 are not transparent; in a window picture, the region is not one flat colour. empty: an overlay region with no more
 than max (0.005) of its pixels drawn. colour: at least min (0.2) of the pixels within tol (30) of the colour on each
-channel; with max instead, no more than max of them (the colour is not there). differs: at least min (0.01) of the pixels differ by more than tol (30) from the same region of shot FROM.
+channel; with max instead, no more than max of them (the colour is not there). differs: at least min (0.01) of the pixels differ by more than tol (30) from the same region of shot FROM; with max
+instead, no more than max of them (the two look the same).
 A region with "accepted": "why" checks less than what a player sees (a window picture only shows the game drew a
 scene, say): its line says "[accepted: why]" and tools/runsummary.py counts it apart from the strict ones.
 A numbered picture, NAME-03, uses NAME.json when it has no spec of its own. A picture with no spec fails: every step
@@ -119,7 +120,8 @@ def check(name, spec, shots):
             tol = r.get("tol", 30)
             n = min(len(px), len(other))
             share = sum(1 for a, b in zip(px, other) if max(abs(a[i] - b[i]) for i in range(4)) > tol) / max(n, 1)
-            out.append((share >= r.get("min", 0.01), f"{what} ({share:.1%} differs from {r['from']})"))
+            ok = share <= r["max"] if "max" in r else share >= r.get("min", 0.01)
+            out.append((ok, f"{what} ({share:.1%} differs from {r['from']})"))
         else:
             out.append((False, f"{what}: unknown expect {e}"))
     return out
@@ -187,6 +189,7 @@ def selftest():
             {"name": "orange", "box": box, "expect": "colour", "colour": "#FF8020", "min": 0.9},
             {"name": "no orange at the top", "box": [0, 0, 1, 0.3], "expect": "colour", "colour": "#FF8020", "max": 0.01},
             {"name": "changed", "box": box, "expect": "differs", "from": "blank", "min": 0.9},
+            {"name": "the same as hud-07", "box": box, "expect": "differs", "from": "hud-07", "max": 0.01},
             {"name": "anything", "box": box, "expect": "drawn", "accepted": "only that something is there"}]}
         json.dump(good, open(os.path.join(specs, "hud.json"), "w"))
         json.dump({"kind": "overlay", "regions": [{"name": "box", "box": box, "expect": "drawn"}]},
@@ -194,7 +197,8 @@ def selftest():
         r = check("hud", good, shots)
         ok1 = all(ok for ok, _ in r) and r[-1][1].startswith("[accepted: only that something is there] anything")
         ok2 = (not check("blank", {"kind": "overlay", "regions": [{"box": box, "expect": "drawn"}]}, shots)[0][0] and
-               not check("hud", {"regions": [{"box": box, "expect": "colour", "colour": "#FF8020", "max": 0.01}]}, shots)[0][0])
+               not check("hud", {"regions": [{"box": box, "expect": "colour", "colour": "#FF8020", "max": 0.01}]}, shots)[0][0] and
+               not check("hud", {"regions": [{"box": box, "expect": "differs", "from": "blank", "max": 0.01}]}, shots)[0][0])
         import io
         import contextlib
         out = io.StringIO()
@@ -208,7 +212,7 @@ def selftest():
         ok4 = (w, h) == (100, 50) and rows[25][20] == (255, 128, 32, 255) and rows[0][0][3] == 0
     for ok, what in ((ok4, "a PNG written and read back pixel for pixel"),
                      (ok1, "a picture that shows what its spec says passes every region"),
-                     (ok2, "an empty overlay fails a region that should be drawn; a colour that is there fails its max"),
+                     (ok2, "an empty overlay fails a region that should be drawn; a colour that is there, or a change, fails its max"),
                      (ok3, "a run counts the failures; no spec fails, a numbered picture uses its base spec, not taken is accepted, missing fails")):
         print(("pass " if ok else "FAIL ") + what)
     return 0 if ok1 and ok2 and ok3 and ok4 else 1

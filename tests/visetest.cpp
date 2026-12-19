@@ -36,6 +36,11 @@ int wmain(int argc, wchar_t** argv) {
     g_dir = std::wstring(tmp) + L"vh-visetest-mods";
     CreateDirectoryW(g_dir.c_str(), nullptr);
     expect(CopyFileW(argv[1], (g_dir + L"\\visestub.asi").c_str(), FALSE) != 0, "the stub plugin placed in the mods folder");
+    {  // the stub's own second DLL, beside it (the plugin loads it itself)
+        std::wstring core = argv[1];
+        core = core.substr(0, core.find_last_of(L"\\/") + 1) + L"visestubcore.dll";
+        expect(CopyFileW(core.c_str(), (g_dir + L"\\visestubcore.dll").c_str(), FALSE) != 0, "the stub's own DLL placed beside it");
+    }
     expect(MH_Initialize() == MH_OK, "MinHook");
     indexTable();
     g_tickThread = GetCurrentThreadId();
@@ -111,6 +116,9 @@ int wmain(int argc, wchar_t** argv) {
                has(r, "menu_unregister=not_supported"),
            "vise_menu_ext_v1: found through GetModuleHandle(\"vise-menu.asi\"); submenu, action and toggle register, "
            "an empty label is invalid_arg, unregister is not_supported");
+    expect(has(r, "core_loaded=1") && has(r, "core_menu_ext=1") && has(r, "core_walk_menu_ext=1"),
+           "vise_menu_ext_v1: a DLL the plugin loads itself (as Modmee's core) finds it through GetModuleHandle, and by "
+           "walking the modules' file names");
     {
         auto stubMenu = reinterpret_cast<int (*)(int*)>(GetProcAddress(m, "vise_stub_menu"));
         int page = 0, toggle = -1;

@@ -1,0 +1,16 @@
+[package]
+name = "my-plugin"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The plugin is a DLL; rename target\release\my_plugin.dll to my-plugin.asi (build.ps1 does) and put it in mods.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# The crate from ViceHook's repository. Add tag = "vX.Y.Z" to stay on one release.
+vicehook = { git = "https://github.com/0x000NULL/vicehook" }
+
+[profile.release]
+panic = "unwind"

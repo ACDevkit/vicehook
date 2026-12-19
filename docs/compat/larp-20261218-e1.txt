@@ -1,0 +1,26 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game on ViceHook dev 316c75e with ViceHook.NET.asi from branch e1. Row E1: C# scripts on .NET 8 (runtime 8.0.34 here).
+mods\dotnet\scripts\: SpawnCar.cs (examples/csharp/SpawnCar.cs) and Broken.cs (a missing ';' on line 4).
+Console 'key F7' at 15:41:51 (SpawnCar's key); then Broken.cs was fixed on disk while the game ran; then 'reload' at 15:42:32.
+A window picture after F7 shows a white car past the pillar to the player's right.
+
+== ViceHook.log
+[15:40:28.662] ViceHook 0.18.0 (dev 316c75e-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[15:41:19.496] selftest: player ped found, checking in 1 s (loaded into a running world)
+[15:41:21.457] plugin ViceHook.NET.asi loaded
+[15:41:21.558] selftest: player ped found, checking in 1 s (loaded into a running world)
+[15:41:23.222] ViceHook.NET: Broken.cs(4,50): error CS1002: ; expected
+[15:41:23.222] ViceHook.NET: Broken.cs: not started (1 error)
+[15:41:23.652] ViceHook.NET: SpawnCar.cs: compiled, 1 script
+[15:41:23.774] ViceHook.NET: SpawnCar.cs: started SpawnCar
+[15:41:51.364] ViceHook.NET: SpawnCar: a banshee at -8.8 -933.2 194.0, it exists: True
+[15:42:19.760] ViceHook.NET: Broken.cs: compiled, 1 script
+[15:42:19.760] ViceHook.NET: Broken.cs: started Broken
+[15:42:19.760] ViceHook.NET: Broken.cs fixed and running
+[15:42:32.491] ViceHook.NET: scripts stopped
+[15:42:32.540] plugin ViceHook.NET.asi loaded
+[15:42:32.600] selftest: player ped found, checking in 1 s (loaded into a running world)
+[15:42:32.629] ViceHook.NET: Broken.cs: compiled, 1 script
+[15:42:32.660] ViceHook.NET: SpawnCar.cs: compiled, 1 script
+[15:42:32.674] ViceHook.NET: Broken.cs: started Broken
+[15:42:32.674] ViceHook.NET: Broken.cs fixed and running
+[15:42:32.674] ViceHook.NET: SpawnCar.cs: started SpawnCar

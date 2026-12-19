@@ -1,0 +1,40 @@
+L2 (Lua): vh.stream_files on W15, self-test part lua at 70124fb under larp, 2026-12-18
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word lua), ViceHook built there from 70124fb. The mods folder had
+ViceHook.dll, ViceHookTest.asi, ViceLua.asi, Kerosene 0.13.1-alpha (its Kerosene folder and Kerosene.asi only, SHA-256
+checked) and no ViceMenu.asi, with tests/luamods/vh-luatest and examples/clock-hud in scripts\. New in this run: the mod
+loader with the list W15 reads (vicerpf_mods.dll built from vicerpf-modloader main 5478185, SHA-256 78bdf7b2..., given
+with rt.ps1 -ModLoader) and W15's loose clip dictionary in loose\w7\stream\vh_w7_dance.zcd. The test mod lists the
+clip dictionaries with vh.stream_files("clip_dictionary") and looks for vh_w7_dance, added. Every check is strict. One run.
+
+Self-test lines:
+[15:44:08.755] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[15:44:08.755] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[15:44:13.152] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 49)
+[15:44:13.152] selftest PASS [strict]: lua: vh.platform (windows)
+[15:44:13.152] selftest PASS [strict]: lua: vh.screen gives the game window's size (1264x681)
+[15:44:13.152] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[15:44:13.152] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[15:44:13.152] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[15:44:13.152] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[15:44:13.152] selftest PASS [strict]: lua: vh.stream_files lists the loose clip dictionary vh_w7_dance, added (1 clip dictionaries: vh_w7_dance hash 101ED28F)
+[15:44:13.152] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[15:44:13.152] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[15:44:13.152] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[15:44:13.152] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[15:44:13.152] selftest PASS [strict]: lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game (id 12802; style 0x85C4987B sprite 0x8A7166BC row 0xE2C1401B size 1.00)
+[15:44:13.152] selftest PASS [strict]: lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it (owned 1, locked 0; award id 720896; locked after 3 s 1)
+[15:44:13.152] selftest PASS [strict]: lua: vh.shop_item_add and remove change what the gun counter offers, and vh.shop_clear undoes them (91 pairs; new false>true>false, old true>false>true; add true remove true clear true)
+[15:44:13.152] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[15:44:13.152] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (16 checks reported)
+[15:44:16.529] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+[15:44:16.529] selftest: done (part): 20 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 70124fb; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+The loader's own lines (vicerpf_mods.log), the same file:
+stream ...\mods\loose\w7\stream\vh_w7_dance.zcd: type 67, hash 101ED28F, key FF5328EB14BC6013, handle 0000000C
+stream ...\mods\loose\w7\stream\vh_w7_dance.zcd: added (streaming index 000F9B1F)
+
+Picture: shotcheck on lua-draw, 10 PASS, 0 FAIL. Looked at: the green box, the yellow outline, the red picture and the
+vh-luatest window, on the clear overlay; Kerosene's two notices at the bottom left are outside the checked regions.
+
+Build: commit 70124fb; ViceHook.dll 13A5B2067C6FFA2F; ViceHookTest.asi BC43C574A9098EF2 (homePC job l2st-70124fb).

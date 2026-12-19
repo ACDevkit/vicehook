@@ -1,0 +1,9 @@
+The console's money line. ViceHookTest part helpers, 2026-12-18, ViceHook built from 57fd65a (the build stamps 3e3a7d0 dirty before the commit). Two games: a fresh larp boot on the second game PC with the usual save (no BuckMe checking), and a live larp game on the first PC started on the test copy of our save with checking open.
+
+== usual save (second PC)
+[21:31:51.274] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $5919 (the cash item $5919), stash $20000, checking $0, savings $0)
+[21:31:51.648] selftest PASS [strict]: B18: the console's money line says what moneyGet does, checking as not open before the account is (the console's money line: {"ok":true,"lines":["wallet $5919, stash $20000, checking not open, savings $0"]}
+
+== save copy with checking open (first PC)
+[21:20:49.434] selftest PASS [strict]: B18: moneyGet reads the wallet, the stash and both bank accounts (wallet $6319 (the cash item $6319), stash $20000, checking $2300, savings $0)
+[21:20:49.572] selftest PASS [strict]: B18: the console's money line says what moneyGet does, checking as not open before the account is (the console's money line: {"ok":true,"lines":["wallet $6319, stash $20000, checking $2300, savings $0"]}; moneyGet: wallet 6319, stash 20000, checking 2300, savings 0)

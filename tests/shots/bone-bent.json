@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the turned forearm changes the arm against the picture before, from the same camera",
+   "box": [
+    0.2,
+    0.15,
+    0.6,
+    0.7
+   ],
+   "expect": "differs",
+   "from": "bone-before",
+   "min": 0.01
+  }
+ ]
+}

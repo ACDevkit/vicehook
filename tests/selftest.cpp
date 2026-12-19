@@ -586,15 +586,85 @@ void buildTests() {
            "getHookFeature: 1 for an export that needs nothing more, -1 for a name that is not an export");
     expect(getHookFeature("spawnPed") == 0 && getHookFeature("addStoryCash") == 0,
            "getHookFeature: 0 for spawning and story cash while their engine functions are not found");
+    expect(getHookFeature("itemCount") == 1 && itemCount(Ped{}, 0x279FB9DF) == -1,
+           "itemCount: there on a known build; -1 for no ped, with no native called");
     auto set = [&](EnginePattern p, bool on) {  // patterns.cpp's results are read-only outside it
         const_cast<PatternResult&>(pattern(p)).at = on ? reinterpret_cast<uint8_t*>(&self) : nullptr;
     };
+    {
+        // shops' item lists against a made-up catalogue: two shop records, the gun counter's with two pairs
+        static uint32_t gunList[4] = {0x01B42DD9, 0x5E35092A, 0x3FD1CE52, 0x11A918CA}, otherList[2] = {0x8788AFD2, 0x1234};
+        static uint8_t recs[48] = {}, mgr[0x40] = {}, *mgrPtr = mgr;
+        auto put = [](uint8_t* at, auto v) { memcpy(at, &v, sizeof(v)); };
+        put(recs, 0x10u), put(recs + 8, otherList), put(recs + 0x10, uint16_t{1});
+        put(recs + 24, 0x15812A9Bu), put(recs + 32, gunList), put(recs + 40, uint16_t{2});
+        put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
+        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        expect(shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) == FALSE && shopItems(0x15812A9B, nullptr, 0) == -1,
+               "shopItemAdd, shopItems: refused off the script thread");
+        OnScriptThread on;
+        uint32_t got[8] = {};
+        const int before = shopItems(0x15812A9B, got, 4);
+        expect(before == 2 && got[0] == 0x01B42DD9 && got[3] == 0x11A918CA && shopItems(0xBAD, got, 4) == -1,
+               "shopItems: a shop's (item, category) pairs; -1 for a shop the catalogue hasn't");
+        const bool added = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) && shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+        const int after = shopItems(0x15812A9B, got, 4);
+        uint32_t* now = nullptr;
+        memcpy(&now, recs + 32, 8);
+        expect(added && after == 3 && got[4] == 0xF591E1D5 && got[5] == 0x11A918CA && now != gunList && gunList[2] == 0x3FD1CE52,
+               "shopItemAdd: the pair is in the list once (added twice), in a list of ViceHook's own; the game's untouched");
+        expect(shopItemRemove(0x15812A9B, 0x01B42DD9, 0) && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x3FD1CE52 &&
+                   !shopItemRemove(0x15812A9B, 0x01B42DD9, 0) && !shopItemAdd(0xBAD, 1, 2),
+               "shopItemRemove: under any category with 0; FALSE when it isn't there, or for no such shop");
+        shopItemsDrop();
+        memcpy(&now, recs + 32, 8);
+        expect(now == gunList && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "shopItemsDrop (a reload): the game's list back");
+        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = nullptr;
+    }
+    {
+        // single time-cycle variables against a made-up table (3 rows), manager and push function
+        static uint8_t rows[24 * 3] = {}, manager[0x2480 + 16] = {}, *table = rows;
+        static std::vector<std::vector<float>> pushed;  // each push: place, value, second value of each row
+        static int prio = 0;
+        for (int i = 0; i < 3; i++) memcpy(rows + i * 24, &i, 4);
+        const uint32_t names[] = {0x87B26548, 0xE23A8279, 0x8843F21C};  // light_dir_mult, postfx_exposure, sky_moon_col_r
+        for (int i = 0; i < 3; i++) memcpy(rows + i * 24 + 4, &names[i], 4);
+        reinterpret_cast<float*>(manager + 0x2480)[1] = 0.25f;
+        struct Push { static void call(void* mod, float strength, int p) {
+            const int n = *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(mod) + 4);
+            const float* r = *reinterpret_cast<float**>(static_cast<uint8_t*>(mod) + 8);
+            std::vector<float> v;
+            for (int k = 0; k < n * 3; k++) v.push_back(k % 3 ? r[k] : static_cast<float>(reinterpret_cast<const int32_t*>(r)[k]));
+            v.push_back(strength), pushed.push_back(v), prio = p;
+        } };
+        auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+        float got = -1;
+        expect(!timecycleVarGet(names[1], &got) && !timecycleVarSet(names[1], 1.f), "timecycleVar: FALSE while the patterns are missing");
+        at(P_TC_VARS, &table), at(P_TC_MANAGER, manager), at(P_TC_PUSH, reinterpret_cast<void*>(&Push::call));
+        expect(timecycleVarGet(names[1], &got) && got == 0.25f && !timecycleVarGet(0x12345678u, &got),
+               "timecycleVarGet: this frame's value by the variable's place; FALSE for a name the table hasn't");
+        timecycleTick();
+        expect(pushed.empty(), "timecycleTick: nothing listed while nothing is set");
+        expect(timecycleVarSet(names[1], -3.f) && timecycleVarSet(names[2], 0.5f) && timecycleVarSet(names[1], -2.f) &&
+                   !timecycleVarSet(0x12345678u, 1.f), "timecycleVarSet: TRUE for known names, a second set replaces the first");
+        timecycleTick();
+        expect(pushed.size() == 1 && pushed[0] == std::vector<float>{1, -2.f, -2.f, 2, 0.5f, 0.5f, 1.f} && prio == -1,
+               "timecycleTick: one modifier, a row per set variable (place, the value twice), strength 1");
+        timecycleVarClear(names[1]), timecycleTick();
+        expect(pushed.size() == 2 && pushed[1] == std::vector<float>{2, 0.5f, 0.5f, 1.f}, "timecycleVarClear: that variable only");
+        timecycleVarsDrop(), timecycleTick();
+        expect(pushed.size() == 2, "timecycleVarsDrop (a reload): none listed after");
+        for (EnginePattern p : {P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}) at(p, nullptr);
+    }
     set(P_PIN, true), set(P_UNPIN, true);
     bool spawn = getHookFeature("spawnVehicle") == 1;
     set(P_NEWOBJ, true), set(P_YOUNG_SPACE, true);
     const bool phone = getHookFeature("phoneAppAdd") == 1;
     g_build = 1;
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
+    expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
+    expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
+    expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
     expect(phone && getHookFeature("spawnVehicle") == 0 && getHookFeature("giveWeapon") == 0 &&
@@ -873,6 +943,72 @@ void pipeTests() {
     printf("  %s", got.c_str());
     expect(held && got.find("{\"ok\":true,\"lines\":[\"key: pressed for 300 ms\"]}\n{\"ok\":true,\"lines\":[\"pad: pressed for 300 ms\"]}\n{\"ok\":false") == 0,
            "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
+    // a line for the scripts while none runs (the pause menu) is answered unrun after 10 s, and the pipe still takes pad
+    const ULONGLONG t0 = GetTickCount64();
+    got = pipeAsk(name, "find PLAYER_PED_ID\npad B 100\n", 2);
+    const ULONGLONG took = GetTickCount64() - t0;
+    printf("  %s  (%llu ms)\n", got.c_str(), took);
+    expect(got.find("{\"ok\":false,\"lines\":[\"not run: no script ran it within 10 s") == 0 &&
+               got.find("\n{\"ok\":true,\"lines\":[\"pad: pressed for 100 ms\"]}") != std::string::npos && took >= 9500 && took < 15000,
+           "pipe: a line no script takes (the pause menu) is answered unrun after 10 s, and pad still gets through");
+    pipeRun();  // nothing left queued from it
+}
+
+// where and log, the console lines tools/mcp.py uses (lua needs the game's Lua host: checked in game)
+void consoleLineTests() {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring was = g_dir;
+    g_dir = std::wstring(tmp) + L"vh-logtest";
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    if (FILE* f = _wfopen((g_dir + L"\\ViceHook.log").c_str(), L"wb")) {
+        fputs("[1] ViceHook started\r\n[2] an apple\r\n[3] a pear\r\n[4] apple pie\r\n[5] the end\r\n", f);
+        fclose(f);
+    }
+    auto text = [](const std::string& line) {
+        std::string all;
+        for (auto& l : consoleRunCaptured(line)) all += (l.second ? "!" : "") + l.first + "|";
+        return all;
+    };
+    const std::string where = text("where");
+    expect(where.find("mods folder: ") == 0 && where.find("vh-logtest|log: ") != std::string::npos &&
+               where.find("vh-logtest\\ViceHook.log|") != std::string::npos,
+           "console where: the mods folder and the log's path");
+    expect(text("log 2") == "[4] apple pie|[5] the end|", "console log 2: the last two lines, oldest first");
+    expect(text("log 5 apple") == "[2] an apple|[4] apple pie|", "console log 5 apple: only the lines with apple");
+    expect(text("log apple pie") == "[4] apple pie|", "console log TEXT: the text may hold spaces, N defaults to 20");
+    expect(text("log 0").rfind("!log [N", 0) == 0, "console log 0: refused, with what it takes");
+    // lua [@MOD] CODE: the payload the Lua host gets (the host itself is checked in game)
+    std::string mod, err;
+    expect(consoleLuaPayload("lua return 1", 7, &mod, &err) == "{\"id\":7,\"code\":\"return 1\"}" && mod.empty(),
+           "console lua CODE: the code as it is, no mod");
+    expect(consoleLuaPayload("lua @clock-hud print(x)", 8, &mod, &err) == "{\"id\":8,\"code\":\"print(x)\",\"mod\":\"clock-hud\"}" &&
+               mod == "clock-hud",
+           "console lua @MOD CODE: the mod's name goes with it");
+    expect(consoleLuaPayload("lua @a.b_c b64:cmV0dXJuIDE=", 9, &mod, &err) == "{\"id\":9,\"code\":\"return 1\",\"mod\":\"a.b_c\"}",
+           "console lua @MOD b64:...: @MOD comes before the base64");
+    expect(consoleLuaPayload("lua @my mod x", 1, &mod, &err).empty() == false && mod == "my",
+           "console lua @MOD: the name ends at the first space");
+    expect(consoleLuaPayload("lua @bad/name x", 1, &mod, &err).empty() && err.find("MOD is a mod's folder name") != std::string::npos &&
+               consoleLuaPayload("lua @", 1, &mod, &err).empty() && consoleLuaPayload("lua @ok", 1, &mod, &err).empty() &&
+               err.rfind("lua [@MOD] CODE", 0) == 0,
+           "console lua @MOD: a bad name, no name and no code are refused, with why");
+    expect(consoleLuaPayload("lua " + std::string(33 * 1024, 'x'), 1, &mod, &err).empty() && err.find("32 KiB") != std::string::npos,
+           "console lua: code over 32 KiB is refused");
+    // menu: the plugin menu pages as JSON, a page a line
+    const int page = menuPageAdd(GetModuleHandleW(nullptr), "Console \"test\"");
+    VhMenuItem tog{sizeof(VhMenuItem), VH_ITEM_TOGGLE, "God mode", nullptr, 1}, ch{sizeof(VhMenuItem), VH_ITEM_CHOICE, "Weather", "Sunny\nRain", 1};
+    VhMenuItem sl{sizeof(VhMenuItem), VH_ITEM_SLIDER, "Speed", nullptr, 3, 0, 10, 1};
+    menuItemAdd(page, &tog), menuItemAdd(page, &ch), menuItemAdd(page, &sl);
+    const std::vector<std::string> pages = consoleMenuLines();
+    const std::string want = "{\"page\":" + std::to_string(page) + ",\"title\":\"Console \\\"test\\\"\",\"items\":[" +
+                             "{\"label\":\"God mode\",\"kind\":\"toggle\",\"value\":1}," +
+                             "{\"label\":\"Weather\",\"kind\":\"choice\",\"value\":1,\"options\":\"Sunny\\nRain\"}," +
+                             "{\"label\":\"Speed\",\"kind\":\"slider\",\"value\":3,\"min\":0,\"max\":10,\"step\":1}]}";
+    expect(page > 0 && !pages.empty() && pages.back() == want, "console menu: a page and its items as one JSON line");
+    DeleteFileW((g_dir + L"\\ViceHook.log").c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = was;
 }
 
 void memoryTests() {
@@ -896,7 +1032,7 @@ void memoryTests() {
 
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
-const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828};
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50, 0x526E340, 0x4E258A0, 0x4DA5740, 0x4DA5A80, 0x1A2FED0, 0x4037A10, 0x1CC3750};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -1044,7 +1180,7 @@ void audioTests() {
     audioError(why, sizeof(why));
     expect(none == 0 && !strcmp(why, "no such file"), "audio: a file that isn't there gives 0, and audioError says why");
     expect(audioPlay(nullptr, 1, FALSE) == 0 && audioStop(12345) == FALSE && audioVolume(12345, 1) == FALSE &&
-               audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE,
+               audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE && audioMove(12345, Vector3{}) == FALSE,
            "audio: no path, and an id that isn't a sound, are refused");
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -1078,8 +1214,67 @@ void audioTests() {
     float atVol = -1;
     audioState(at, nullptr, &atVol);
     expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
+    expect(audioMove(at, Vector3{1, 2, 3}) && !audioMove(id, there), "audio: audioMove moves a sound at a place, not another");
     expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
     DeleteFileW(wav.c_str());
+}
+
+// hudPromptFor: a bad text or no button is refused before anything reaches the game (no game here)
+void promptTests() {
+    expect(hudPromptFor("Yes", 0) == 0 && hudPromptFor(nullptr, 0x3B24C470) == 0 && hudPromptFor("", 0x3B24C470) == 0,
+           "hudPromptFor: no button, or no text, is refused");
+}
+
+// B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
+// known, the page's text lists the claims, and release and a reload's drop take claims away.
+void keyClaimTests() {
+    printf("\n## Key claims (B26)\n\n");
+    HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
+    const int f7[] = {VK_F7}, altP[] = {VK_MENU, 'P'}, pAlt[] = {'P', VK_MENU}, tick[] = {VK_OEM_3}, bad[] = {0x1FF};
+    const int one = inputClaim(a, "plugin-a.asi", f7, 1, "spawn a car");
+    const int two = inputClaim(b, nullptr, f7, 1, "open my menu");
+    char with[300] = "";
+    const int n2 = inputConflicts(two, with, sizeof(with));
+    printf("  F7 twice: %d conflict(s): %s\n", n2, with);
+    expect(one > 0 && two > one && n2 == 1 && strcmp(with, "plugin-a.asi: spawn a car") == 0,
+           "key claims: a second owner of F7 conflicts with the first, by name and label");
+    const int c1 = inputClaim(a, "lua:patrol", altP, 2, "duty"), c2 = inputClaim(b, "lua:other", pAlt, 2, "other duty");
+    const int nc = inputConflicts(c2, with, sizeof(with));
+    expect(c1 > 0 && nc == 1 && strstr(with, "lua:patrol: duty"), "key claims: Alt+P and P+Alt are the same combo");
+    const int t = inputClaim(a, "plugin-a.asi", tick, 1, "my console");
+    const int nt = inputConflicts(t, with, sizeof(with));
+    expect(nt == 1 && strcmp(with, "ViceHook: the console") == 0, "key claims: ViceHook's console key is known");
+    static char text[8192];
+    inputClaimsText(text, sizeof(text));
+    printf("%s", text);
+    const char* f7head = "F7: spawn a car (plugin-a.asi), also ";
+    const char* f7line = strstr(text, f7head);
+    expect(f7line && _strnicmp(f7line + strlen(f7head), "user32.dll: open my menu\n", 25) == 0 &&
+               strstr(text, "F7: open my menu (") && strstr(text, "), also plugin-a.asi: spawn a car\n") &&
+               strstr(text, "Alt+P: duty (lua:patrol)") && strstr(text, "--\n`: the console (ViceHook)\nInsert: reload plugins (ViceHook)\n--\n") &&
+               strstr(text, "F10: its menu (larp)\n"),
+           "key claims: the page's text has each claim with who else has its keys, ViceHook's keys, then the runners'");
+    inputRelease(one);
+    expect(inputConflicts(two, with, sizeof(with)) == 0 && inputConflicts(one, with, sizeof(with)) == -1,
+           "key claims: a released claim conflicts with nothing and is gone");
+    inputClaimsDrop(b);
+    expect(inputConflicts(two, nullptr, 0) == -1 && inputConflicts(c2, nullptr, 0) == -1 && inputConflicts(c1, nullptr, 0) == 0,
+           "key claims: a reload drops the unloaded module's claims only");
+    expect(!inputClaim(a, "x", bad, 1, "bad") && !inputClaim(a, "x", f7, 0, "none") && !inputClaim(a, "x", nullptr, 1, "null"),
+           "key claims: a key past 254, no keys and null are refused");
+    inputClaimsDrop(a);
+}
+
+// A script that doesn't wait: named at 2 s and again at 15 s, once each per run, before the game's own watchdog
+void stallTests() {
+    HMODULE k = GetModuleHandleW(L"kernel32.dll");
+    int st = 0;
+    const std::string early = stallWarning(k, 1500, &st), first = stallWarning(k, 2100, &st), again = stallWarning(k, 9000, &st),
+                      second = stallWarning(k, 15500, &st), after = stallWarning(k, 24000, &st);
+    printf("  %s\n  %s\n", first.c_str(), second.c_str());
+    expect(early.empty() && _strnicmp(first.c_str(), "a script of kernel32.dll has run 2.1 s without waiting", 54) == 0 &&
+               again.empty() && second.find("still hasn't waited after 15.5 s") != std::string::npos && after.empty(),
+           "a script that doesn't wait is named in the log at 2 s and at 15 s, once each");
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -1095,7 +1290,11 @@ int wmain(int argc, wchar_t** argv) {
     eventTests();
     memoryTests();
     pipeTests();
+    keyClaimTests();
+    stallTests();
+    consoleLineTests();
     audioTests();
+    promptTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
@@ -1103,7 +1302,72 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 29 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 46 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+    }
+    {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
+        char text[16] = "x";
+        expect(!textLabelSet(0x2226FB22, "Settings") && textLabelGet(0x2226FB22, text, sizeof(text)) == 0 && !text[0] &&
+                   textLabelAsked(0x2226FB22) == 0,
+               "text labels: off until text_lookup and text_of_label are found");
+        expect(!textLabelSet(0, "x") && !textLabelSet(0x2226FB22, nullptr), "text labels: no label 0, no null text");
+    }
+    {  // W12: a sprite record of the mod's own, from blip_location_bank's: "blips" and its joaat swapped, the vtable kept
+        uint8_t rec[0x70] = {};
+        const uint64_t blips = 0x6D1CC0F2D54799BBull, mine = 0x1122334455667788ull;
+        memcpy(rec, &blips, 8);  // a vtable that happens to hold the same bytes is not touched
+        memcpy(rec + 0x10, &blips, 8);
+        const uint32_t bank = 0x8A7166BC, tex = 0xCAFEF00D;
+        memcpy(rec + 0x1C, &bank, 4);
+        int d = 0, t = 0;
+        uint64_t v0 = 0, v10 = 0;
+        uint32_t v1c = 0;
+        const bool ok = spriteRecordRewrite(rec, sizeof(rec), mine, tex, &d, &t);
+        memcpy(&v0, rec, 8), memcpy(&v10, rec + 0x10, 8), memcpy(&v1c, rec + 0x1C, 4);
+        expect(ok && d == 1 && t == 1 && v0 == blips && v10 == mine && v1c == tex, "W12: the sprite record's dictionary and texture swapped");
+        uint8_t two[0x70] = {};
+        memcpy(two + 0x10, &blips, 8), memcpy(two + 0x20, &blips, 8), memcpy(two + 0x2C, &bank, 4);
+        expect(!spriteRecordRewrite(two, sizeof(two), mine, tex, &d, &t) && d == 2 && t == 1, "W12: a record with \"blips\" twice is refused");
+        uint8_t none[0x70] = {};
+        expect(!spriteRecordRewrite(none, sizeof(none), mine, tex, &d, &t) && d == 0 && t == 0, "W12: a record without them is refused");
+    }
+    {  // B21: ViceHook.log's writer thread: lines come out in order and soon, and handing one over doesn't wait for the disk
+        wchar_t tmp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        const std::wstring path = std::wstring(tmp) + L"vh-selftest-logwriter.log";
+        FILE* f = _wfsopen(path.c_str(), L"w", _SH_DENYNO);
+        static LogWriter w;  // its thread outlives this block
+        w.start(f);
+        const ULONGLONG t0 = GetTickCount64();
+        for (int i = 0; i < 20000; i++) w.add("line " + std::to_string(i));
+        const ULONGLONG handed = GetTickCount64() - t0;
+        std::string text;
+        for (int k = 0; k < 100 && std::count(text.begin(), text.end(), '\n') < 20000; k++) {
+            Sleep(20);
+            text.clear();
+            if (FILE* r = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
+                char b[4096];
+                for (size_t n; (n = fread(b, 1, sizeof(b), r)) > 0;) text.append(b, n);
+                fclose(r);
+            }
+        }
+        const bool inOrder = text.rfind("line 0\nline 1\n", 0) == 0 && text.find("line 19999\n") != std::string::npos &&
+                             text.find("line 9999\nline 10000\n") != std::string::npos;
+        char d[160];
+        snprintf(d, sizeof(d), "log writer: 20000 lines handed over in %llu ms, all in the file in order within 2 s", handed);
+        expect(inOrder && w.waiting() == 0, d);
+    }
+    {
+        // B25 with no game's natives bound (a stand-in): every field says unavailable with a reason, and get and set
+        // fail cleanly; an unknown name is -1
+        char why[160] = "";
+        double v = 7;
+        const int info = gameFieldInfo("vehicle.top_speed_modifier", why, sizeof(why));
+        printf("  vehicle.top_speed_modifier with no game: %d, %s\n", info, why);
+        expect(info == 0 && strstr(why, "unavailable: ") == why && strlen(why) > 13 &&
+                   !gameFieldGet(Entity{1, 0}, "vehicle.top_speed_modifier", &v) && v == 7 &&
+                   !gameFieldSet(Entity{1, 0}, "ped.knock_off_vehicle", 1) &&
+                   gameFieldInfo("vehicle.nothing", why, sizeof(why)) == -1 && gameFieldInfo(nullptr, nullptr, 0) == -1,
+               "game fields on a stand-in: unavailable with the reason, get and set FALSE, an unknown name -1");
     }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
@@ -1154,7 +1418,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "29 of 29 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "46 of 46 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
@@ -1179,6 +1443,33 @@ int wmain(int argc, wchar_t** argv) {
             expect(!vehPartsDecode(static_cast<uint8_t*>(nativeHandler(0xF9F5FD94F97BC258ull)),
                                    static_cast<uint8_t*>(nativeHandler(0xBAF45734DD937C4Eull)), &d, &none) && *none,
                    "vehicle parts: another native's handler is refused, with the reason");
+        }
+        {
+            // B25: each named field read out of its native's code, at the addresses seen in 1.0.2.1's disassembly
+            struct { const char* name; uint32_t offset; unsigned long long getter, lookup; } want[] = {
+                {"vehicle.top_speed_modifier", 0x460, 0x4DB7A10, 0xD35050},
+                {"vehicle.siren.state", 0x60, 0x4E9DBE0, 0xD35050},
+                {"ped.knock_off_vehicle", 0xB08, 0x1B61240, 0x526E340},
+            };
+            for (auto& w : want) {
+                uint32_t off = 0;
+                uint8_t *getter = nullptr, *lookup = nullptr;
+                const char* why = "";
+                const bool ok = gameFieldDecode(w.name, &off, &getter, &lookup, &why);
+                char what[200];
+                snprintf(what, sizeof(what), "game field %s decoded (%s): +0x%X of the component from +0x%llX, object from +0x%llX",
+                         w.name, why, off, static_cast<unsigned long long>(getter - g_base), static_cast<unsigned long long>(lookup - g_base));
+                expect(ok && off == w.offset && static_cast<unsigned long long>(getter - g_base) == w.getter &&
+                           static_cast<unsigned long long>(lookup - g_base) == w.lookup, what);
+            }
+            uint32_t off = 0;
+            uint8_t *getter = nullptr, *lookup = nullptr;
+            const char* why = "";
+            expect(!gameFieldDecode("vehicle.no_such_field", &off, &getter, &lookup, &why) && *why,
+                   "game fields: a name that isn't one is refused, with the reason");
+            expect(gameFn("uilog.objective.set") == pattern(P_OBJECTIVE_SET).at && gameFn("uilog.objective.set") &&
+                       !gameFn("uilog.no_such_fn") && !gameFn(nullptr),
+                   "game functions by name: uilog.objective.set is the objective pattern, an unknown name is null");
         }
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].

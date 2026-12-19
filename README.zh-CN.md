@@ -27,7 +27,10 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
   Xbox 手柄，提供英文和简体中文。
 - **Lua 模组：**把一个文件夹放进 `scripts\`，ViceMenu 就会在沙盒中运行它，并在菜单里显示它自己的页面，
   还能在屏幕上画方框、线条、图形、文字和自己文件夹里的图片，读取按键、手柄和鼠标，使用定时器，并通过事件响应游戏（玩家死亡、上车、通缉等级、任务开始）和与其他模组及插件通信（0.12.0）
-  （[docs/lua-api.md](docs/lua-api.md)，英文）。发布页上的 Garage 就是一个例子。
+  （[docs/lua-api.md](docs/lua-api.md)，英文）。发布页上的 Garage 就是一个例子。0.16.0 起还能播放游戏的动画片段，并用自己的字体和像素图片绘制。没有 ViceMenu 时由
+  `ViceLua.asi` 运行这些模组，所以配合 Kerosene 或不装菜单也能用；模组的页面只在 ViceMenu 里显示。
+- **VISE 的 Luau 脚本：**0.17.0 起 `ViceLuau.asi` 可原样运行为 VISE 写的 `.luau` 脚本，同样放进 `scripts\`
+  （[docs/luau.md](docs/luau.md)，英文）。
 - **插件：**用 C++ 编写的 `.asi` 文件，思路与 Script Hook V 相同：注册脚本，用 `WAIT` 循环，调用游戏的原生函数；0.12.0 起还有与 Lua 模组共用的事件总线（`eventSubscribe`、`eventEmit`）。
   可从 [插件模板](https://github.com/0x000NULL/vicehook-plugin-template) 或 [Lua 模板](https://github.com/0x000NULL/vicehook-lua-template) 开始。
 - **面向研究者：**游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
@@ -254,7 +257,7 @@ Garage 的 F11；两个模板的 F12；ViceHook 的 Insert 重载插件，它的
   Space/Ctrl 上下，Shift 加速）。**保存的位置**（自 0.8.0 起）：数量不限，每个都有你输入的名称（字母、数字、空格、
   `-` 和 `_`；按住 Shift 输入大写），或立即保存为“Position N”；可以前往或删除。快捷键也可以前往某个位置
   （“Go to <名称>”）。**地标**：149 个有名称的地点，即游戏脚本数据中故事任务的起点（1.0.2.1 版，`tools/landmarks.py`），
-  传送方式与标记点相同。**地点**（自 0.14.0 起）：地图自带的 1,088 个有地面的区域（`tools/placelist.py`），其中 94 个使用游戏文本中的名称，
+  传送方式与标记点相同。**地点**（自 0.14.0 起）：地图自带的 1,086 个有地面的区域（`tools/placelist.py`），其中 94 个使用游戏文本中的名称，
   其余以所在区域命名；2,190 个活动地点，共 15 类（特技跳跃、商店、加油站、拍照地点等）；还有约 2,590 个游戏室内场所、最近的地点、返回上一个位置、输入坐标前往。
 - **时间**：小时 ±1、预设、冻结时钟、跟随电脑时钟、游戏速度（慢动作）。
 - **天气**：十一种天气、保持天气、恢复正常、雨、风速；自 0.14.0 起还有游戏可设置的全部 167 种天气、4,591 个时间循环预设、
@@ -409,8 +412,11 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 - **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文；在发布 zip 中位于根目录：`lua-api.md`）。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
+`install.bat -ListMods` 显示[模组列表](https://projects.ethanaldrich.net/vicehook/mods/)，`install.bat -FromList <id>`
+从作者自己的发布下载并安装其中一个模组，先核对 SHA-256。
 同时带有插件或修改过的游戏数据的模组可以打成一个包（zip），`install.bat -Mod` 同样可以安装，`install.bat -RemoveMod <id>`
-可以移除。制作方法见 [docs/PACKAGE.md](docs/PACKAGE.md)（英文）。
+可以移除。修改过的游戏数据也可以是散装文件，由 vicerpf 的模组加载器代替游戏自带的文件读取，无需重建归档。
+制作方法见 [docs/PACKAGE.md](docs/PACKAGE.md)（英文）。
 
 编写模组请从 [template-lua/](template-lua/)（GitHub 模板仓库 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)）开始，它自带针对模拟游戏的离线测试。
 
@@ -492,9 +498,12 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
   `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
 - [导出列表](sdk/abi/exports.txt)：每个导出及其首次出现的版本。列出的导出永远不会被删除或更改，CI 会检查这一点。
-  `main.h` 也是纯 C 头文件，Rust、Zig 或 C# 绑定可以直接读取。`getHookFeature(name)` 说明某个导出在当前游戏中能否工作，
+  `main.h` 也是纯 C 头文件：[docs/rust.md](docs/rust.md) 有 Rust crate 和模板，以及 C 和 Zig 示例。`getHookFeature(name)` 说明某个导出在当前游戏中能否工作，
   而不只是它是否存在。
   一致性插件（[sdk/conformance/README.md](sdk/conformance/README.md)）在游戏中按这个列表检查任何 ViceHook.dll。
+- 从 VISE、ScriptHook VI 或 Menyoo DX12 迁移：[docs/porting/](docs/porting/) 每种各有一篇指南，附带一个由 CI 构建的完整移植示例：
+  [从 VISE](docs/porting/from-vise.zh-CN.md)（C 和 Luau）、[从 ScriptHook VI](docs/porting/from-scripthook-vi.zh-CN.md)、
+  [从 Menyoo 插件](docs/porting/from-menyoo.zh-CN.md)。
 - [Writing plugins](docs/PLUGINS.md)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
   C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
   zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库

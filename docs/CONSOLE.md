@@ -48,6 +48,9 @@ Other commands:
 - `spawn object|vehicle|ped KEY` creates one 3 m in front of you. `KEY` is a 64-bit model key, like one from
   `GET_ENTITY_MODEL veh`.
 - `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
+- `money` prints the four balances on one line: `wallet $5919, stash $20000, checking not open, savings $0`.
+  Checking says `not open` for a save whose account the game hasn't opened yet (a $0 balance there would be a
+  guess) and `unreadable` when it can't be read. Newer than 0.19.0.
 - `cash` runs the story cheat `playercash`, the same as ViceMenu's "Add cash". It was added in 0.5.0 and works on
   build 1.0.2.1 only.
 
@@ -199,7 +202,89 @@ python tools/live.py run <mods folder> pipe --asi build\Release\ViceHookTest.asi
 It copies the plugin in, writes the part's word to the word file, sends `reload`, and reads the part's `selftest`
 lines from `ViceHook.log` until it says done. It answers what the part asks for on the way: overlay and frame
 pictures through the pipe, window pictures with PrintWindow, key presses and pipe lines. Then it puts `hold` back.
+A part whose feature is something drawn asks for `selftest: fixedpic NAME [window|frame|overlay] [SECONDS]`
+before and after its change. The first one puts a scripted camera 3 m behind the player and 8 m up, looking at
+where the player stood, and the part's end takes it away, so both pictures show the same view. Before each picture
+it presses LB on the pad, so the game's idle camera doesn't hide the HUD, then waits SECONDS (2 unless given) for the
+change to show.
+The pause menu holds the game's scripts, so a part asks the script for what needs it open: `selftest: pausepic NAME`
+pictures the pause menu's list, and `selftest: pausemappic NAME` the map's index, its filter list. For that one the
+script presses BACK (the map, picture NAME-map), LEFT and RIGHT (the index on its first tab, NAME-01), then DOWN
+through the other tabs (NAME-02 on) until the first comes round again, and B twice back to the game. It writes
+`shots\NAME.done`, or `shots\NAME.none` with the reason. It tells each screen from the picture and tries each press
+up to 3 times. All of this is pad state through the pipe, no Windows key presses.
+A part that needs the game in a known state first asks for a fixture: `selftest: fixture NAME [PLACE]`. The script
+sets it up through the pipe and checks it took, then writes `shots\NAME.done`, or `shots\NAME.none` with what didn't
+take:
+
+- `onfoot`: lets go of any seat, stool, scenario or vehicle (tasks cleared at once, detached, the load scene and
+  focus cleared, unfrozen), and stands the player at PLACE when given, once the world there has loaded
+- `penthouse` and `keys`: `onfoot` at those places (where the test save starts, and the Keys billboard's road)
+- `car`: `onfoot`, then the driver's seat of a car spawned beside the player
+- `pausemap`: the pause map open. The pause menu holds the part's own script until it closes, at the part's end
+- `checking`: the save has a BuckMe checking account, read with the console line `money`. A save is chosen at boot,
+  so this one only checks: start the live game on a save that has one (`live.ps1 start -Backup FOLDER`)
+
+PLACE is one of those names or `x,y,z`. Each takes about 3 s. The MCP server has the same as its `fixture` tool.
+Once the part is done, `tools/shotcheck.py` compares its pictures with their specs in `tests/shots` (`--specs`
+picks another folder). A picture that fails its spec, never came or has no spec fails the part.
 It exits 0 when the part passed. Plugins load from copies, so the file in the mods folder can be overwritten while the
 game runs. A changed `ViceHook.dll` still needs a restart.
 
 `python tools/live.py pipe GET_ENTITY_COORDS me false` sends one line and prints the answer.
+
+### Jobs for a second PC
+
+We run long in-game checks on a second PC from job files (a JSON file with `from`, `repo`, `commit`, `run`, `layers`
+and `boots`, dropped in its jobs folder). Before you queue one, run:
+
+```
+python tools/jobcheck.py my-job.json --home \\SECOND-PC\GTA6
+```
+
+It catches the setup faults that cost whole runs: a job name already used, a commit that isn't pushed, a part word the
+build doesn't have, `live.ps1` lines whose `-HookIni` differ between `start` and `run`, a part that needs
+`[vicerpf] exe=` and `game=` without them, a path the second PC doesn't have, and a `-Loose` folder with files at its
+top instead of one folder per mod (`loose\<mod>\stream\...`). It exits 1 on an error. To stop a job that has started,
+drop `NAME.cancel` beside its file; never remove or rename the file.
+
+### For programs: where, log, lua, menu
+
+These console lines are there mostly for programs on the pipe, and work typed too:
+
+- `where` prints the mods folder and the path of `ViceHook.log`.
+- `log [N] [TEXT]` prints the last N lines of `ViceHook.log` (20 when N is left out, up to 500), only those holding
+  TEXT when it's given.
+- `lua CODE` runs CODE in the game's Lua host (`ViceLua.asi`, or ViceMenu with its Lua mods on) in a fresh sandbox,
+  with the `vh` API a mod gets, and prints what it printed and returned. It waits up to 5 s. A program sends code of
+  several lines as `lua b64:` and the code in base64, since a pipe line is one line.
+- `lua @MOD CODE` runs CODE inside the running Lua mod MOD instead (its folder name: letters, digits, `_`, `-` and
+  `.`), so it sees and can change that mod's globals: `lua @clock-hud return shown`. With base64 it's
+  `lua @MOD b64:...`. A Lua host older than this answers from a fresh sandbox, and the line says so.
+- `menu` prints the menu tree: each plugin menu page (`menuPageAdd`) as one JSON line with its items, then ViceMenu's
+  own pages and the page it shows now, as one JSON line, when ViceMenu answers within 1 s.
+
+### MCP server
+
+`tools/mcp.py` is an MCP server over the pipe, so an AI coding tool or an editor that speaks MCP can work with the
+running game. It needs Python 3 and nothing else. In Claude Code:
+
+```
+claude mcp add vicehook -- python C:\path\to\vicehook\tools\mcp.py
+```
+
+Its tools: `console` (any console line), `native` (one native by name), `lua` (with `mod`, inside a running Lua
+mod), `log`, `menu` (the menu tree), `picture` (the overlay, the
+presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload), `run_part` (one part
+of a test plugin's self-test, as `tools/live.py` runs it) and `fixture` (a named ready state, as a part's
+`selftest: fixture`). `python tools/mcp.py selftest` checks it against a stand-in
+for the game.
+
+vicerpf has an MCP server too, for the game's archives. Add both and one client can read a file out of an archive,
+pack a mod, and check it in the running game:
+
+```
+claude mcp add vicerpf -- C:\path\to\vicerpf.exe mcp C:\path\to\game --out C:\path\to\work
+```
+
+vicerpf's `pack` and `patch` write only below `--out`, never into the game folder.

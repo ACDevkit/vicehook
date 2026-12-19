@@ -1,0 +1,99 @@
+C1 and C4 (loose files read by vicerpf_mods.dll, nothing rebuilt), larp, 2026-12-18
+
+Two fresh boots from the same save, one after the other: a control run (ViceHook at 0338d8b and vicerpf_mods.dll
+at vicerpf-modloader 349fa9c, no loose files) and the loose run (the same, plus mods\loose\c1\common\data\version.txt
+with the version 930.048.020-LOOSE-C1 and mods\loose\c1\g\data\ttdb\ui\ttdb_ui.ttpf, a texture store with the map's
+filter icons replaced). No rebuilt archive in either. In the loose run ViceHookTest.asi ran its part loose first, then
+both runs walked the pause menu to its Map, Brief and Progress tabs and took pictures of each. Each check ran once.
+
+== Pictures, loose run against the control run
+icons: FAIL  line 0.002  mod 0.0000 0.0000 0.0000  control 0.0000 0.0000 0.0000
+iconsel: PASS  line 0.01  mod 0.0384 0.0384 0.0384  control 0.0000 0.0000 0.0000
+selected icon (iconsel): strict. The game draws the selected filter as a black silhouette, which the replaced
+texture's opaque square makes a whole black square; none in the control run.
+icons (the unselected filters' colours): not counted under larp. The map behind the filter column hasn't loaded
+there, so those rows aren't drawn in either run (0 in both), as in vicerpf's own larp runs of the same store.
+
+== ViceHook.log, loose run (game, natives, every self-test line)
+[01:21:54.856] ViceHook 0.14.2 (dev 0338d8b) in <mods>
+[01:21:55.320] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[01:21:55.320] natives bound: 6820
+[01:22:39.269] selftest: waiting for the player ped
+[01:22:39.283] selftest: player ped found, checking in 15 s
+[01:22:39.283] selftest: the start: 12:00, weather sunny
+[01:22:39.319] ViceMenu: ViceHook 0.14.2 loaded: F4 (or RB + d-pad right) opens ViceMenu
+[01:22:54.322] selftest PASS [strict]: C1: vicerpf_mods.dll found the game's device functions (vicerpf_mods.log)
+[01:22:54.322] selftest PASS [strict]: C1: the game asked for common:/data/version.txt and got the loose file's device (loose common:/data/version.txt -> <mods>\loose\c1\common
+[01:24:27.798] selftest PASS [strict]: C1: the game read the loose version.txt (its version text is in memory) (930.048.020-LOOSE-C1 found 6 times in 23.0 GB of the game's memory, 93.5 s)
+[01:24:27.798] selftest PASS [strict]: C4: loose files load with the archive signature check left on (vicerpf_mods.log: signature check left on)
+[01:24:27.798] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev 0338d8b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== vicerpf_mods.log, loose run (loose files, the mounts the game asked for, the signature check, the store)
+loose: 1 files under the game's mounts, 1 whole files below the game folder, in <mods>\loose
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+archive signature switch RVA 0x8EC200
+signature check left on: every rebuilt archive (0) keeps its signature, as vicerpf-signed.txt says
+loose files need no signature switch: they are read from disk, not from an archive
+loose files: GetDevice 1 found, local device <addr>, FixName 1 found, 4 vtable candidates
+fiDeviceRelative vtable: <addr> (4 candidates)
+GetDevice at <addr>: MH_OK
+entry point at <addr>: MH_OK
+mount packroot: is G: (first asked for packroot:/appdata0.rpf)
+mount packcache: is appdata0.rpf (first asked for packcache:/config.dat)
+loose common:/data/version.txt -> <mods>\loose\c1\common
+mount audio: is audio.rpf (first asked for audio:/Core.Metadata.rpf)
+mount common: is common.rpf (first asked for common:/)
+mount platform: is data.rpf (first asked for platform:/data/gameconfig.zmt)
+mount memory: is Memory (first asked for memory:$<addr>,14532,0:)
+mount platformcrc: is platform: (first asked for platformcrc:/data/startup)
+mount commoncrc: is common: (first asked for commoncrc:/data/contentpatch.xml)
+open G:\.\data\ttdb\ui\ttdb_ui.ttpf
+  -> <mods>\loose\c1\g\data\ttdb\ui\ttdb_ui.ttpf
+open G:\.\data\ttdb\ui\ttdb_ui.ttpf
+  -> <mods>\loose\c1\g\data\ttdb\ui\ttdb_ui.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_0_1.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_0_1.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_1_1.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_1_1.ttpf
+open G:\.\data\ttdb\peds\peds_loose.ttpf
+open G:\.\data\ttdb\peds\peds_loose.ttpf
+mount core_bvh4_GC: is G:/pack/core_bvh4 (first asked for core_bvh4_GC:/core_bvh4.rpf)
+mount bvhpack: is core_bvh4.rpf (first asked for bvhpack:/version.txt)
+mount core_licenses: is core_licenses_data.rpf (first asked for core_licenses:/version.txt)
+mount settings: is Z:/settings (first asked for settings:/settings.xml)
+open G:\pack\core_restofworld001\data\ttdb\ui\ttdb_ui.ttpf
+open G:\pack\core_restofworld001\data\ttdb\ui\ttdb_ui.ttpf
+open G:\pack\core_restofworld\data\ttdb\textures_loose.ttpf
+open G:\pack\core_restofworld\data\ttdb\textures_loose.ttpf
+open G:\pack\core_restofworld\data\ttdb\ui\ttdb_ui.ttpf
+open G:\pack\core_restofworld\data\ttdb\ui\ttdb_ui.ttpf
+mount COMMON: is common.rpf (first asked for COMMON:/DATA/LEVELS/americas/WEATHER.XML)
+mount story000_bvh: is story000_bvh4.rpf (first asked for story000_bvh:/version.txt)
+mount story000_GC: is G:/pack/story000 (first asked for story000_GC:/story000_script.rpf)
+mount story000: is story000_script.rpf (first asked for story000:/version.txt)
+mount count: is Count (first asked for count:)
+reads of loose files logged: 199
+
+== vicerpf_mods.log, control run (loose files, the mounts the game asked for, the signature check, the store)
+loose: 0 files under the game's mounts, 0 whole files below the game folder, in <mods>\loose
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: read (MEM_MAPPED)
+archive signature switch RVA 0x8EC200
+signature check left on: every rebuilt archive (0) keeps its signature, as vicerpf-signed.txt says
+entry point at <addr>: MH_OK
+open G:\.\data\ttdb\ui\ttdb_ui.ttpf
+open G:\.\data\ttdb\ui\ttdb_ui.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_0_1.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_0_1.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_1_1.ttpf
+open G:\.\data\ttdb\vehicles\ttdb_vehicles_loose_1_1.ttpf
+open G:\.\data\ttdb\peds\peds_loose.ttpf
+open G:\.\data\ttdb\peds\peds_loose.ttpf
+open G:\pack\core_restofworld001\data\ttdb\ui\ttdb_ui.ttpf
+open G:\pack\core_restofworld001\data\ttdb\ui\ttdb_ui.ttpf
+open G:\pack\core_restofworld\data\ttdb\textures_loose.ttpf
+open G:\pack\core_restofworld\data\ttdb\textures_loose.ttpf
+open G:\pack\core_restofworld\data\ttdb\ui\ttdb_ui.ttpf
+open G:\pack\core_restofworld\data\ttdb\ui\ttdb_ui.ttpf
+reads of loose files logged: 0

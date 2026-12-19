@@ -49,6 +49,9 @@ struct Game {
     virtual float textWidth(const std::string& text, float size) = 0;
     // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
     virtual int texture(const std::wstring& path) = 0;
+    // A picture of the game's UI store, "game-picture:<name>" or "game-picture:#<key>", as createTexture takes it: an id,
+    // -2 while the store is opening (ask again on a later frame), -1 when there is none.
+    virtual int gameTexture(const std::string&) { return -1; }
     // vh.pad, vh.mouse, vh.block_input. PAD: getPadState's layout; false without a pad. MOUSE: the cursor in 0..1 of
     // the game window (false when there is none), BUTTONS bit 0 left, 1 right, 2 middle. BLOCK: blockGameInput's
     // WHAT (VH_BLOCK_*), or with WHAT 0 the one key VK, for this frame.
@@ -65,6 +68,10 @@ struct Game {
     virtual bool markerMove(int, Vector3) { return false; }
     virtual bool markerRemove(int) { return false; }
     virtual bool markerName(int, uint32_t) { return false; }
+    virtual bool markerSprite(int, uint32_t) { return false; }
+    virtual bool markerColour(int, uint32_t) { return false; }
+    virtual bool markerScale(int, float) { return false; }
+    virtual bool markerInfo(int, VhMarkerInfo*) { return false; }
     virtual bool phoneAdd(uint32_t, uint64_t) { return false; }
     virtual bool phoneRemove(uint32_t) { return false; }
     virtual int phoneShown(uint32_t) { return -1; }
@@ -90,6 +97,72 @@ struct Game {
     virtual void hudClear(int kind, int id) {}
     virtual bool hudPromptPressed(int) { return false; }
     virtual std::string hudObjectiveText() { return ""; }
+    // hudPromptFor: a prompt on the button whose action hash is ACTION; its handle, or 0. Cleared as a prompt (200).
+    virtual int promptFor(const std::string&, uint32_t) { return 0; }
+    // L2 (work/lua-gap.md), each as ViceHook's export of the same name: audioMove, getPadKind (VH_PAD_*), createFont
+    // (a font number from 64, or -1), createTextureFromPixels with TEXTURE -1 or else setTexturePixels (the texture,
+    // or -1), the game window's size in pixels, beginMask (null: endMask), and the story's missions.
+    virtual bool soundMove(int, Vector3) { return false; }
+    virtual int padKind() { return 0; }
+    virtual int font(const std::string&, int, bool) { return -1; }
+    virtual int pixels(int, const uint32_t*, int, int) { return -1; }
+    virtual bool screen(int*, int*) { return false; }
+    virtual void mask(const uint8_t*, int, int) {}
+    // W2: textLabelSet, textLabelClear and textLabelGet (the text the game would show now).
+    virtual bool labelSet(uint32_t, const std::string&) { return false; }
+    virtual void labelClear(uint32_t) {}
+    virtual bool labelGet(uint32_t, std::string*) { return false; }
+    // W6: timecycleVarGet (this frame's value), timecycleVarSet (held every frame) and timecycleVarClear.
+    virtual bool timecycleVarGet(uint32_t, float*) { return false; }
+    virtual bool timecycleVarSet(uint32_t, float) { return false; }
+    virtual void timecycleVarClear(uint32_t) {}
+    // B25: a game field by name. gameFieldGet and gameFieldSet are script fiber only; gameFieldInfo is 1 confirmed,
+    // 0 unavailable, -1 no such field, with what it is or why in the text.
+    virtual bool gameFieldGet(Entity, const char*, double*) { return false; }
+    virtual bool gameFieldSet(Entity, const char*, double) { return false; }
+    virtual int gameFieldInfo(const char*, std::string* text) { return *text = "no game field of that name", -1; }
+    // B26: key claims (inputClaim as OWNER; 0 refused), what else has a claim's keys, and the list for the page.
+    virtual int inputClaim(const std::string&, const std::vector<int>&, const std::string&) { return 0; }
+    virtual void inputRelease(int) {}
+    virtual int inputConflicts(int, std::string*) { return -1; }
+    virtual std::string inputClaimsText() { return ""; }
+    // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
+    virtual int itemCount(Entity, uint32_t) { return -1; }
+    virtual uint32_t itemAward(uint32_t) { return 0; }
+    // W4: a shop's list of (item, category) pairs; -1 for no such shop. Script thread.
+    virtual int shopItems(uint32_t, std::vector<uint32_t>*) { return -1; }
+    virtual bool shopAdd(uint32_t, uint32_t, uint32_t) { return false; }
+    virtual bool shopRemove(uint32_t, uint32_t, uint32_t) { return false; }
+    // W15: the loose streamed files the mod loader registered, up to CAP into OUT; how many there are, -1 without it
+    virtual int streamFiles(uint32_t, VhStreamFile*, int) { return -1; }
+    // W13: the game's font glyphs and button icons as one picture (1 ready, 0 being made, -1 failed), their places, and
+    // part of a picture drawn; imageSize is getImageInfo's width and height
+    virtual int atlas(int*, int*, int*, float*) { return -1; }
+    virtual std::string atlasError() { return ""; }
+    virtual bool atlasFont(int, std::string*, float*, float*) { return false; }
+    virtual bool atlasGlyph(const std::string&, uint32_t, VhAtlasPlace*) { return false; }
+    virtual bool atlasIcon(const std::string&, VhAtlasPlace*) { return false; }
+    virtual bool atlasIconName(int, std::string*) { return false; }
+    virtual void drawImagePart(int, float, float, float, float, float, float, float, float, float) {}
+    virtual bool imageSize(int, int*, int*) { return false; }
+    // W16: gameAtlasAt (FONT "" every font and the icons, else that font alone, at EM px to the em) and its error,
+    // glyph (the atlas named by its font and em, then the glyph's font and code) and icon places
+    virtual int atlasAt(const std::string&, float, int*, int*, int*) { return -1; }
+    virtual std::string atlasAtError(const std::string&, float) { return ""; }
+    virtual bool atlasAtGlyph(const std::string&, float, const std::string&, uint32_t, VhAtlasPlace*) { return false; }
+    virtual bool atlasAtIcon(float, const std::string&, VhAtlasPlace*) { return false; }
+    // W17: gameAtlasSdf (FONT "" every font, else that font alone; its em and the distance field's reach come back),
+    // its error, a glyph's place in it, and part of it drawn sharp in a colour
+    virtual int atlasSdf(const std::string&, int*, int*, int*, float*, float*) { return -1; }
+    virtual std::string atlasSdfError(const std::string&) { return ""; }
+    virtual bool atlasSdfGlyph(const std::string&, const std::string&, uint32_t, VhAtlasPlace*) { return false; }
+    virtual void drawImagePartSdf(int, float, float, float, float, float, float, float, float, uint32_t, float) {}
+    // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
+    // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
+    virtual int boneSet(Entity, int, float, float, float) { return -1; }
+    virtual void boneClear(Entity, int) {}
+    struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
+    virtual std::vector<Mission> missions() { return {}; }
 };
 
 struct Item {
@@ -119,6 +192,16 @@ struct Mod {
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
+    std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
+    std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
+    std::vector<int> keyClaims;             // vh.input_claim: released the same way
+    struct ShopChange { uint32_t shop, item, category; bool added; };
+    std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
+    struct Bone { Entity ped; int tag; };
+    std::vector<Bone> bones;                // vh.bone_rotation: one per (ped, tag), given back the same way
+    struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
+    std::vector<Choice> choices;
+    int nextChoice = 1;
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s
@@ -137,6 +220,8 @@ struct Mod {
     std::vector<int> frameFns;
     std::vector<std::pair<int, int>> keys;  // virtual-key code, function
     std::vector<int> keyFns;                // vh.on_key
+    std::vector<int> unloadFns;             // vh.on_unload: run newest first before the mod closes for a reload
+    int pixelTextures = 0;                  // made with vh.pixels (each a texture for good: at most 64)
     struct Timer { int id; uint64_t due, every; int fn; };  // vh.after (every 0), vh.every
     std::vector<Timer> timers;
     int nextTimer = 1;
@@ -211,9 +296,13 @@ public:
     void requestOpen(Mod& m, size_t page);
     void requestBack() { back_ = true; }
     void requestAsk(Mod& m, const std::string& title, const std::string& start, int fn);
+    // Closes every mod. REASON: their vh.on_unload functions get it first ("reload", "shutdown"); null runs none.
+    void close(const char* reason = nullptr);
+    // The console's "lua" line (F3): runs vicehook.lua.run's code, answers on vicehook.lua.result. Called by frame().
+    void consoleRun(const std::string& json);
 
 private:
-    void close();
+    void unloading(Mod& m, const char* reason);
     void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds

@@ -99,7 +99,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
@@ -139,6 +139,10 @@ target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ge
 set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4  # $<CONFIG>: no second per-config folder
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>)
 target_compile_options(ViceHookLoader PRIVATE /W4)
+# The Kelvaroq adapter (loader/kelvaroq.cpp): a script hook Kelvaroq calls, which loads ViceHook.dll beside it
+add_library(ViceHookKelvaroq SHARED loader/kelvaroq.cpp)
+target_compile_options(ViceHookKelvaroq PRIVATE /W4)
+add_executable(kelvaroqtest tests/kelvaroqtest.cpp)
 # The proxy loaders (loader/proxy.cpp): the same, under the names other programs import. loader/gen is written by
 # tools/loadergen.py.
 foreach(proxy version winmm dinput8 dxgi)
@@ -161,20 +165,104 @@ add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
 target_include_directories(ViceMenu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # ViceHook.dll is delay-loaded: under an older ViceHook.dll, or another project's build, ViceMenu still loads and says
 # what that DLL lacks (menu.cpp, DllMain). A plain import fails the load with Windows error 127, and nothing shows in game.
-target_link_libraries(ViceMenu PRIVATE ViceHook lua54 delayimp)
+target_link_libraries(ViceMenu PRIVATE ViceHook lua54 gamepictures delayimp)  # gamepictures: the zip reader's inflate
 target_link_options(ViceMenu PRIVATE /DELAYLOAD:ViceHook.dll)
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
 target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 
+# ViceLua.asi: Lua mods without ViceMenu (lua/vicelua.cpp), with ViceMenu's host; it stands aside when ViceMenu.asi
+# is loaded. A plain import: beside a ViceHook.dll that lacks an export it needs, Windows doesn't load it at all.
+add_library(ViceLua SHARED lua/vicelua.cpp menu/luahost.cpp)
+target_include_directories(ViceLua PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(ViceLua PRIVATE ViceHook lua54)
+set_target_properties(ViceLua PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceLua PRIVATE /W4 /bigobj /utf-8)
+target_compile_definitions(ViceLua PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+# ViceModSdk.asi: mods built on gta6-mod-sdk's C ABI (KillianG/gta6-mod-sdk, MIT; sdk/compat/victory), from
+# mods\gta6-mod-sdk\ (modsdk/modsdk.cpp). It stands aside when gta6-mod-sdk.dll is loaded.
+add_library(ViceModSdk SHARED modsdk/modsdk.cpp)
+target_link_libraries(ViceModSdk PRIVATE ViceHook)
+set_target_properties(ViceModSdk PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceModSdk PRIVATE /W4 /utf-8)
+target_compile_definitions(ViceModSdk PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+# QuickJS (quickjs-ng, MIT) for JavaScript scripts: the engine only, no qjs program or its libc module.
+FetchContent_Declare(quickjs
+  URL https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz
+  URL_HASH SHA256=28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd)
+FetchContent_GetProperties(quickjs)
+if(NOT quickjs_POPULATED)
+  FetchContent_Populate(quickjs)
+endif()
+set(QJS_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(${quickjs_SOURCE_DIR} ${quickjs_BINARY_DIR} EXCLUDE_FROM_ALL)
+# ViceJS.asi: JavaScript scripts in mods\js\ (js/vicejs.cpp), with menu/luanatives.h's native table.
+add_library(ViceJS SHARED js/vicejs.cpp)
+target_link_libraries(ViceJS PRIVATE ViceHook qjs)
+set_target_properties(ViceJS PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceJS PRIVATE /W4 /utf-8)
+target_compile_definitions(ViceJS PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_executable(jstest tests/jstest.cpp)
+add_dependencies(jstest netvh ViceJS)
+
+# ViceHook.NET.asi: C# scripts on .NET 8 (dotnet/host.cpp), with its managed half dotnet/ViceHook.NET published into
+# build/Release/dotnet. The .NET SDK's static nethost finds the installed runtime.
+file(GLOB VH_NETHOST_DIRS "$ENV{ProgramFiles}/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/8.*/runtimes/win-x64/native")
+list(GET VH_NETHOST_DIRS 0 VH_NETHOST_DIR)
+add_library(ViceHookNET SHARED dotnet/host.cpp)
+target_include_directories(ViceHookNET PRIVATE ${VH_NETHOST_DIR})
+target_compile_definitions(ViceHookNET PRIVATE NETHOST_USE_AS_STATIC _CRT_SECURE_NO_WARNINGS)
+target_link_libraries(ViceHookNET PRIVATE ViceHook ${VH_NETHOST_DIR}/libnethost.lib)
+set_target_properties(ViceHookNET PROPERTIES OUTPUT_NAME "ViceHook.NET" SUFFIX ".asi")
+# libnethost.lib is built with the static release CRT, so this target uses it in Debug too (a Debug build otherwise
+# fails to link it: _ITERATOR_DEBUG_LEVEL and RuntimeLibrary mismatch).
+set_target_properties(ViceHookNET PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
+target_compile_definitions(ViceHookNET PRIVATE _ITERATOR_DEBUG_LEVEL=0)
+target_compile_options(ViceHookNET PRIVATE /W4 /utf-8)
+add_custom_target(ViceHookNETManaged ALL
+  COMMAND dotnet publish ${CMAKE_SOURCE_DIR}/dotnet/ViceHook.NET/ViceHook.NET.csproj -c Release --nologo -v q
+          "-p:PublishDir=${CMAKE_BINARY_DIR}/Release/dotnet/"
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/dotnet/ViceHook.NET)
+add_dependencies(ViceHookNET ViceHookNETManaged)
+
+# Luau (luau-lang/luau, MIT) for VISE's Luau scripts (row L3): its VM and compiler, built here, nothing else of it.
+FetchContent_Declare(luau
+  URL https://github.com/luau-lang/luau/archive/refs/tags/0.750.tar.gz
+  URL_HASH SHA256=a9606cd79527923a1c9fb05678e81bee8fa4b3acc7e15085b965ebfbec2bf99c)
+FetchContent_GetProperties(luau)
+if(NOT luau_POPULATED)
+  FetchContent_Populate(luau)
+endif()
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${luau_SOURCE_DIR} ${luau_BINARY_DIR} EXCLUDE_FROM_ALL)
+# ViceLuau.asi: VISE's .luau scripts in scripts\ (lua/luauhost.cpp). Its own DLL: Luau and Lua 5.4 share C names.
+add_library(ViceLuau SHARED lua/viceluau.cpp lua/luauhost.cpp)
+target_link_libraries(ViceLuau PRIVATE ViceHook Luau.VM Luau.Compiler)
+set_target_properties(ViceLuau PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceLuau PRIVATE /W4 /bigobj /utf-8)
+target_compile_definitions(ViceLuau PRIVATE _CRT_SECURE_NO_WARNINGS)
+# The Luau host without the game: build/Release/luautest.exe [folder of .luau scripts to load]
+add_executable(luautest tests/luautest.cpp lua/luauhost.cpp)
+target_link_libraries(luautest PRIVATE Luau.VM Luau.Compiler)
+target_compile_options(luautest PRIVATE /W4 /bigobj /utf-8)
+target_compile_definitions(luautest PRIVATE _CRT_SECURE_NO_WARNINGS)
+
 # Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
+install(TARGETS ViceLua RUNTIME DESTINATION bin)
+install(TARGETS ViceLuau RUNTIME DESTINATION bin)
+install(TARGETS ViceModSdk RUNTIME DESTINATION bin)
+install(TARGETS ViceJS RUNTIME DESTINATION bin)
+install(FILES js/types/vh.d.ts DESTINATION SDK/js)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
-              docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md DESTINATION docs)
+              docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md docs/luau.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
 # The loader stays out of this zip: install.ps1 copies every .dll in bin\ into each mods folder, and a layer that loads
 # mods itself must not get it. Last, so it sees everything installed above.
@@ -187,7 +275,7 @@ install(CODE [[
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
 target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
@@ -214,20 +302,27 @@ target_compile_definitions(ViceHookTest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
+# The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
+add_library(spawn-car-c SHARED examples/c/spawn-car.c)
+target_include_directories(spawn-car-c PRIVATE sdk/inc)
+target_link_libraries(spawn-car-c PRIVATE ViceHook)
+set_target_properties(spawn-car-c PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STANDARD_REQUIRED ON)
+
 # The VISE plugin host without the game: build/Release/visetest.exe build/Release/visestub.asi
+add_library(visestubcore SHARED tests/visestubcore.cpp)
 add_library(visestub SHARED tests/visestub.cpp)
 set_target_properties(visestub PROPERTIES SUFFIX ".asi")
-add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
 target_link_libraries(visetest PRIVATE minhook psapi gamepictures)
 target_compile_options(visetest PRIVATE /EHa)
-add_dependencies(visetest visestub)
+add_dependencies(visetest visestub visestubcore)
 add_library(shvistub SHARED tests/shvistub.cpp)
 set_target_properties(shvistub PROPERTIES SUFFIX ".asi")
-add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp)
+add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
 target_link_libraries(shvitest PRIVATE minhook psapi gamepictures)
 target_compile_options(shvitest PRIVATE /EHa)
 add_dependencies(shvitest shvistub)
@@ -247,6 +342,7 @@ set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
 # ViceMenu's ini, key names and search (menu/settings.h): build/Release/settingstest.exe
 add_executable(settingstest tests/settingstest.cpp)
 target_compile_options(settingstest PRIVATE /W4)
+target_link_libraries(settingstest PRIVATE gamepictures)  # the zip reader's inflate (menu/zipread.h)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp menu/luahost.cpp)
@@ -260,6 +356,10 @@ add_executable(dirtytest tests/dirtytest.cpp)
 # Animated GIFs' frames and timing (src/overlay_anim.h) and font files' names (src/fontfile.h) on their own:
 # build/Release/animtest.exe [font files]
 add_executable(animtest tests/animtest.cpp)
+
+# The game's glyphs and button icons drawn into one picture (src/gameatlas.h) from a movie made in the test; with the
+# two game movies given, the real one to atlastest.png: build/Release/atlastest.exe [fonts.gfx icons.gfx]
+add_executable(atlastest tests/atlastest.cpp)
 
 # Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
 # The vicerpf mod exports (src/rpfmods.cpp) against a stand-in vicerpf.exe: rpfmodtest build\Release\fakevicerpf.exe
@@ -287,6 +387,20 @@ add_library(oldhostvh SHARED tests/oldhostvh.cpp)
 add_library(oldhostvh_nolog SHARED tests/oldhostvh.cpp)
 target_compile_definitions(oldhostvh_nolog PRIVATE OLDHOST_NO_LOGLINE)
 add_executable(oldhost tests/oldhost.cpp)
+# ViceModSdk.asi without the game, on a stand-in ViceHook.dll (copied in under that name, as oldhost does), with a
+# test mod and one that faults: build/Release/modsdktest.exe
+add_library(modsdkvh SHARED tests/modsdkvh.cpp)
+add_library(modsdkmod SHARED tests/modsdkmod.cpp)
+add_library(modsdkbad SHARED tests/modsdkmod.cpp)
+target_compile_definitions(modsdkbad PRIVATE MODSDK_BAD)
+add_library(modsdkgame SHARED tests/modsdkgame.cpp)  # the in-game check: put it in mods\gta6-mod-sdk\
+add_executable(modsdktest tests/modsdktest.cpp)
+# ViceHook.NET.asi without the game, on the same stand-in with each native logged: build/Release/nettest.exe
+add_library(netvh SHARED tests/modsdkvh.cpp)
+target_compile_definitions(netvh PRIVATE STANDIN_NATIVES)
+add_executable(nettest tests/nettest.cpp)
+add_dependencies(nettest netvh ViceHookNET)
+add_dependencies(modsdktest modsdkvh modsdkmod modsdkbad ViceModSdk)
 # The reverse: plugins built against 0.1.0's and 0.6.0's SDK (tests/oldsdk, copied from those tags) on the ViceHook.dll
 # built here: build/Release/oldpluginhost.exe
 foreach(old 0_1_0 0_6_0)

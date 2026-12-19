@@ -1,0 +1,35 @@
+W9 (bone poses), self-test parts bone and bonegone at 3134450 under larp, 2026-12-18
+
+A live run (homePC job w9-3134450), parts bone then bonegone in one game, with the plugin reload between them.
+pedBoneRotationSet turns the player's left forearm (SKEL_L_FOREARM 0xD1AB) 80 degrees about its Z axis on top of its
+animation. The check is the left elbow's angle from the upper arm, forearm and hand bones' places, read in pairs
+three frames apart (given back with pedBoneRotationClear, then turned), so the player's own animation (he sits on a
+stool on a phone call) hardly moves in between. After the reload the untouched angle matches given back, and a new
+turn moves it again. The pictures come from one camera at the player's left with the other peds near him hidden:
+the left hand at his knee, folded up under his chin with the turn, and back in his lap. Every check is strict.
+Tries 1 to 5: the first hooked the per-bone fetch with MinHook, which refused it (an AVX instruction); later ones
+had checks the player's animation defeated, and pictures a nearby ped blocked. Try 5 passed on the angles alone; this
+sixth try, with Ethan's OK, adds the pictures with the arm in view.
+
+== Part bone
+[19:20:23.918] selftest: waiting for the player ped
+[19:20:23.919] selftest: player ped found, checking in 1 s (loaded into a running world)
+[19:20:23.919] selftest: the start: 12:00, weather sunny
+[19:20:24.933] selftest PASS [strict]: W9: getHookFeature has pedBoneRotationSet (getHookFeature)
+[19:20:33.665] selftest PASS [strict]: W9: the turned forearm moves the elbow (over 30 degrees against it given back, 3 frames apart), and a bone the ped hasn't is refused (set 1 (a bone the ped hasn't: 0); the left elbow 26.9 degrees; +80 moved it 80, -80 26, so 80 about Z; given back>turned, 3 frames apart: 27>107 27>108 27>107 27>107 27>107 27>107 27>168 88>168; middle difference 80.0)
+[19:20:34.708] selftest: picture bone-before window
+[19:20:36.349] selftest: picture bone-bent window
+[19:20:37.945] selftest: picture bone-back window
+[19:20:38.524] selftest INFO: W9: the pictures (the left elbow at each picture: before 88.1, bent 160.7, back 106.1 degrees)
+[19:20:38.526] selftest PASS [strict]: W9: the turn is set again for the reload (set again 1)
+[19:20:38.526] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 3134450; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS bone-back: the arm given back differs from the turned one, from the same camera (19.3% differs from bone-bent)
+shot PASS bone-before: the game drew the player's left side (spread 528)
+shot PASS bone-bent: the turned forearm changes the arm against the picture before, from the same camera (10.2% differs from bone-before)
+
+== Part bonegone
+[19:20:43.060] selftest: waiting for the player ped
+[19:20:43.065] selftest: player ped found, checking in 1 s (loaded into a running world)
+[19:20:43.065] selftest: the start: 12:00, weather sunny
+[19:20:47.133] selftest PASS [strict]: W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back three frames later, and turning it moves it over 30) (after the reload: untouched 24.6 degrees, given back three frames later 25.0; given back>turned: 25>105 25>104 24>104 25>105 25>105 25>105 25>105 25>105; middle difference 80.0)
+[19:20:47.134] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 3134450; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

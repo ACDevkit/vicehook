@@ -1,0 +1,22 @@
+W13 (the game's glyphs and button icons in one picture), self-test part atlas at 40e112e under larp, 2026-12-18
+
+A live run (homePC job w13-40e112e). gameAtlas has vicerpf copy gfxfontlib_efigs.gfx and input_icons.gfx out of
+data.rpf by their entries' hashes (no name list), draws the 17 fonts and 38 button icons from their outlines into one
+picture, and makes it a texture. The part checks the picture and two places, then the overlay draws VICEHOOK in
+pricedown and the icon Main_Button_23 from it with drawImagePart. Every check is strict. The picture compare is
+tools/shotcheck.py against tests/shots/atlas-*.json. Three earlier jobs never reached the part (vicerpf.exe not set,
+then set only for the boot, then looked up by name with no name list there).
+
+== Self-test lines
+[17:19:35.948] selftest: waiting for the player ped
+[17:19:35.953] selftest: player ped found, checking in 1 s (loaded into a running world)
+[17:19:35.953] selftest: the start: 12:00, weather sunny
+[17:19:37.934] selftest PASS [strict]: W13: gameAtlas makes the picture, with the game's fonts and button icons (texture 0, 2048 x 1548, em 32 px, 17 fonts, 38 icons)
+[17:19:37.934] selftest PASS [strict]: W13: a glyph's and an icon's places, and none for a font the game hasn't (pricedown A: 153,1285 17x22 origin 0.0,21.0 advance 16.5; Main_Button_23: 1279,1 65x65; no_font: none)
+[17:19:37.934] selftest: picture atlas-before overlay
+[17:19:41.396] selftest: picture atlas-drawn overlay
+[17:19:41.890] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 40e112e; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS atlas-before: no word yet (0.0% drawn)
+shot PASS atlas-before: no icon yet (0.0% drawn)
+shot PASS atlas-drawn: VICEHOOK in the game's pricedown glyphs, white (45.9% within 30 of #FFFFFF)
+shot PASS atlas-drawn: the icon Main_Button_23 (60.8% drawn)

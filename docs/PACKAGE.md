@@ -9,7 +9,7 @@ One zip for a mod that has a plugin, a Lua part and changed game data, or any on
 vicemod.json
 asi/            plugins: .asi and .dll files, copied beside ViceHook
 scripts/<id>/   a Lua mod, the same layout as today's Lua zips (main.lua and the rest)
-data/           a vicerpf mod folder (vicerpf-mod.json and the files it lists)
+data/           a vicerpf mod folder (vicerpf-mod.json and the files it lists), or loose files (see below)
 ```
 
 The three folders are optional, but a package has at least one. Nothing else may be in the zip.
@@ -60,10 +60,66 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
    - 40 GB free on the mods folder's drive (`-MinFreeGB`), since a rebuild of a big archive can write tens of GB.
 5. It writes what it put there to `ViceHook-mods\<id>.json` in the mods folder.
 
+### Loose files
+
+`data/` can also hold plain files instead of a vicerpf mod folder: `data/<mount>/<path>`, with no
+`vicerpf-mod.json`. `data/common/data/version.txt` is read in place of `common:/data/version.txt`. Mount `g` is the game
+folder, so `data/g/common.rpf` is a whole archive in place of the game's `common.rpf`. The installer copies them to
+`loose\<id>\` in the mods folder, and `vicerpf_mods.dll` (vicerpf-modloader 0.2.0 or newer) reads them there. Nothing
+is rebuilt, so this needs no vicerpf, no game folder and no free space for a rebuild. The same mod can ship either way.
+
+Streamed files (models, map files, clip dictionaries, archetype files) go in `data/stream/<name>`, as
+`vicerpf mod pack --loose` writes them; they need vicerpf-modloader 0.2.1 or newer. A file with the name of one of the
+game's replaces it, and a new name is added. Seen in the game: a replaced prop, a new prop with its archetype, a map
+file that moves a billboard, and a walk clip made with vicerpf's clip import playing in place of the game's. A clip
+dictionary under a new name loads, but its clips don't play yet, so for now a clip has to replace one of the game's
+dictionaries.
+
+`-RemoveMod` takes out the loose files that are still the ones it put there. A file you changed since stays. An update
+takes out the old version's files that the new one doesn't have.
+
 `-RemoveMod <id>` reads that file. It removes the `asi/` files that are still the ones it put there, the
 `scripts\<id>` folder with what the mod saved in it, and the data through `vicerpf mod uninstall`.
 
 `-DryRun` says what either would do, and changes nothing.
+
+## From the mod list
+
+The mod list at [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/) links to
+mods made for ViceHook. It holds no files: each entry is its author's own GitHub release, with the size and SHA-256 of
+the file when the entry was approved. Every entry is looked at by hand before it goes on the list, but the mods
+themselves are not checked by ViceHook.
+
+- `install.bat -ListMods` shows the list.
+- `install.bat -FromList <id>` downloads that entry's file and installs it. `-FromList a,b` installs two.
+- The download has to be a GitHub release file and match the list's size and SHA-256, or nothing changes.
+- A Lua mod zip or a mod package goes in as `-Mod` would install it.
+- Most mods are a plain zip with an `.asi`. For those, the entry has copy rules, and only the files they name go into
+  the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `xinput1_4.dll`, `vicerpf_mods.dll` or
+  `Kerosene.asi` there.
+- `install.bat -RemoveMod <id>` takes it out again. A file you changed since is kept.
+
+`list.json`, schema 1:
+
+```json
+{
+  "schema": 1,
+  "updated": "2026-12-18",
+  "mods": [
+    {
+      "id": "radio-wheel", "name": "Radio Wheel", "author": "someone", "repo": "someone/radio-wheel",
+      "version": "0.11.0", "summary": "One line on what it does",
+      "url": "https://github.com/someone/radio-wheel/releases/download/v0.11.0/RadioWheel-v0.11.0.zip",
+      "size": 123456, "sha256": "...",
+      "copy": [{"from": "mods/RadioWheel.asi", "to": "RadioWheel.asi"}, {"from": "mods/RadioWheel/", "to": "RadioWheel/"}]
+    }
+  ]
+}
+```
+
+A `from` ending in `/` copies that folder of the zip, and `to` is a path in the mods folder. A new release of a mod is
+a new entry, approved again, since its hash changes. `-ListUrl` reads another list: a list on your PC can name zips
+beside it.
 
 ## Limits
 

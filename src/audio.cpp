@@ -257,6 +257,13 @@ VH_API BOOL audioVolume(int id, float volume) {
     }
     return TRUE;
 }
+VH_API BOOL audioMove(int id, Vector3 pos) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    auto s = find(id);
+    if (!s || !s->at) return FALSE;
+    s->pos = pos;  // audioTick hears it from there
+    return TRUE;
+}
 VH_API int audioPlaying(int id) {
     std::lock_guard<std::mutex> lock(g_mu);
     auto s = find(id);

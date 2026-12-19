@@ -1,0 +1,49 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game (F1), branch b15. Row B15: map marker styles, sprites, colours and filter rows, in part marker.
+Owner's decision (2026-12-18, relayed by kerosene): B15 counts as done on the part's 9 API checks plus the screen check that passed in run 1; a steady picture check is not needed. The picture check fails when the game's idle camera hides the HUD (run 2's pictures: a close view with black bars).
+Run 1: ViceHook and ViceHookTest at d3ab971 (the colour by the game's blip modifiers): 8 PASS 0 FAIL, and tools/shotcheck.py on its two frames (the minimap's corner) PASS.
+Run 2: ViceHookTest at 38704d0 (each style's filter row a strict check), ViceHook unchanged: 9 PASS 0 FAIL. Both commits are on main rebased (this file's commit and the four before it).
+
+== Run 1: the self-test lines
+[10:09:40.997] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.9 -937.3 194.0)
+[10:09:41.061] selftest: waiting for the player ped
+[10:09:41.068] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:09:41.068] selftest: the start: 12:00, weather sunny
+[10:09:42.068] selftest PASS [strict]: marker: mapMarkerAdd gives an id, and the game has the marker there (id 2050, 0.0 m from where it was put)
+[10:09:42.068] selftest PASS [strict]: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[10:09:42.995] selftest PASS [strict]: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 15618, 0.0 m from the ped)
+[10:09:43.497] selftest PASS [strict]: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[10:09:43.497] selftest PASS [strict]: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 15875, said 1; a name for an id not given said 0)
+[10:09:43.497] selftest: marker: on the map for 20 s: 60 m north a pin (id 2050), on the ped a blue dot (id 15618), 60 m east a pink dot (id 15362), 60 m west a house (id 8963)
+[10:09:43.733] selftest PASS [strict]: B15: mapMarkerSprite changes the marker's sprite, read back from the game (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 1; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[10:09:43.733] selftest INFO: B15: colour and size (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 1; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[10:09:43.735] selftest INFO: B15: each style's filter row (style:row) (0x85C4987B:0xE2C1401B 0xFAAB68A9:0x880E50D5 0x1857A152:0x1ABB5826 0xFA79D23F:0xA7BCE98F 0xFAAB68A9:0x880E50D5 )
+[10:09:44.263] selftest: picture marker-colour-before frame
+[10:09:45.798] selftest: picture marker-colour-orange frame
+[10:09:46.268] selftest PASS [strict]: B15: mapMarkerColour colours a marker (the minimap's pin turns orange) and takes it off again (pin 14082; orange 1, back to its own 1, an id not given 0; pictures 1 1)
+[10:10:06.297] selftest PASS [strict]: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[10:10:06.297] selftest: done (part): 8 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev d3ab971; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== Run 1: tools/shotcheck.py on its pictures
+shot PASS marker-colour-before: no orange pin on the minimap yet (0.0% within 30 of #AB5215)
+shot PASS marker-colour-orange: the pin on the minimap is orange (VH_MARKER_COLOUR_ORANGE) (0.4% within 30 of #AB5215)
+shot PASS marker-colour-orange: the minimap changed (2.7% differs from marker-colour-before)
+
+== Run 2: the self-test lines
+[10:12:45.032] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.9 -937.3 194.0)
+[10:12:45.110] selftest: waiting for the player ped
+[10:12:45.113] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:12:45.113] selftest: the start: 12:00, weather sunny
+[10:12:46.133] selftest PASS [strict]: marker: mapMarkerAdd gives an id, and the game has the marker there (id 16899, 0.0 m from where it was put)
+[10:12:46.133] selftest PASS [strict]: marker: mapMarkerMove moves it (moved 1, 0.0 m from the new place)
+[10:12:46.899] selftest PASS [strict]: marker: mapMarkerAddForEntity gives one that is where the ped is (ped 1, id 15877, 0.0 m from the ped)
+[10:12:47.398] selftest PASS [strict]: marker: the ped's marker follows it (ped moved 30.0 m, the marker is 0.0 m from it)
+[10:12:47.398] selftest PASS [strict]: marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts) (id 8965, said 1; a name for an id not given said 0)
+[10:12:47.398] selftest: marker: on the map for 20 s: 60 m north a pin (id 16899), on the ped a blue dot (id 15877), 60 m east a pink dot (id 15620), 60 m west a house (id 15364)
+[10:12:47.600] selftest PASS [strict]: B15: mapMarkerSprite changes the marker's sprite, read back from the game (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 1; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[10:12:47.600] selftest INFO: B15: colour and size (info 1/1; style 0x85C4987B; sprite 0x00000000 -> 0x8A7166BC (set 1); colour set 1; size 1.00 -> 1.00 (set 1); row 0xE2C1401B)
+[10:12:47.602] selftest PASS [strict]: B15: each style puts its marker under a filter row of its own on the pause map (read back from the game) (0x85C4987B:0xE2C1401B 0xFAAB68A9:0x880E50D5 0x1857A152:0x1ABB5826 0xFA79D23F:0xA7BCE98F 0xFAAB68A9:0x880E50D5 (style:row; 5 read, 5 with a row))
+[10:12:48.099] selftest: picture marker-colour-before frame
+[10:12:49.197] selftest: picture marker-colour-orange frame
+[10:12:49.833] selftest PASS [strict]: B15: mapMarkerColour colours a marker (the minimap's pin turns orange) and takes it off again (pin 2052; orange 1, back to its own 1, an id not given 0; pictures 1 1)
+[10:13:09.832] selftest PASS [strict]: marker: mapMarkerRemove takes each off, and refuses an id it no longer has (5 made, 5 removed, 0 still in the game; a second remove said 0)
+[10:13:09.832] selftest: done (part): 9 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev d3ab971; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

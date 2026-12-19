@@ -1,0 +1,61 @@
+larp (H:\GTA6\layers larp build), 2026-12-18, live game on ViceHook dev 081797a with ViceModSdk.asi from branch d8. Row D8: gta6-mod-sdk mods on ViceModSdk.asi.
+Mods in mods\gta6-mod-sdk\: example_mod.dll (KillianG/gta6-mod-sdk's examples/minimal/mod.cpp, built from its source against sdk/compat/victory) and modsdkgame.dll (tests/modsdkgame.cpp).
+
+== The panel (console 'key F5', then 'key ENTER', then 'key DOWN' and 'key ENTER'), read from the overlay pictures
+F5: the panel 'gta6-mod-sdk mods (ViceHook)' with the info line 'Position  -6.1, -937.1, 194.0', the rows 'God mode' (value OFF, selected) and 'Set time to noon', and the description 'You take no damage.'
+ENTER: the row's value is ON and the status line 'God mode ON'; GET_ENTITY_CAN_BE_DAMAGED me -> false.
+Clock set to 07:00, then DOWN and ENTER on 'Set time to noon': GET_CLOCK_HOURS -> 12.
+
+== ViceHook.log: the mods' lines (the last load is the one with the fixed add_cash)
+[15:16:14.860] [gta6-mod-sdk] Example Mod 1.0.0 (example_mod.dll): loaded on ViceHook's gta6-mod-sdk host
+[15:16:14.894] [gta6-mod-sdk] ViceModSdk game check 1.0 (modsdkgame.dll): loaded on ViceHook's gta6-mod-sdk host
+[15:16:24.839] [gta6-mod-sdk] ViceModSdk game check: PASS player_position: -5.9 -937.3 194.0
+[15:16:24.839] [gta6-mod-sdk] ViceModSdk game check: PASS set_world_time 12:00: read 12:00
+[15:16:24.848] moneyAdd: $7 into the wallet, transaction 720896
+[15:16:24.848] [gta6-mod-sdk] ViceModSdk game check: error: FAIL wallet and add_cash 7: wallet 5919, 5919 -> 5919
+[15:16:24.855] moneyAdd: $7 out of the wallet, transaction 786432
+[15:16:24.855] [gta6-mod-sdk] ViceModSdk game check: PASS add_cash -7: back to 5919
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS give_weapon: result 0
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS wanted_status: level 0 score 0
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS set_wanted_mode never: 
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS set_wanted_mode normal: 
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS teleport_player: result 0, at -5.9 -937.3
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS set_unlimited_ammo: 
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: PASS vehicles unavailable: 
+[15:16:24.922] [gta6-mod-sdk] ViceModSdk game check: done
+[15:17:11.601] [gta6-mod-sdk] Example Mod: God mode ON
+[15:17:35.538] [gta6-mod-sdk] Example Mod: It is noon
+[15:19:32.614] [gta6-mod-sdk] Example Mod 1.0.0 (example_mod.dll): loaded on ViceHook's gta6-mod-sdk host
+[15:19:32.640] [gta6-mod-sdk] ViceModSdk game check 1.0 (modsdkgame.dll): loaded on ViceHook's gta6-mod-sdk host
+[15:19:42.570] [gta6-mod-sdk] ViceModSdk game check: PASS player_position: -6.1 -937.1 194.0
+[15:19:42.570] [gta6-mod-sdk] ViceModSdk game check: PASS set_world_time 12:00: read 12:00
+[15:19:42.579] moneyAdd: $7 into the wallet, transaction 917504
+[15:19:42.579] [gta6-mod-sdk] ViceModSdk game check: PASS wallet and add_cash 7: wallet 5919
+[15:19:42.581] [gta6-mod-sdk] ViceModSdk game check: PASS give_weapon: result 0
+[15:19:42.581] [gta6-mod-sdk] ViceModSdk game check: PASS wanted_status: level 0 score 0
+[15:19:42.581] [gta6-mod-sdk] ViceModSdk game check: PASS set_wanted_mode never: 
+[15:19:42.581] [gta6-mod-sdk] ViceModSdk game check: PASS set_wanted_mode normal: 
+[15:19:42.583] [gta6-mod-sdk] ViceModSdk game check: PASS teleport_player: result 0, at -6.1 -937.1
+[15:19:42.583] [gta6-mod-sdk] ViceModSdk game check: PASS set_unlimited_ammo: 
+[15:19:42.583] [gta6-mod-sdk] ViceModSdk game check: PASS vehicles unavailable: 
+[15:19:46.570] [gta6-mod-sdk] ViceModSdk game check: PASS add_cash 7 landed: 5919 -> 5926
+[15:19:46.579] moneyAdd: $7 out of the wallet, transaction 983040
+[15:19:46.579] [gta6-mod-sdk] ViceModSdk game check: PASS add_cash -7: back to -1
+[15:19:46.579] [gta6-mod-sdk] ViceModSdk game check: done
+[15:20:17.209] [gta6-mod-sdk] Example Mod 1.0.0 (example_mod.dll): loaded on ViceHook's gta6-mod-sdk host
+[15:20:17.234] [gta6-mod-sdk] ViceModSdk game check 1.0 (modsdkgame.dll): loaded on ViceHook's gta6-mod-sdk host
+[15:20:27.137] [gta6-mod-sdk] ViceModSdk game check: PASS player_position: -6.1 -936.9 194.0
+[15:20:27.137] [gta6-mod-sdk] ViceModSdk game check: PASS set_world_time 12:00: read 12:00
+[15:20:27.145] moneyAdd: $7 into the wallet, transaction 1048576
+[15:20:27.145] [gta6-mod-sdk] ViceModSdk game check: PASS wallet and add_cash 7: wallet 5919
+[15:20:27.147] [gta6-mod-sdk] ViceModSdk game check: PASS give_weapon: result 0
+[15:20:27.147] [gta6-mod-sdk] ViceModSdk game check: PASS wanted_status: level 0 score 0
+[15:20:27.147] [gta6-mod-sdk] ViceModSdk game check: PASS set_wanted_mode never: 
+[15:20:27.147] [gta6-mod-sdk] ViceModSdk game check: PASS set_wanted_mode normal: 
+[15:20:27.148] [gta6-mod-sdk] ViceModSdk game check: PASS teleport_player: result 0, at -6.1 -936.9
+[15:20:27.148] [gta6-mod-sdk] ViceModSdk game check: PASS set_unlimited_ammo: 
+[15:20:27.148] [gta6-mod-sdk] ViceModSdk game check: PASS vehicles unavailable: 
+[15:20:31.138] [gta6-mod-sdk] ViceModSdk game check: PASS add_cash 7 landed: 5919 -> 5926
+[15:20:31.149] moneyAdd: $7 out of the wallet, transaction 1114112
+[15:20:31.149] [gta6-mod-sdk] ViceModSdk game check: PASS add_cash -7: back to 5919
+[15:20:31.149] [gta6-mod-sdk] ViceModSdk game check: done

@@ -1,8 +1,9 @@
 # Makes a mod package (docs/PACKAGE.md): one zip with vicemod.json on top and up to three folders.
 #   powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.json [-Asi a.asi, b.asi]
-#       [-Scripts <Lua mod folder>] [-Data <vicerpf mod folder>] -Out <id>-<version>.zip
+#       [-Scripts <Lua mod folder>] [-Data <vicerpf mod folder, or loose files>] -Out <id>-<version>.zip
 # -Scripts is a Lua mod's folder (main.lua and the rest): it goes to scripts/<id>/. -Data is a folder vicerpf mod init
-# made (vicerpf-mod.json and the files it lists): it goes to data/. The zip is checked as install.bat checks it.
+# made (vicerpf-mod.json and the files it lists), or loose files in <mount>\<path> folders (common, platform, update,
+# g): it goes to data/. The zip is checked as install.bat checks it.
 param(
     [Parameter(Mandatory)][string]$Manifest,
     [string[]]$Asi = @(),
@@ -23,7 +24,9 @@ foreach ($a in $Asi) {
     if ($n -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll') { throw "a package never carries $n" }
 }
 if ($Scripts -and -not (Test-Path -LiteralPath (Join-Path $Scripts 'main.lua'))) { throw "$Scripts has no main.lua" }
-if ($Data -and -not (Test-Path -LiteralPath (Join-Path $Data 'vicerpf-mod.json'))) { throw "$Data has no vicerpf-mod.json (vicerpf mod init writes it)" }
+if ($Data -and -not (Test-Path -LiteralPath (Join-Path $Data 'vicerpf-mod.json')) -and @(Get-ChildItem -LiteralPath $Data -File).Count) {
+    throw "$Data has no vicerpf-mod.json (vicerpf mod init writes it), and loose files go in <mount>\<path> folders, not at its top"
+}
 if (-not ($Asi -or $Scripts -or $Data)) { throw 'give at least one of -Asi, -Scripts and -Data' }
 
 # Every file of FOLDER under PREFIX in the zip, with / between names as zips have them

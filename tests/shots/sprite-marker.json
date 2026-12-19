@@ -1,0 +1,30 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the mod's square sprite in purple on the minimap",
+   "box": [
+    0.02,
+    0.8,
+    0.18,
+    0.18
+   ],
+   "expect": "colour",
+   "colour": "#AA81DE",
+   "tol": 40,
+   "min": 0.001
+  },
+  {
+   "name": "the icon changed from the safehouse's to the mod's square",
+   "box": [
+    0.02,
+    0.8,
+    0.18,
+    0.18
+   ],
+   "expect": "differs",
+   "from": "sprite-marker-stock",
+   "min": 0.002
+  }
+ ]
+}

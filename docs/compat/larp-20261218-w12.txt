@@ -1,0 +1,42 @@
+W12 (a mod's pictures where the game shows its own), self-test part sprite at 9351840 under larp, 2026-12-18
+
+A live run (homePC job w12-9351840), the fifth try. The mod's pictures are a texture dictionary, vh_w12.ztd, streamed
+as a loose file through vicerpf's mod loader (64 x 64 pictures of our own: a plain white square, and a magenta disc).
+pictureDictionaryLoad loads it. A safehouse marker 8 m from the player, coloured purple, gets a sprite of the mod's own
+from mapSpriteAdd, and the stock phone icon app_icon_default is answered with the magenta picture by uiPictureSwap on a
+phone tile. The part then reloads the plugins and makes the same marker sprite and tile again. Every check is strict.
+
+By eye (the four minimap crops of the run): before the mod's sprite, the safehouse icon is a purple rounded tile with a
+house in it. With the mod's sprite, the same spot shows a plain purple square with sharp corners and no house: the
+mod's white square, tinted with the marker's colour as the map tints its sprites. After the reload the mod's sprite
+shows nothing on the new marker. The phone tile shows the magenta picture, and the stock icon after the reload.
+
+A test changed after it failed: the run's sprite-marker-stock spec had a limit of at most 0.25% purple, as if the stock
+icon had little of it, but the stock safehouse icon is itself purple (0.4%), so that line failed. The spec now asks for
+the purple tile to be there (at least 0.1%), and sprite-marker also checks the icon changed from the stock picture (at
+least 0.2% of the box differs). tools/shotcheck.py on the run's own pictures with the new specs gives the six picture
+lines at the end. The run's own picture lines are kept above them.
+
+== Self-test lines
+[20:43:57.203] selftest PASS [strict]: W12: getHookFeature has mapSpriteAdd and uiPictureSwap (getHookFeature)
+[20:43:57.440] selftest PASS [strict]: W12: the loose dictionary loads, and one the game hasn't is refused (pictureDictionaryLoad(vh_w12) 1; a dictionary the game hasn't: -1)
+[20:44:01.991] selftest PASS [strict]: W12: a marker takes the mod's sprite (sprite 3EFF534A, marker 15618, mapMarkerSprite 1, the game holds sprite 3EFF534A)
+[20:44:05.362] selftest PASS [strict]: W12: the stock phone icon is answered with the mod's picture, on a tile in the open phone (uiPictureSwap 1, tile added 1, phone open (the tile shown) 1)
+[20:44:08.368] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.9 -937.3 194.0)
+[20:44:43.462] selftest PASS [strict]: W12: after the reload the same sprite is on a new marker and the tile is shown again (the pictures must show the game's own, not the mod's) (after the reload: sprite 3EFF534A on a new marker 15362; tile added 1, phone open 1)
+[20:44:46.353] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.18.0 dev 9351840; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== The run's picture lines (old specs)
+shot PASS sprite-marker-gone: after the reload: no square, the default shape again (0.0% within 40 of #AA81DE)
+shot FAIL sprite-marker-stock: the safehouse icon in purple, before the mod's sprite: a little purple (0.4% within 40 of #AA81DE)
+shot PASS sprite-marker: the mod's square sprite in purple: more purple than the safehouse icon (0.5% within 40 of #AA81DE)
+shot PASS sprite-phone-gone: no magenta on the phone after the reload (0.0% within 50 of #D000C0)
+shot PASS sprite-phone: the mod's magenta picture on the phone (1.2% within 50 of #D000C0)
+
+== shotcheck.py on the same pictures with the new specs
+shot PASS sprite-marker-gone: after the reload: no square, the default shape again (0.0% within 40 of #AA81DE)
+shot PASS sprite-marker-stock: the safehouse icon in purple, before the mod's sprite (0.4% within 40 of #AA81DE)
+shot PASS sprite-marker: the mod's square sprite in purple on the minimap (0.5% within 40 of #AA81DE)
+shot PASS sprite-marker: the icon changed from the safehouse's to the mod's square (6.4% differs from sprite-marker-stock)
+shot PASS sprite-phone-gone: no magenta on the phone after the reload (0.0% within 50 of #D000C0)
+shot PASS sprite-phone: the mod's magenta picture on the phone (1.2% within 50 of #D000C0)

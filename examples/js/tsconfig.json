@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "strict": true,
+    "noEmitOnError": true,
+    "removeComments": false,
+    "outDir": "."
+  },
+  "files": ["spawn-car.ts", "../../js/types/vh.d.ts"]
+}

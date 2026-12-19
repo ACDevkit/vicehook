@@ -1,0 +1,43 @@
+W2 (text labels from plugins: textLabelSet, textLabelClear, textLabelGet), self-test part textlabel at 42a67ca under larp, 2026-12-18
+
+A live run (tools/live.py): the game was booted fresh on this build (it changes ViceHook.dll), then the part ran once.
+The part sets the pause list's Settings label (2226FB22) to a long text of its own, reads it back through the game's
+own reader, and asks the run script to open the pause menu and take a picture (pausepic). Then it changes the label,
+clears it, sets it again and asks for a plugin reload; the reloaded plugin reads the game's own text and pictures the
+menu again. Both Settings rows of the pause list use that label, so both show it. Every check is strict.
+
+== Self-test lines
+[01:29:20.756] selftest: waiting for the player ped
+[01:29:20.756] selftest: player ped found, checking in 15 s
+[01:29:20.760] selftest: the start: 12:00, weather sunny
+[01:29:35.835] selftest PASS [strict]: W2: textLabelSet, and the game's own reader gives our text (before: 'Settings' (8), set 1, the game's reader now: 'VICEHOOK LABEL TEST VICEHOOK LABEL TEST')
+[01:29:35.835] selftest: pausepic label-set
+[01:29:50.155] selftest PASS [strict]: W2: the pause menu showed, and the game asked for our label (picture label-set) (ViceHook.log: the game asked for label 2226FB22)
+[01:29:50.155] selftest PASS [strict]: W2: a set label changed again (VICEHOOK CHANGED)
+[01:29:50.155] selftest PASS [strict]: W2: textLabelClear gives the game's text back (Settings)
+[01:29:50.155] selftest: textlabel: the label set again, reloading the plugins
+[01:29:50.155] selftest: pipeask label-reload reload
+[01:29:50.225] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.9 -937.3 194.0)
+[01:29:50.292] selftest: waiting for the player ped
+[01:29:50.292] selftest: player ped found, checking in 15 s
+[01:29:50.292] selftest: the start: 12:00, weather sunny
+[01:30:05.308] selftest PASS [strict]: W2: a plugin reload clears its labels (the game's own text is back) (Settings)
+[01:30:05.308] selftest: pausepic label-stock
+[01:30:15.539] selftest PASS [strict]: W2: the pause menu again (picture label-stock) (taken)
+[01:30:15.540] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.14.2 dev 42a67ca; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== Asks answered by the run script
+pausepic label-set -> open after 2 presses, picture taken, closed
+pipeask label-reload reload -> {"ok":true,"lines":["reloading the plugins"]}
+pausepic label-stock -> open after 1 presses, picture taken, closed
+
+== Pictures (tools/shotcheck.py, tests/shots/label-set.json and label-stock.json)
+shot PASS label-set: the pause menu's list (its panel) (99.6% within 20 of #20202D)
+shot PASS label-set: our long label, right of where Settings ends (7.3% within 40 of #E1E1E1)
+shot PASS label-stock: the pause menu's list (its panel) (98.2% within 20 of #20202D)
+shot PASS label-stock: Settings again: no text right of it (0.0% within 40 of #E1E1E1)
+shot PASS label-stock: the Settings row differs from ours (29.1% differs from label-set)
+
+== ViceHook.log, text labels
+[01:29:35.835] text labels: ready
+[01:29:35.835] text labels: the game asked for label 2226FB22

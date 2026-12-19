@@ -1,0 +1,43 @@
+L3's Luau host (ViceLuau.asi), self-test part luau at e94ba84 under larp, 2026-12-18
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word luau), ViceHook built there from e94ba84, with ViceHook.dll,
+ViceHookTest.asi and ViceLuau.asi, no ViceMenu.asi, and one Luau script, tests/luaumods/vh-luautest.luau, in
+scripts\. The script runs in ViceLuau's own Luau VM and reports 9 checks: on_tick with vise.wait, natives by name and by
+0x hash, a handle and a v3 back, a text label set and given back, a choice group with a game prompt on each of A, B, X
+and Y, storage and a timer. The test can't press a button in the game, so the group check only counts the prompts.
+Then it draws a green box and the word LUAU for one overlay picture. Every check is strict. One run.
+
+The first try (l3luau-a5a3950) ran part lua instead, since the self-test matched "lua" inside "luau". e94ba84 matches
+the part word whole.
+
+== Self-test lines
+[10:22:53.067] plugin ViceHookTest.asi loaded
+[10:22:53.126] plugin ViceLuau.asi loaded
+[10:23:36.143] selftest: waiting for the player ped
+[10:23:36.155] selftest: player ped found, checking in 1 s (loaded into a running world)
+[10:23:36.155] selftest: the start: 12:00, weather sunny
+[10:23:36.157] ViceLuau: Luau scripts: 1 of 1 running
+[10:23:37.157] selftest PASS [strict]: luau: ViceLuau.asi is loaded (yes)
+[10:23:37.434] selftest PASS [strict]: luau: on_tick runs, and vise.wait parks it (8 ticks, 7 waits)
+[10:23:37.434] selftest PASS [strict]: luau: vise.platform (windows)
+[10:23:37.434] selftest PASS [strict]: luau: native.call gives the player as a valid handle (16)
+[10:23:37.434] selftest PASS [strict]: luau: h,b->v3 gives the player's place (-5.4 -938.1 193.5)
+[10:23:37.434] selftest PASS [strict]: luau: a native by its 0x hash, from native.resolve (0x6471F11FF69D8A77)
+[10:23:37.434] selftest PASS [strict]: luau: gameui.text_set sets a label the game reads back, and text_clear gives it back (Settings / vh-luautest label)
+[10:23:37.434] selftest PASS [strict]: luau: gameui.group gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (4)
+[10:23:37.434] selftest PASS [strict]: luau: storage keeps a table (1)
+[10:23:37.434] selftest PASS [strict]: luau: timer.after runs ()
+[10:23:37.434] selftest PASS [strict]: luau: the test script answered under ViceLuau (scripts\vh-luautest.luau) (9 checks reported)
+[10:23:38.996] selftest: picture luau-draw overlay
+[10:23:40.203] selftest: done (part): 11 PASS (0 accepted), 0 FAIL; ViceHook 0.16.0 dev e94ba84; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck.txt
+shot PASS luau-draw: vise.ui.draw_rect: green in its box (100.0% within 30 of #00FF00)
+shot PASS luau-draw: vise.ui.draw_rect: nothing under the box (0.0% drawn)
+shot PASS luau-draw: vise.ui.draw_text: LUAU (5.3% drawn)
+
+The picture: a green box at x 63-190, y 272-340 of 1280x680 (0.40 to 0.50 of the height, where the script draws
+it), nothing else coloured. LUAU is white on the clear overlay, so it shows only as drawn pixels in its box.
+
+== Build
+commit e94ba84; ViceHook.dll D099A8446B7D1D53; ViceHookTest.asi CE5777E09748D632

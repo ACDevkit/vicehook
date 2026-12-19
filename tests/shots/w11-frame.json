@@ -1,0 +1,6 @@
+{
+ "kind": "window",
+ "regions": [
+  {"name": "the game's frame, through the pipe (frameshot)", "box": [0, 0, 1, 1], "expect": "drawn"}
+ ]
+}

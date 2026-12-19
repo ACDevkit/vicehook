@@ -32,6 +32,12 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!gamepic::parse("game-preview:v/0000000000000000", r));
     CHECK(!gamepic::parse("game-preview:i/0123456789abcdef.png", r));
     CHECK(gamepic::parse("game-preview:i/0123456789abcdef", r) && r.icon && r.key == 0x0123456789abcdefull);
+    // game-picture: a UI texture as it is, by its name (name64 of it) or by its key
+    CHECK(gamepic::parse("game-picture:GRID_SML_L_VEH_FLAMINGO", r) && r.raw && !r.icon && r.key == ttpf::name64("grid_sml_l_veh_flamingo"));
+    CHECK(gamepic::parse("game-picture:#0123456789ABCDEF", r) && r.raw && r.key == 0x0123456789abcdefull);
+    CHECK(!gamepic::parse("game-picture:", r) && !gamepic::parse("game-picture:#0123", r) && !gamepic::parse("game-picture:a b", r));
+    CHECK(!gamepic::parse("game-picture:#0000000000000000", r) && !gamepic::parse("game-picture:#01234567890abcdeg", r));
+    CHECK(gamepic::isRequest("game-picture:x") && gamepic::isRequest("game-preview:v/1") && !gamepic::isRequest("pictures/a.png"));
     const Preview flamingo{Preview::Vehicle, ttpf::name64("inflatableflamingo"), "inflatableflamingo"};
     const Preview missing{Preview::Vehicle, ttpf::name64("wheelchair"), "wheelchair"};
     CHECK(vm::native::picture(flamingo) == ttpf::name64("GRID_SML_L_VEH_FLAMINGO"));
@@ -76,6 +82,10 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(files.texture(rows.back(), miss) == -1 && calls == 1);
 
     CHECK(createTexture("game-preview:v/bad") == -1);
+    // the game's folder on a layer's command line (larp run "<game>\\game_scarlett_master.exe")
+    const auto args = gamepic::argsAfterProgram(L"\"C:\\x\\larp.exe\" run \"D:\\My Games\\GTA6\\game_scarlett_master.exe\" --console series-x");
+    CHECK(args.size() == 4 && args[0] == L"run" && args[1] == L"D:\\My Games\\GTA6\\game_scarlett_master.exe" && args[3] == L"series-x");
+    CHECK(createTexture("game-picture:") == -1);
     const bool live = argc > 1;
     vm::native::Requests requests;
     auto request = [&](const Preview& row) { return requests.get(row, [](const char* file) { return createTexture(file); }); };
@@ -97,6 +107,22 @@ int wmain(int argc, wchar_t** argv) {
         }
         CHECK(ttpf::isOpen() && request(flamingo) == 0);
         CHECK(createTexture("game-preview:v/823335ecd7724117") == -1);
+        // game-picture: the same vehicle picture as it is, and a 512x1024 portrait picture by its key, alpha premultiplied
+        const int asIs = createTexture("game-picture:GRID_SML_L_VEH_FLAMINGO");
+        CHECK(asIs >= 0 && asIs != request(flamingo) && createTexture("game-picture:GRID_SML_L_VEH_FLAMINGO") == asIs);
+        CHECK(createTexture("game-picture:NO_SUCH_UI_PICTURE_AT_ALL") == -1);
+        const int tall = createTexture("game-picture:#0132d0f02d2ee1ee");
+        int iw = 0, ih = 0, frames = 0, ms = -1;
+        CHECK(tall >= 0 && getImageInfo(tall, &iw, &ih, &frames, &ms) && iw == 512 && ih == 1024 && frames == 1 && ms == 0);
+        ttpf::Picture pic;
+        std::string why;
+        gamepic::Request portrait;
+        CHECK(gamepic::parse("game-picture:#0132d0f02d2ee1ee", portrait) && gamepic::decode(portrait, pic, why));
+        CHECK(pic.width == 512 && pic.height == 1024 && pic.bgra.size() == 512u * 1024u);
+        bool premultiplied = true;
+        for (uint32_t c : pic.bgra)
+            premultiplied = premultiplied && (c & 255) <= (c >> 24) && (c >> 8 & 255) <= (c >> 24) && (c >> 16 & 255) <= (c >> 24);
+        CHECK(premultiplied);
     }
     if (!live) {
         // No worker or game files in CI. Check both the first and pending calls.
@@ -162,6 +188,7 @@ int wmain(int argc, wchar_t** argv) {
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
         CHECK(SUCCEEDED(factory->CreateDCRenderTarget(&props, &rt)));
         for (int i = 0; i < int(g_textures.size()); ++i) {
+            if (g_textures[i].game.raw) continue;  // game-picture: its own size
             ++g_texFrame;
             ID2D1Bitmap* bmp = texture(rt, nullptr, i);
             CHECK(bmp && bmp->GetPixelSize().width == 512 && bmp->GetPixelSize().height == 256);

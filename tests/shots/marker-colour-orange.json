@@ -1,0 +1,30 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the pin on the minimap is orange (VH_MARKER_COLOUR_ORANGE)",
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ],
+   "expect": "colour",
+   "colour": "#AB5215",
+   "tol": 30,
+   "min": 0.003
+  },
+  {
+   "name": "the minimap changed",
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ],
+   "expect": "differs",
+   "from": "marker-colour-before",
+   "min": 0.002
+  }
+ ]
+}

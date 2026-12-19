@@ -1,0 +1,29 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "VICEHOOK from pricedown at 180 px, white, on the left",
+   "box": [
+    0.03,
+    0.28,
+    0.45,
+    0.2
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "min": 0.15
+  },
+  {
+   "name": "the same from the 32 px atlas stretched, on the right",
+   "box": [
+    0.52,
+    0.28,
+    0.45,
+    0.2
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "min": 0.1
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+C2 (loose streamed props through vicerpf_mods.dll), self-test part stream at a733457 under larp, 2026-12-18
+
+A fresh boot (homePC job c2-a733457) with vicerpf-modloader branch stream-fix 0a4e2d2 and three loose files in
+mods\loose\c2\stream, all made with vicerpf (c3-pack-loose 820bdca): mint_sign_biohazard_01a.zdr, the biohazard sign
+made three times its size through its .glb (mod pack --loose); vh_c2_sign.zdr, the stock sign under a new name (cat
+--loose); am_ld_icons.ztyp with one more archetype, vh_c2_sign (mod pack --loose from its XML). Nothing was rebuilt.
+Each prop is spawned alone at one spot before a scripted camera and pictured. Every check is strict. The picture
+compare is tools/shotcheck.py against tests/shots/stream-*.json.
+
+== Self-test lines
+[09:37:44.144] selftest: waiting for the player ped
+[09:37:44.145] selftest: player ped found, checking in 1 s (loaded into a running world)
+[09:37:44.145] selftest: the start: 12:00, weather sunny
+[09:37:45.240] selftest PASS [strict]: C2: the loader took stream\mint_sign_biohazard_01a.zdr (\mint_sign_biohazard_01a.zdr: replaces the game's (archive handle 09CE0041))
+[09:37:45.240] selftest PASS [strict]: C2: the loader took stream\am_ld_icons.ztyp (\am_ld_icons.ztyp: replaces the game's (archive handle 094F0000))
+[09:37:45.240] selftest PASS [strict]: C2: the loader took stream\vh_c2_sign.zdr (\vh_c2_sign.zdr: added (streaming index 000104CE))
+[09:37:52.812] selftest PASS [strict]: C2: the replaced prop (mint_sign_biohazard_01a) spawns (spawnObject 78B7CB18F990D331: spawned)
+[09:37:56.944] selftest PASS [strict]: C2: the added prop (vh_c2_sign) spawns (spawnObject E8C26CC8D1EA0BE2: spawned)
+[09:37:56.944] selftest: done (part): 5 PASS (0 accepted), 0 FAIL; ViceHook 0.15.0 dev a733457; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/stream-*.json)
+shot PASS stream-added: the added sign is drawn at the spot (17.3% differs from stream-none)
+shot PASS stream-none: the scene before the camera (spread 687)
+shot PASS stream-replaced: a sign is drawn at the spot (91.4% differs from stream-none)
+shot PASS stream-replaced: it is the loose model, not the stock sign (the added sign is the stock model) (60.8% differs from stream-added)
+
+== The loader (vicerpf_mods.log)
+stream mods\loose\c2\stream\am_ld_icons.ztyp: type 74, hash 3E14412C, key 85E7038FCAD99E5D, handle 0000000C
+stream mods\loose\c2\stream\mint_sign_biohazard_01a.zdr: type 2, hash FA53C50E, key 78B7CB18F990D331, handle 0000000D
+stream mods\loose\c2\stream\vh_c2_sign.zdr: type 2, hash 8D57E0DB, key E8C26CC8D1EA0BE2, handle 0000000E
+stream mods\loose\c2\stream\mint_sign_biohazard_01a.zdr: added (streaming index 000104CD)
+stream mods\loose\c2\stream\vh_c2_sign.zdr: added (streaming index 000104CE)
+stream mods\loose\c2\stream\am_ld_icons.ztyp: replaces the game's (archive handle 094F0000)
+stream mods\loose\c2\stream\mint_sign_biohazard_01a.zdr: replaces the game's (archive handle 09CE0041)
+stream mods\loose\c2\stream\mint_sign_biohazard_01a.zdr: the game has a file of this name too, registered after this one was added

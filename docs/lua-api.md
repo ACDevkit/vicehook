@@ -1,6 +1,7 @@
 # ViceMenu Lua API
 
-ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` next to `ViceMenu.asi`, with a
+ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.16.0 `ViceLua.asi` runs them without ViceMenu
+([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
 `template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 61 short mods to copy from. For a complete mod,
@@ -9,7 +10,7 @@ look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vic
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
 Lua language server (LuaLS). ViceHook's `tools/luanatives.py` makes it.
 
-The Lua is 5.4.7. It's built into ViceMenu.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
+The Lua is 5.4.7. It's built into ViceMenu.asi and ViceLua.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
 because model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT numbers are doubles,
 and a double can't hold every 64-bit key. Lua 5.4 also builds from its C source with the project's own compiler. A
 menu mod doesn't need the speed.
@@ -33,9 +34,27 @@ The limits:
   1024), from the next load.
 - Since 0.12.0 ViceMenu times each mod. One that takes more than 5 ms a frame, on average, is named once in
   ViceHook.log and in a notification. ViceMenu > Lua mods > Time per frame shows each mod's time.
-  `vh.perf() -> avg, most` gives a mod its own: the average in ms per frame over about a second, and the most in one
+  `vh.perf() -> avg, most` gives a mod its own (`vh.perf("reset")` starts both again, since 0.16.0): the average in ms per frame over about a second, and the most in one
   frame in the last 2 seconds.
 - A mod can have 100 pages, and a page can have 2,000 items.
+
+## Without ViceMenu
+
+Since 0.16.0 the zip also has `ViceLua.asi`. It runs the same mods from the same `scripts\` folder, with the same Lua
+and the same `vh` functions, when ViceMenu isn't loaded. That's for Kerosene, or for no menu at all. When ViceMenu is
+loaded, ViceLua stands aside and ViceMenu runs the mods, so a mod never runs twice. `ViceHook.log` says which one runs
+them: `ViceLua: Lua mods: 3 of 3 running`, or `ViceLua: ViceMenu is loaded and runs the Lua mods; ViceLua stands
+aside`.
+
+Without ViceMenu some things have nowhere to go:
+
+- Pages (`vh.page`, `vh.settings`) aren't shown. A settings page's values stay at what was saved last, or the
+  defaults.
+- `vh.ask_text` never calls back.
+- `vh.change_model` and `vh.back_to_own` return false. That's ViceMenu's Change model.
+- There's no Reload Lua mods item. A mod still reloads by itself when you save one of its `.lua` files.
+
+Mods you switched off on ViceMenu's Lua mods page stay off, and `[lua] memory_mb` in `ViceMenu.ini` still counts.
 
 ## The sandbox
 
@@ -135,7 +154,8 @@ game: make it as big as the native needs.
 |---|---|
 | `vh.api` | The Lua API's level: 1 for ViceMenu 0.9.0 to 0.11.x, 2 since 0.12.0. It only grows. |
 | `vh.has(name) -> bool` | The function or value is there: `vh.has("draw.rect")`, `vh.has("store")`. For a mod that runs on older versions too. |
-| `vh.joaat(text) -> hash` | The game's hash of a text (lowercased first), as natives take it: `vh.joaat("banshee")` is `0xC1E908D2`. |
+| `vh.joaat(text, exact) -> hash` | The game's hash of a text (lowercased first), as natives take it: `vh.joaat("banshee")` is `0xC1E908D2`. With `exact` true (since 0.16.0) the case is kept, for the few names the game hashes as written. |
+| `vh.native_id(name) -> id or nil` | Since 0.16.0. A native's id by its name, for `vh.native(id, ...)`. nil when natives.h has no such name. |
 | `vh.model_hash(name) -> hash` | The same, for a model name. |
 
 How much each native was checked is in natives.h, on the comment above it: verified in game, inferred, or a guide
@@ -194,6 +214,13 @@ Runs `fn()` when `key` is pressed while the menu is closed.
 Calls `fn()` every frame, after the menu's input. Keep it short. For work that need not run each frame, check
 `vh.ticks()` and return early.
 
+### `vh.on_unload(fn)`
+
+Since 0.16.0. Calls `fn(reason)` just before the mod closes: `"reload"` when its files changed or Reload Lua mods
+runs, `"shutdown"` when ViceLua stands aside for ViceMenu. On an edit it runs before the new `main.lua` does, unless
+the edit has a syntax mistake: then nothing changes. Natives work in it. Several run newest first. Use it to
+put back what the mod changed in the game, like a weather it set. Nothing runs when the game itself closes.
+
 ## Drawing
 
 Since 0.12.0. A mod draws on ViceHook's overlay, the layer the menu is drawn on. Coordinates are 0 to 1 of the
@@ -205,13 +232,19 @@ integers `0xRRGGBBAA`, and alpha 0 draws nothing.
 | `vh.draw.rect(x, y, w, h, color)` | A filled box. |
 | `vh.draw.line(x1, y1, x2, y2, width, color)` | A line with flat ends. `width` is a fraction of the window's height. 0 is the thinnest line. |
 | `vh.draw.poly(points, color)` | A filled shape. `points` is a list `{x1, y1, x2, y2, ...}` of 3 to 64 points. |
-| `vh.draw.text(text, x, y, size, color, align, font)` | Text. `size` is its height as a fraction of the window's height. `align` is 0 left (the default), 1 centre or 2 right of `x`. `font` is 0 Segoe UI SemiBold (the default), 1 Impact, 2 to 4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia. |
+| `vh.draw.text(text, x, y, size, color, align, font)` | Text. `size` is its height as a fraction of the window's height. `align` is 0 left (the default), 1 centre or 2 right of `x`. `font` is 0 Segoe UI SemiBold (the default), 1 Impact, 2 to 4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia, or a number from `vh.font`. |
 | `vh.draw.image(texture, x, y, w, h, opacity)` | A picture from `vh.texture`. `h` 0 or left out keeps the picture's shape. `opacity` is 0 to 1, 1 by default. |
+| `vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity)` | Newer than 0.19.0. Part of a picture: the rectangle `sx, sy, sw, sh` in its own pixels (from its top left, kept inside the picture), drawn into `x, y, w, h` as `vh.draw.image` draws. Nothing for a part of no size. For the game atlas's glyphs and icons. |
+| `vh.draw.outline(x, y, w, h, thick, color)` | Since 0.16.0. A box's outline. `thick` is a fraction of the window's height; the sides are as thick in pixels. |
+| `vh.draw.clip(x, y, w, h)` | Since 0.16.0. What is drawn after it shows only inside that box. `vh.draw.clip()` ends it. The edge is soft by about a 512th of the window. |
 
 | Function | What it does |
 |---|---|
-| `vh.texture(name) -> id or nil` | Loads a PNG, JPEG, BMP or GIF from the mod's folder. The name follows the same rules as `vh.read_file`. Call it once, when the mod loads, and keep the id. nil when the file isn't there. |
+| `vh.texture(name) -> id or nil` | Loads a PNG, JPEG, BMP or GIF from the mod's folder. The name follows the same rules as `vh.read_file`. Call it once, when the mod loads, and keep the id. nil when the file isn't there. Newer than 0.16.0: `vh.texture("game-picture:<name>")` loads a picture of the game's UI store by its texture name instead (`game-picture:#<key>` by its 16-digit key), at its own size: nil and `"pending"` while the store opens (ask again on a later frame), nil and `"no such picture"` when it isn't there. |
 | `vh.text_width(text, size) -> w` | How wide `vh.draw.text` draws that text in font 0, as a fraction of the window's width. 0 until ViceHook has found the game window. Measure again after the window changes size. |
+| `vh.font(name, weight, italic) -> font or nil` | Since 0.16.0. A font for `vh.draw.text`: a `.ttf`, `.otf` or `.ttc` file from the mod's folder, or a font installed in Windows by its name (`"Arial Black"`). `weight` 1 to 999 (400 regular, 700 bold; 0 or left out: the font's own). The same name gives the same number again. nil when there is no such font. |
+| `vh.pixels(data, w, h, texture) -> texture or nil` | Since 0.16.0. A picture from pixels for `vh.draw.image`: `w` x `h` of them in a string or a `vh.buffer` of `w * h * 4` bytes, each a premultiplied `0xAARRGGBB` stored little-endian (`string.pack("<I4", c)`). Give it the texture it gave you to change that picture's pixels. A mod makes at most 64; reuse them. |
+| `vh.screen() -> w, h` | Since 0.16.0. The game window's size in pixels. nil when ViceHook can't find it. |
 
 - A wrong argument is an error: a colour that isn't an integer, a shape with fewer than 3 or more than 64 points, an
   `align` or `font` out of range.
@@ -228,7 +261,7 @@ for Shift, and so on. An unknown name is an error.
 | `vh.key_down(key) -> bool` | The key is held now. It sees every key, also while the menu is open. |
 | `vh.key_pressed(key) -> bool` | The key went down since the frame before. True in one frame for each press. |
 | `vh.on_key(fn)` | `fn(key, down)` for every key that goes down (`down` true) or up, by its name, at the start of the next frame. Keys the menu is using (while it is open, or while the player types) are not passed on. Pad buttons come too, as `0xC3` and so on (winuser.h's `VK_GAMEPAD_*`). |
-| `vh.pad() -> table or nil` | The pad: `a`, `b`, `x`, `y`, `lb`, `rb`, `up`, `down`, `left`, `right`, `start`, `back`, `ls`, `rs` as booleans, the sticks `lx`, `ly`, `rx`, `ry` from -1 to 1 (up and right positive), the triggers `lt`, `rt` from 0 to 1, and `buttons`, the raw bits. Xbox pads, and PlayStation pads under larp. nil without a pad. |
+| `vh.pad() -> table or nil` | The pad: `a`, `b`, `x`, `y`, `lb`, `rb`, `up`, `down`, `left`, `right`, `start`, `back`, `ls`, `rs` as booleans, the sticks `lx`, `ly`, `rx`, `ry` from -1 to 1 (up and right positive), the triggers `lt`, `rt` from 0 to 1, and `buttons`, the raw bits. Since 0.16.0 also `kind`: `"xbox"`, `"playstation"` or `"other"`, the pad used last, for button prompts. Xbox pads, and PlayStation pads under larp. nil without a pad. |
 | `vh.mouse() -> table or nil` | The cursor: `x`, `y` in 0 to 1 of the game window (outside it they go past), `inside`, and `left`, `right`, `middle` held. nil while the game window is not in front. |
 | `vh.block_input(what)` | Keeps input from the game for this frame: `"keyboard"` (every key), `"pad"` (the d-pad, A and B), `"mouse"` (clicks and the wheel over the game's window; since 0.12.0) or one key by name. Call it every frame you need it. |
 
@@ -265,6 +298,9 @@ end)
 | `vh.ui.slider(text, value, min, max, step) -> value` | A number from `min` to `max` in steps of `step` (a twentieth of the range when left out). Left and right move it a step; the mouse drags its bar. |
 | `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. |
 | `vh.ui.list(text, options, index) -> index` | `options` as rows under `text`; returns the index of the one picked. |
+| `vh.ui.separator()` | Since 0.16.0. A line across the window, in a row of its own. |
+| `vh.ui.same_line()` | Since 0.16.0. The next widget goes in the right half of the row before it. Best after a short label or a button. |
+| `vh.ui.push_color(name, color)`, `vh.ui.pop_color(count)` | Since 0.16.0. Changes one of the colours (`bg`, `bar`, `hot`, `accent`, `text`, `dim`, `box`) for what is drawn after it, until `pop_color` puts back the last `count` (1 by default). |
 
 - Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.
   The pad: the d-pad, A and B. The mouse: a widget under it is highlighted and a click uses it.
@@ -310,7 +346,8 @@ first frame after it is due.
 | `vh.after(ms, fn) -> id` | Runs `fn()` once, `ms` from now. 0 runs it in the next frame. |
 | `vh.every(ms, fn) -> id` | Runs `fn()` every `ms` (more than 0) until it is cancelled. A frame that comes late runs it once, not once for each time it missed. |
 | `vh.cancel(id) -> bool` | Stops a timer. false when there is no such timer, or it already ran. |
-| `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. |
+| `vh.cancel_all() -> n` | Since 0.16.0. Stops every timer of the mod; gives how many. |
+| `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. A mod's code holds up the whole frame until it returns or waits, so do long work (a loop over thousands of items) in a `vh.after` function with a `vh.wait(0)` every few hundred items. After about 25 s without one, the game's own hang watchdog ends the game. ViceHook.log names ViceLua.asi (or ViceMenu.asi) when its script hasn't waited for 2 s. |
 | `vh.game_time() -> ms` | The game's own clock (`GET_GAME_TIMER`), which stops while the game is paused. |
 
 A step-by-step job with `vh.wait`:
@@ -386,6 +423,8 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
 | `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. |
 | `vh.store.set(key, value)` | Keeps `value` (anything `vh.json.encode` takes) under `key` and writes the file. A copy is kept, so changing the table later doesn't change what is kept. |
 | `vh.store.delete(key)` | Removes the key and writes the file. |
+| `vh.store.keys() -> {keys}` | Since 0.16.0. Every key, sorted. |
+| `vh.store.clear()` | Since 0.16.0. Removes every key and writes the file. |
 
 - A key is a string of 1 to 256 bytes. The whole store is at most 4 MB as JSON.
 - Each `set` and `delete` writes the file, through a temp file, so a crash leaves the old one. Don't call them every
@@ -403,15 +442,55 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.marker_add(pos, style) -> id or nil` | A marker of the mod's own on the map and minimap. `style` is `"waypoint"` (the default), `"friendly"`, `"objective"`, `"safehouse"` or a style hash. |
 | `vh.marker_add_for(entity, style) -> id or nil` | One that follows an entity. |
 | `vh.marker_move(id, pos)`, `vh.marker_remove(id)`, `vh.marker_name(id, label)` | Move, remove, or name one with a text label (its key, or its hash). A mod's markers go when it reloads or is turned off. |
+| `vh.marker_sprite(id, sprite)`, `vh.marker_colour(id, colour)`, `vh.marker_scale(id, scale)` | A marker's icon (a sprite hash, or its name such as `"BLIP_BANK"`), its colour (`"red"`, `"green"`, `"light_blue"`, `"yellow"`, `"gold"`, `"orange"`, `"purple"`, `"pink"`, `"white"`, `"grey"`, a blip modifier hash, or `nil` for the style's own) and its size (above 0, up to 10). Each gives `false` for an id it doesn't know. |
+| `vh.marker_info(id) -> {style, sprite, category, scale} or nil` | What the game holds for a marker now. `category` is the pause map filter row it shows under. `nil` when it can't read it. |
 | `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to six), as `phoneAppAdd`. A mod's tiles go when it reloads or is turned off. |
 | `vh.flow_state() -> table or nil` | The story flow: `running`, `ticking` (false while a mission holds it), `busy`, `active` (how many nodes). nil when it can't be read. Game build 1.0.2.1. |
 | `vh.flow_active() -> {ids} or nil` | The active nodes' ids. |
 | `vh.flow(line) -> ok, text` | The console's `flow` command: `""` for the status, `"pass 0x1234ABCD"`, `"arm 0x1234ABCD"`, `"active 300"`. Build 1.0.2.1 only. |
+| `vh.missions() -> {missions}` | Since 0.16.0. The story's missions in story order: `node` (its flow node, for `vh.flow`), `title` (empty where it isn't known), `id`, `kind`, `chapter`, `order`, and `self_start` (it starts by itself once its node comes on). |
 | `vh.hold_saves(ms) -> bits or nil` | Holds the game's own saves `ms` longer (call it every frame while they must wait). The bits say which saves wait. nil when ViceHook can't hold them. |
 | `vh.autosave_running() -> bool or nil` | The free-roam autosave is being written. nil when ViceHook can't tell. |
 | `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. |
 | `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
+| `vh.text_label(label, text) -> bool` | Since 0.16.0. The text the game shows for a label, given by its hash or name (`vh.joaat`'d), up to 511 bytes. The game's own labels too, and it changes while it shows. Given back when the mod closes or reloads. |
+| `vh.timecycle_var(var) -> number or nil` | Newer than 0.18.0. One of the game's time-cycle values this frame, by name (`"postfx_exposure"`, as in the game's timecycle files) or its hash. nil for a name the game doesn't have. While the mod holds it, this reads the held value. |
+| `vh.timecycle_var_set(var, value) -> bool`, `vh.timecycle_var_clear(var) -> bool` | Newer than 0.18.0. Holds a time-cycle value every frame, over the weather and the game's modifiers, until you clear it. `false` for a name the game doesn't have. `vh.timecycle_var_clear` gives back only the mod's own: `false` for one it doesn't hold. With no name it gives back all of them. Given back when the mod closes or reloads. The game eases exposure in over 1 to 2 s. |
+| `vh.game_field(entity, name) -> value or nil, why` | Newer than 0.19.0. A field of the game's by name (`"vehicle.top_speed_modifier"`), read out of this build's code, so it keeps working when offsets move. nil and the reason when this build's code differs, the name isn't a field, or the entity isn't the kind the field belongs to. The list is in docs/PLUGINS.md, "Game functions and fields by name". |
+| `vh.game_field_set(entity, name, value) -> bool` | Newer than 0.19.0. Writes the field. It's the raw value, so the game's own checks for it don't run. |
+| `vh.game_field_info(name) -> confirmed, text` | Newer than 0.19.0. true and what the field is, or false and why it's unavailable on this build. |
+| `vh.input_claim(keys, label) -> id or nil, conflicts` | Newer than 0.19.0. Says the mod uses `keys`, 1 to 3 virtual-key codes held together (`{0x12, 0x50}` is Alt+P, `{0x76}` is F7). `conflicts` names whatever else has the same keys: another mod, a plugin, ViceMenu, ViceHook or the runner ("" when nothing does). It takes no key from anyone. The mod's claims go when it reloads or closes. |
+| `vh.input_release(id) -> bool` | Newer than 0.19.0. Takes back one of the mod's own claims. |
+| `vh.input_claims() -> text` | Newer than 0.19.0. Every claim, then ViceHook's and this runner's keys, then the other runners', one a line, with a `--` line between them. ViceMenu's Keys in use page shows the same. |
+| `vh.item_count(ped, item) -> count or nil` | Newer than 0.18.0. How many of an inventory item a ped has, by the item's name or its hash (not its text label's). A clothing piece the player owns counts 1 or more. nil when it can't be read. |
+| `vh.item_award(award) -> id or nil` | Newer than 0.18.0. Grants one of the game's awards, by name or hash, the way the game's scripts do: its items come into the player's inventory and its unlocks open. The game's clothing comes this way. It gives the transaction id, or nil when the game refuses it (given already, or closed). It stays with the save, and a reload or uninstall doesn't take it back. |
+| `vh.shop_items(shop) -> {{item, category}, ...} or nil` | Newer than 0.18.0. A shop's item list, as the game answers whether the shop offers an item. `shop` is a shop's name in the game's shop catalogue (`catalog_shop_sp`) or its hash: the gun counter is `0x15812A9B`. nil for no such shop. |
+| `vh.shop_item_add(shop, item, category) -> bool`, `vh.shop_item_remove(shop, item, category) -> bool` | Newer than 0.18.0. Puts an item in a shop's list under one of its categories, or takes it out (no category: under any). Names or hashes. `false` when the shop or the item isn't there. A mod's own changes are undone when it reloads or closes; a pair another mod changed since is left alone. |
+| `vh.shop_clear() -> bool` | Newer than 0.18.0. Undoes this mod's shop changes now. `false` when it had none. |
+| `vh.stream_files(type, from, count) -> files, total` or nil | Newer than 0.18.0. The loose streamed files vicerpf's mod loader registered (its `vicerpf_mods.dll` 0.2.2 or newer), each `{name, hash, type, key, index, replaced, added}`: `replaced` when it took a game file's place, `added` when it's new. `type` is `"clip_dictionary"` (custom animations), a number, or nil for every type. A page at a time: `from` (1 up, 1 by default) and `count` (up to 256, the default); `total` says how many there are. An empty list before the game has registered them; nil without that loader. |
+| `vh.game_atlas([font, size]) -> atlas` or nil, why | Newer than 0.19.0. The game's font glyphs and button icons as one picture, drawn from the player's own game files (ViceHook needs vicerpf.exe and the game folder for it, as for mod packages): `{texture, width, height, em, fonts = {{name, ascent, descent}, ...}, icons = {names}}`. The glyphs are white, `em` pixels to the em. The first call starts making it: nil and `"making"` until it's ready a few seconds later, or nil and the reason it failed. Each call builds the table again: call it until it's ready, then keep the table. With a `size` (a whole number of 8 to 512 pixels to the em) it makes one at that size instead, for text that has to stay sharp large: `vh.game_atlas(nil, 64)` of every font and the icons, or `vh.game_atlas("pricedown", 180)` of one font alone (no icons). Each one is made once and kept. Its table also has `font` (`""` for every font) and `size`, and its `ascent` and `descent` are scaled to it. |
+| `vh.game_atlas_sdf([font]) -> atlas` or nil, why | Newer than 0.19.0. The game's fonts as a distance field picture, which stays sharp at any size and in any colour when drawn with `vh.draw.image_part_sdf`: every font at 32 px to the em (no font, or `""`), or one font alone at 48 (`vh.game_atlas_sdf("pricedown")`). The table is `{texture, width, height, em, font, sdf = true, spread, fonts, icons = {}}`, with no icons; `spread` is the field's reach in pixels and `ascent` and `descent` are scaled to `em`. Made once on the first call, like `vh.game_atlas`: nil and `"making"` until it is ready, or nil and the reason it failed. Each call builds the table again: call it until it's ready, then keep the table. |
+| `vh.draw.image_part_sdf(texture, sx, sy, sw, sh, x, y, w, h, rgba, spread)` | Newer than 0.19.0. Draws part of a distance field picture from `vh.game_atlas_sdf` at `x, y, w, h` (0 to 1 of the window), in the colour `rgba` (`0xRRGGBBAA`). Use the table's own `spread`, and a glyph's place from `vh.game_atlas_glyph(font, char, atlas)`, which includes the reach on every side. The part is kept inside the picture as in `vh.draw.image_part`; `w` and `h` must be above 0 (unlike `vh.draw.image`, 0 does not keep the part's shape): nothing is drawn for a part of no size, a `w` or `h` of 0 or less, or a NaN. A spread over 64 counts as 64. |
+| `vh.game_atlas_glyph(font, char [, atlas]) -> place or nil`, `vh.game_atlas_icon(name [, atlas]) -> place or nil` | Newer than 0.19.0. Where a glyph (by its font's name, such as `"pricedown"`, and a character or its code) or a button icon (`"Main_Button_23"`) sits in the atlas: `{x, y, w, h, origin_x, origin_y, advance}` in the picture's pixels. `origin_x, origin_y` is the pen point on the baseline inside the place, and `advance` how far the pen moves on, both at the atlas's size: scale them by the size you draw at over `em`. nil when the font lacks the character. Pass the table you got from `vh.game_atlas(font, size)` as `atlas` and the place is in that atlas's picture; with none it is in the default one. A table from `vh.game_atlas_sdf` reads in its picture, and has no icons. A table that isn't from one of these is an error. |
+| `vh.bone_rotation(ped, bone, x, y, z) -> bool`, `vh.bone_rotation_clear(ped, bone) -> bool` | Newer than 0.19.0. Turns one of a ped's bones on top of its animation, `x` then `y` then `z` degrees about its own axes, every frame, until you clear it. `bone` is the game's bone tag (0 to 0xFFFF) or its name, like `"SKEL_L_FOREARM"` (tag 0xD1AB). `false` for a bone the ped hasn't; nil and `"needs a newer ViceHook"` on an older one. `vh.bone_rotation_clear` gives back only the mod's own: `false` for one it didn't turn. With no bone it gives back all of its own on that ped. Given back when the mod closes or reloads, unless the ped is gone. |
+| `vh.text_label_clear(label)`, `vh.text_label_get(label) -> text or nil` | Since 0.16.0. Gives the game's text back; reads what the game would show now (yours or its own), nil when it has no such label. |
+| `vh.mem_string(address) -> text or nil` | Since 0.16.0. Text in the game's memory up to its first 0 byte, at most 4,096 bytes. nil when it can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |
+
+## Animations
+
+Since 0.16.0. A clip of one of the game's animation dictionaries, as ViceMenu's Animations > Clips plays it. Names
+are hashed with `vh.joaat`, or give the hashes. Animations > Clips in ViceMenu shows the dictionaries and their clips by name.
+
+| Function | What it does |
+|---|---|
+| `vh.anim.request(dict) -> loaded` | Asks the game to load the dictionary. True once it has. |
+| `vh.anim.loaded(dict) -> bool` | It has loaded. |
+| `vh.anim.exists(dict) -> bool` | The game has a dictionary of that name. |
+| `vh.anim.release(dict)` | Lets the game unload it when you're done. |
+| `vh.anim.play(ped, dict, clip, opts) -> ok, why` | Plays the clip on a ped, after clearing its tasks. `opts`: `loop`, `blend_in` and `blend_out` (0.125 by default), `duration` in ms (-1, the default: the whole clip). Until the dictionary has loaded it asks for it and gives false and `"loading"`: call it again in a later frame. |
+| `vh.anim.stop(ped, dict, clip, blend_out)` | Stops that clip. With no dictionary, stops every task of the ped. |
+| `vh.anim.playing(ped, dict, clip) -> bool` | The ped is playing that clip. |
 
 ## Sound
 
@@ -423,6 +502,8 @@ Since 0.14.0. A mod plays sound files from its own folder.
 | `vh.audio.play_at(name, pos, range, opts) -> id or nil, why` | Plays it at a place in the world. Heard from the game camera: full volume there, quieter further away, silent at `range` metres (30 by default) and beyond. |
 | `vh.audio.stop(id) -> bool` | Stops it. False when it isn't one of this mod's sounds. |
 | `vh.audio.volume(id, volume) -> bool` | Sets its volume, 0 to 1. For a `play_at` sound it is the volume at the spot itself. |
+| `vh.audio.playing(id) -> bool` | Since 0.16.0. It is still playing (or still loading). |
+| `vh.audio.move(id, pos) -> bool` | Since 0.16.0. Moves a `play_at` sound to `pos`, heard from there from the next frame. Follow a car with it. False for a sound from `play`. |
 
 - **Files:** WAV and MP3, and what else Windows can read (AAC, FLAC, WMA). The name follows the same rule as
   `vh.read_file`. A file plays once it is decoded, which can take a moment for a long one. Up to about 12 minutes.
@@ -446,7 +527,8 @@ Since 0.14.0. The game's own HUD with your words: ViceHook's `hud*` functions (d
 | `vh.hud.subtitle(text, seconds) -> id or nil` | A subtitle line, up to 511 bytes. 4 s by default. |
 | `vh.hud.tip(text, seconds)`, `vh.hud.toast(text, seconds) -> id or nil` | A tip (7.5 s) or a toast (5 s). |
 | `vh.hud.prompt(text) -> id or nil`, `vh.hud.pressed(id) -> bool` | A button prompt (A, or E on the keyboard) with your label, and whether it was pressed this frame. |
-| `vh.hud.clear(id, kind)` | Takes one down: `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"` or `"prompt"`. |
+| `vh.hud.choices(choices, title) -> id or nil`, `vh.hud.chosen(id) -> n or nil` | Since 0.16.0. Up to 4 prompts at once, the first on A (E on the keyboard), then B, X and Y, with `title` above them as a hint if you give one. `chosen` gives the place in the list of the one pressed this frame. |
+| `vh.hud.clear(id, kind)` | Takes one down: `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"`, `"prompt"` or `"choices"`. |
 
 - Texts are UTF-8, 1 to 255 bytes (subtitles 511), with no control characters; times are above 0 and up to 60 s.
   Anything else is an error.
@@ -492,6 +574,8 @@ local now = bank.deposit(500)
 - An error in the other mod's function comes back as an error to the caller, with its message. The other mod stays
   on.
 - Calling a mod that is off, or a name it doesn't export, is an error. `vh.exports.name = nil` takes one back.
+- `vh.imports()` (since 0.16.0) lists every running mod that exports something, by folder, with the names:
+  `vh.imports().bank` is `{"deposit"}`.
 - [examples/exports](../examples/exports) has two mods that call each other.
 
 ## Messages and time
@@ -502,6 +586,8 @@ local now = bank.deposit(500)
 | `vh.log(...)` | Writes a line to ViceHook.log: `ViceMenu: Lua <folder>: ...`. |
 | `vh.ticks() -> ms` | Milliseconds since Windows started (an integer). |
 | `vh.version() -> "0.9.0"` | ViceHook's version. |
+| `vh.platform() -> "windows" or "linux"` | Since 0.16.0. `"linux"` under Wine or Proton. |
+| `vh.stats() -> table` | Since 0.16.0. `mods` and `running` (how many mods, how many on), and this mod's `frame_fns`, `timers`, `handlers` (`vh.on`), `memory` and `memory_cap` in bytes. |
 | `vh.mod` | The mod's manifest: `vh.mod.folder`, `.name`, `.version`, `.author`. |
 
 ## Files
@@ -537,6 +623,8 @@ expect the player's own character. While the player is a model, the game's autos
 to their own character first, then the game saves, then puts them back in the model. That guard covers `vh.change_model` only. A mod that calls
 `CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard. A save made then may load as the other
 lead.
+
+To make a spawned ped drive or fly, see [DRIVING.md](DRIVING.md): the driving-style flags and pilot task arguments.
 
 ## Vehicle parts
 

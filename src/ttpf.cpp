@@ -1830,6 +1830,15 @@ const TexDesc* findTex(uint64_t key) {
 
 }  // namespace
 
+// The zlib inflate above behind a zlib header of our own (0x78 0x01): it reads the header and never checks the
+// checksum after the data, so a raw stream goes through it as it is
+bool inflateRaw(const uint8_t* src, size_t n, uint8_t* out, size_t cap, std::string* why) {
+    std::vector<uint8_t> z(n + 2);
+    z[0] = 0x78, z[1] = 0x01;
+    if (n) std::memcpy(z.data() + 2, src, n);
+    return inflateZlib(z.data(), z.size(), out, cap, why);
+}
+
 // =====================================================================================================================
 // API
 // =====================================================================================================================
@@ -1958,6 +1967,13 @@ uint64_t name64(const std::string& name) {
 }
 
 bool has(uint64_t key) { return isOpen() && findTex(key) != nullptr; }
+
+bool size(uint64_t key, int* width, int* height) {
+    const TexDesc* td = isOpen() ? findTex(key) : nullptr;
+    if (!td) return false;
+    *width = static_cast<int>((td->d0 & 0x3FFF) + 1), *height = static_cast<int>(((td->d0 >> 14) & 0x3FFF) + 1);
+    return true;
+}
 
 bool decode(uint64_t key, Picture* out, int downscale, std::string* why) {
     if (!out) return fail(why, "no output picture"), false;

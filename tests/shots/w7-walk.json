@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the player's pose changed (the walk with its arm turned)",
+   "box": [
+    0.3,
+    0.15,
+    0.4,
+    0.75
+   ],
+   "expect": "differs",
+   "from": "w7-before",
+   "min": 0.05
+  }
+ ]
+}

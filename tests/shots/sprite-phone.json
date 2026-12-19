@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the mod's magenta picture on the phone",
+   "box": [
+    0.4,
+    0.45,
+    0.2,
+    0.2
+   ],
+   "expect": "colour",
+   "colour": "#D000C0",
+   "tol": 50,
+   "min": 0.002
+  }
+ ]
+}

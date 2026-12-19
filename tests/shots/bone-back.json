@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the arm given back differs from the turned one, from the same camera",
+   "box": [
+    0.2,
+    0.15,
+    0.6,
+    0.7
+   ],
+   "expect": "differs",
+   "from": "bone-bent",
+   "min": 0.01
+  }
+ ]
+}

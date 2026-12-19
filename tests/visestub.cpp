@@ -39,7 +39,24 @@ struct MenuExt {
     vise_status_t(VISE_CALL* setToggleState)(uint64_t, int32_t);
     int32_t(VISE_CALL* isMenuOpen)();
 };
+// A DLL of the plugin's own, loaded by the plugin from its folder, that looks for vise-menu.asi itself
+void coreFindsMenu() {
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&coreFindsMenu), &self);
+    wchar_t path[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
+    std::wstring dir(path, n);
+    dir = dir.substr(0, dir.find_last_of(L"\\/"));
+    HMODULE core = LoadLibraryW((dir + L"\\visestubcore.dll").c_str());
+    auto finds = core ? reinterpret_cast<int (*)()>(GetProcAddress(core, "stub_core_finds_menu")) : nullptr;
+    note("core_loaded", core != nullptr);
+    note("core_menu_ext", finds && finds());
+    auto walks = core ? reinterpret_cast<int (*)()>(GetProcAddress(core, "stub_core_walk_finds_menu")) : nullptr;
+    note("core_walk_menu_ext", walks && walks());
+}
 void menuExt() {  // found the way a VISE plugin finds it
+    coreFindsMenu();
     HMODULE m = GetModuleHandleA("vise-menu.asi");
     auto get = m ? reinterpret_cast<const MenuExt*(VISE_CALL*)()>(GetProcAddress(m, "vise_menu_get_ext_v1")) : nullptr;
     const MenuExt* x = get ? get() : nullptr;

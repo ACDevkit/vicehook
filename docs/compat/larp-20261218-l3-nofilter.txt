@@ -1,0 +1,28 @@
+L3 (VISE's Luau scripts): nofilter in the game, self-test part nofilter at 6fdfe8a under larp, 2026-12-18
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word nofilter), ViceHook built there from 6fdfe8a. The mods folder
+had ViceHook.dll, ViceHookTest.asi and ViceLuau.asi, no ViceMenu.asi, and one script in scripts\: nofilter.luau
+(keiranross/nofilter, as a player would install it; it is not in this repo). nofilter holds the vignette's 11 time-cycle
+values and the colour filter's 2 at their neutral values through VISE::_SET_TIMECYCLE_VAR_OVERRIDE, which ViceLuau maps
+onto timecycleVarSet (W6). The part checks nofilter's own log lines, then reads each of the 13 values back from the game
+with timecycleVarGet. No pictures: the values are read back from the game, and W6's own run showed a held value
+changes the frame. Every check is strict. One run.
+
+nofilter's "the game had: the same as held" line is expected here: while a value is held, ViceLuau's _GET_TIMECYCLE_VAR
+reads the held value, where VISE gives the game's own from under it (CHANGELOG).
+
+Lines from ViceHook.log:
+[13:55:15.166] ViceLuau: Luau scripts: 1 of 1 running
+[13:55:15.166] ViceLuau: Luau nofilter: nofilter: vignette off: 11 of 11 values held
+[13:55:15.166] ViceLuau: Luau nofilter: nofilter: colour_filter off: 2 of 2 values held
+[13:55:15.166] ViceLuau: Luau nofilter: nofilter: film_grain: left to the game
+[13:55:15.166] ViceLuau: Luau nofilter: nofilter: lens_effects: left to the game
+[13:55:15.166] ViceLuau: Luau nofilter: nofilter: heat_haze: left to the game
+[13:55:16.152] selftest PASS [strict]: nofilter: ViceLuau.asi is loaded (yes)
+[13:55:16.158] selftest PASS [strict]: nofilter: it runs and says it holds the vignette's 11 values and the colour filter's 2 (Luau nofilter: nofilter: vignette off: 11 of 11 values held
+[13:55:17.176] selftest PASS [strict]: nofilter: each value it holds reads back from the game at its neutral value (13 of 13 at the neutral value)
+[13:55:17.182] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.17.0 dev 6fdfe8a; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[13:55:17.182] ViceLuau: Luau nofilter: nofilter: the game had: the same as held
+
+Build: commit 6fdfe8a; ViceHook.dll 2D1E37F640B65EDE; ViceHookTest.asi 11475B59C7279300 (homePC job l3nf-6fdfe8a). d6b83cc after it changes only ViceLua's vh.timecycle_var_clear, which
+this run doesn't load.
