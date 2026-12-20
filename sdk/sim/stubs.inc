@@ -143,6 +143,8 @@ VH_API BOOL moneyAdd(int which, int64_t amount) { simCalled("moneyAdd"); return 
 VH_API int getVehicleParts(Vehicle vehicle, uint32_t* out, int cap) { simCalled("getVehicleParts"); return {}; }
 VH_API BOOL addVehiclePart(Vehicle vehicle, uint32_t part) { simCalled("addVehiclePart"); return {}; }
 VH_API BOOL removeVehiclePart(Vehicle vehicle, uint32_t part) { simCalled("removeVehiclePart"); return {}; }
+VH_API BOOL paintNearest(int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance) { simCalled("paintNearest"); return {}; }
+VH_API BOOL vehiclePaintNearest(Vehicle vehicle, int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance) { simCalled("vehiclePaintNearest"); return {}; }
 VH_API BOOL addStoryCash() { simCalled("addStoryCash"); return {}; }
 VH_API int flowRun(const char* line, char* out, int cap) { simCalled("flowRun"); return {}; }
 VH_API BOOL getFlowState(VhFlow* out) { simCalled("getFlowState"); return {}; }
@@ -170,6 +172,7 @@ VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) { simCalled("phoneAppAdd"); 
 VH_API BOOL phoneAppRemove(uint32_t id) { simCalled("phoneAppRemove"); return {}; }
 VH_API int phoneAppShown(uint32_t id) { simCalled("phoneAppShown"); return {}; }
 VH_API int phoneHomeApps(uint32_t* out, int cap) { simCalled("phoneHomeApps"); return {}; }
+VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) { simCalled("phoneHomeStatus"); return {}; }
 VH_API uint32_t phoneFocusedApp() { simCalled("phoneFocusedApp"); return {}; }
 VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
 VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }

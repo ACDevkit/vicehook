@@ -132,6 +132,20 @@ function vh.phone.screen() end
 ---starts the looking. nil and a reason without it in this ViceHook.
 ---@return integer[]?, string?
 function vh.phone.home_apps() end
+---The game's tiles on the phone's home screen, as last seen, each {id = n, badge = bool}, in the order of vh.phone.home_apps. badge is the red
+---notification dot on a tile (a new text, fitness or social media notice). {} until the phone has been opened. The first call starts the
+---looking, as home_apps. nil and a reason without it in this ViceHook.
+---@return {id: integer, badge: boolean}[]?, string?
+function vh.phone.home_status() end
+---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
+---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
+---@param dictionary string
+---@param texture string
+---@return boolean?, string?
+function vh.phone.wallpaper_set(dictionary, texture) end
+---Gives the phone's own wallpaper back. false when this mod doesn't hold the swap (another mod swapped it since, or it never did).
+---@return boolean
+function vh.phone.wallpaper_restore() end
 ---The app id of the tile that last had focus on the phone's home screen (it stays on it while the phone is in an app), nil when none has been seen. The first call starts the looking, and from then
 ---on the event "phone_select" (vh.on) carries {focused = id, item = n, home = bool} each time the player chooses an item of the phone.
 ---@return integer?, string?
@@ -468,6 +482,21 @@ function vh.vehicle_plate(vehicle) end
 ---@param text string
 ---@return boolean?, string?
 function vh.vehicle_plate_set(vehicle, text) end
+---The paint part of Paint SLOT (1 to 5) whose colour is nearest to RGB (a number 0xRRGGBB, or "#rrggbb"), without touching a car:
+---its part id, the colour it stands for (0xRRGGBB) and how far that is from RGB as CIE76 delta E (0 the same colour, about 2 the least
+---an eye tells apart, 100 black against white). This game has no custom RGB, only its palette's named colours (docs/PAINT.md has the
+---route to a colour of your own). nil and "slot is 1 to 5" for another slot, nil and "needs a newer ViceHook" without it.
+---@param slot integer
+---@param rgb integer|string
+---@return integer?, integer|string?, number?
+function vh.paint_nearest(slot, rgb) end
+---As vh.paint_nearest, and puts that part on the car (as vh.add_part does). Slot 1 colours the body; what the other slots colour
+---is not named. nil and the reason when the game would not put the part on this vehicle.
+---@param vehicle Entity
+---@param slot integer
+---@param rgb integer|string
+---@return integer?, integer|string?, number?
+function vh.vehicle_paint_nearest(vehicle, slot, rgb) end
 ---Loads a texture dictionary the mod streams as a loose file (docs/PACKAGE.md): true once it is loaded; nil and "loading"
 ---(call again on a later frame), "no such dictionary" or "needs a newer ViceHook".
 ---@return boolean?, string?

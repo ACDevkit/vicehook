@@ -381,12 +381,15 @@ VH_API int thumbGetError(char* out, int cap);
 // VH_HANDLING_TOP_SPEED, 74.35 m/s for a banshee, changes GET_VEHICLE_ESTIMATED_MAX_SPEED and the speed an AI task
 // given after it aims for, but doesn't cap the car. VH_HANDLING_SPEED_CAP is the car's own top speed in m/s (150 for
 // every car read so far), in its physics like the mass and held the same way: a car capped at 8 drives no faster than
-// 8 m/s. vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE
-// for a field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less or a speed cap of 0 or less.
-// Script thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0).
+// 8 m/s. VH_HANDLING_TURN_CAP is how fast the car can turn, in radians a second (6.28, one full turn a second, for a
+// banshee), held the same way: capped at 0.5 a car steered fully left turns about 28 degrees a second.
+// vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE for a
+// field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less or a cap of 0 or less. Script
+// thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0; VH_HANDLING_TURN_CAP: newer than 0.26.0).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 #define VH_HANDLING_SPEED_CAP 0x03F0E258u
+#define VH_HANDLING_TURN_CAP 0xA53EB712u
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);
@@ -550,7 +553,8 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
 // its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded. Script thread. Newer than 0.23.0.
+// it is unloaded. Script thread. Newer than 0.23.0. A station's files play only while the radio is switched on
+// (newer than 0.26.0; before that they also played with it off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
@@ -658,8 +662,8 @@ VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSiz
 VH_API BOOL textureSwapRemove(int id);
 // The same for a whole texture from a PNG: the texture KEY (its 64-bit name, as vicerpf names store textures) of the
 // store STORE (its path in the game folder, as "data/ttdb/vehicles/ttdb_vehicles.ttpf") gets the picture in the PNG file
-// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf newer than
-// 0.6.0), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
+// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf 0.8.0
+// or later), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
 // for textureSwapRemove (all the texture's pieces go together), or 0 (ViceHook.log says why). Newer than 0.24.0.
 VH_API int textureReplace(const char* store, uint64_t key, const char* png);
 // How often the game has read a swap's pieces (all of textureReplace's), or -1 when no swap has that id (removed, or
@@ -728,6 +732,18 @@ VH_API BOOL moneyAdd(int which, int64_t amount);
 VH_API int getVehicleParts(Vehicle vehicle, uint32_t* out, int cap);
 VH_API BOOL addVehiclePart(Vehicle vehicle, uint32_t part);
 VH_API BOOL removeVehiclePart(Vehicle vehicle, uint32_t part);
+// Paint by RGB, to the nearest colour the game has. This game has no custom RGB: a car's paint is a part that stands for one
+// colour of the game's palette, and a colour of your own is a palette entry of your own added through vicerpf's mod loader
+// (docs/PAINT.md). paintNearest finds, in SLOT (1 to 5: Paint 1 to Paint 5, as ViceMenu's Looks names them), the paint part
+// whose colour is nearest to RGB (0xRRGGBB) and touches nothing; vehiclePaintNearest then puts that part on VEHICLE as
+// addVehiclePart does. *PART gets the part's id, *COLOUR the colour it stands for (0xRRGGBB) and *DISTANCE how far that is from
+// RGB, as CIE76 delta E (0 is the same colour, about 2 the least an eye tells apart, 100 black against white); each may be
+// null. Slots 1 to 3 hold 250 colours each, slot 4 59 and slot 5 21 (build 1.0.2.1; the table is the game's own data, ViceHook
+// carries it). Slot 1 colours the body (seen in game 2026-12-19); what the other slots colour is not named here. FALSE for a slot
+// outside 1 to 5 (the outputs are left alone); vehiclePaintNearest is also FALSE when addVehiclePart is (the outputs are
+// set whenever a colour was found). paintNearest any thread; vehiclePaintNearest script thread only. Newer than 0.26.0.
+VH_API BOOL paintNearest(int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance);
+VH_API BOOL vehiclePaintNearest(Vehicle vehicle, int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance);
 
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber (off the script thread: FALSE). FALSE when
@@ -906,6 +922,12 @@ VH_API int phoneAppShown(uint32_t id);
 // the script thread (the first call starts the looking, so it needs the script thread). The ids are the joaat of names
 // such as "camera" and "settings". A reload stops the looking: call again from ScriptMain. Newer than 0.25.0.
 VH_API int phoneHomeApps(uint32_t* out, int cap);
+// The game's own tiles on the phone's home screen with their flags words, copied together so an id always has its own flags:
+// up to CAP of each into IDS and FLAGS (the order of phoneHomeApps), and how many tiles there are (call it with CAP 0 to
+// count). Bit 0, VH_PHONE_TILE_BADGE, is set when the tile carries the red notification badge (a new text, fitness or social
+// media notice); the other bits are not known. 0 and -1 as phoneHomeApps. Script thread for the first call. Newer than 0.26.0.
+#define VH_PHONE_TILE_BADGE 1
+VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
 // The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
 // It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
 // emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone

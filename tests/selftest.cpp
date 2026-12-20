@@ -1462,6 +1462,48 @@ int wmain(int argc, wchar_t** argv) {
         expect(!handlingDecode(code.data(), &objId, &data, &lookup, &has, &comp, &why), "W21: a changed handling layout is refused");
         expect(!handlingDecode(nullptr, &objId, &data, &lookup, &has, &comp, &why), "W21: no handler: refused");
     }
+    {  // W21: a held mass is written again when the game puts back only half of it, and let go once the car is gone or its
+       // handle leads elsewhere (a slot reused): nothing is written through a component that isn't the car's any more
+        struct Fake {
+            alignas(16) uint8_t obj[0x100] = {}, comp[0x100] = {}, a[0x80] = {}, phys[0x300] = {};
+        };
+        static Fake car;
+        static bool alive;
+        static const Vehicle v{0x1111, 0x2222};
+        *reinterpret_cast<uint32_t*>(car.obj + 0x9C) = 7;
+        *reinterpret_cast<uint8_t**>(car.comp + 0x8) = car.a;
+        *reinterpret_cast<uint8_t**>(car.a + 0x38) = car.phys;
+        float* m = reinterpret_cast<float*>(car.phys + 0x22C);
+        auto stock = [&] { m[0] = 1565.f, m[4] = 1.f / 1565.f, m[6] = 150.f, m[7] = 6.28319f; };  // +0x22C, +0x23C, +0x244, +0x248
+        stock();
+        using LookupFn = uint8_t* (*)(const Entity*);
+        using HasFn = bool (*)(uint32_t);
+        using CompFn = uint8_t* (*)(uint32_t);
+        LookupFn lookup = [](const Entity* e) -> uint8_t* { return alive && *e == v ? car.obj : nullptr; };
+        HasFn hasFn = [](uint32_t id) { return id == 7; };
+        CompFn compFn = [](uint32_t id) -> uint8_t* { return id == 7 ? car.comp : nullptr; };
+        alive = true;
+        handlingFakeForTest(reinterpret_cast<uint8_t*>(lookup), reinterpret_cast<uint8_t*>(hasFn), reinterpret_cast<uint8_t*>(compFn), 0x9C, 0x18,
+                            [](uint64_t a, uint64_t b) { return alive && a == v.a && b == v.b; });
+        OnScriptThread on;
+        const BOOL set = vehicleHandlingSet(v, VH_HANDLING_MASS, 6260.f), capSet = vehicleHandlingSet(v, VH_HANDLING_TURN_CAP, 0.5f);
+        const bool written = m[0] == 6260.f && fabsf(m[4] * 6260.f - 1.f) < 1e-4f && m[7] == 0.5f;
+        m[0] = 1564.6f, m[7] = 6.28319f;  // the game puts back its mass (not the inverse) and its turn cap
+        handlingTick();
+        const bool heldAgain = m[0] == 6260.f && fabsf(m[4] * 6260.f - 1.f) < 1e-4f && m[7] == 0.5f;
+        alive = false;  // the car deleted: DOES_ENTITY_EXIST false, its handle leads nowhere
+        stock();
+        handlingTick();
+        handlingTick();
+        const bool letGo = m[0] == 1565.f && m[7] == 6.28319f;
+        alive = true;  // the slot in use again (the fake handle answers again): the hold is gone for good
+        handlingTick();
+        const bool staysGone = m[0] == 1565.f && m[7] == 6.28319f;
+        expect(set && capSet && written && heldAgain && letGo && staysGone,
+               "W21: a held mass and turn cap are written again when the game puts back its own (the mass without its "
+               "inverse), and let go for good once the car is gone, so nothing is written through its old component");
+        handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
+    }
     {  // B21: ViceHook.log's writer thread: lines come out in order and soon, and handing one over doesn't wait for the disk
         const std::wstring path = scratch(L"logwriter.log");
         FILE* f = _wfsopen(path.c_str(), L"w", _SH_DENYNO);
@@ -1498,6 +1540,19 @@ int wmain(int argc, wchar_t** argv) {
                    !gameFieldSet(Entity{1, 0}, "ped.knock_off_vehicle", 1) &&
                    gameFieldInfo("vehicle.nothing", why, sizeof(why)) == -1 && gameFieldInfo(nullptr, nullptr, 0) == -1,
                "game fields on a stand-in: unavailable with the reason, get and set FALSE, an unknown name -1");
+    }
+    {   // W28: paintNearest needs no game: the table is ViceHook's own
+        uint32_t part = 0, colour = 0;
+        float dist = -1.f;
+        const bool exact = paintNearest(1, 0xB31B37, &part, &colour, &dist) && part == 0xC2526BAEu && colour == 0xB31B37u && dist < 0.01f;
+        uint32_t gp = 0, gc = 0;
+        float gd = -1.f;
+        const bool green = paintNearest(1, 0x00FF00, &gp, &gc, &gd) && ((gc >> 8) & 255) > ((gc >> 16) & 255) + 40 && ((gc >> 8) & 255) > (gc & 255) + 40 && gd > 1.f;
+        uint32_t keep = 77;
+        float keepD = 5.f;
+        const bool slots = !paintNearest(0, 0, &keep, nullptr, &keepD) && !paintNearest(6, 0, &keep, nullptr, &keepD) && keep == 77 && keepD == 5.f && paintNearest(5, 0x808080, nullptr, nullptr, nullptr);
+        printf("  paintNearest: Pink in Paint 1 -> part %08X colour %06X distance %.3f; pure green -> %06X at %.1f\n", part, colour, dist, gc, gd);
+        expect(exact && green && slots, "paintNearest with no game: Pink is found exactly, green gets a green one with a distance, slots 0 and 6 are refused");
     }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;

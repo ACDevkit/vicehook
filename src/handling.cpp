@@ -16,7 +16,9 @@
 // to match first (their product 1), else the mass is "unavailable" for that car. A set mass is written again each frame.
 // The speed cap (VH_HANDLING_SPEED_CAP) is in the same physics, +0x244: 150 m/s on every car read so far; held at 8 on
 // one banshee it drove at 8.00 m/s at most against the other's 14.8 (w21dbg-67fe8e4). It's read only where the mass
-// reads right, and it's held each frame the same way.
+// reads right, and it's held each frame the same way. So is the turn cap (VH_HANDLING_TURN_CAP), +0x248: 2 pi rad/s
+// on a banshee; at 0.5 the player at 12 m/s with the stick full left turned it 26 and 30 degrees in 1 s, the other
+// 82 and 75 (w21dbg-e90a0c3).
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -116,6 +118,13 @@ bool ready() {
     }
     return g_state > 0;
 }
+bool (*g_aliveForTest)(uint64_t, uint64_t);  // selftest: stands in for DOES_ENTITY_EXIST
+bool carExists(Vehicle v) {
+    if (g_aliveForTest) return g_aliveForTest(v.a, v.b);
+    nativeInit(0xD1F0E9882BD42914ull);  // DOES_ENTITY_EXIST
+    nativePush64(v.a), nativePush64(v.b);
+    return (nativeCall()[0] & 0xFF) != 0;
+}
 uint8_t* componentOf(Vehicle v) {
     uint8_t* obj = reinterpret_cast<LookupFn>(g_c.lookup)(&v);
     if (!obj) return nullptr;
@@ -128,16 +137,18 @@ int offsetOf(uint32_t field) {
     return -1;
 }
 uint8_t** dataOf(uint8_t* comp) { return reinterpret_cast<uint8_t**>(comp + g_c.data); }
-bool isPhysics(uint32_t field) { return field == VH_HANDLING_MASS || field == VH_HANDLING_SPEED_CAP; }
-// A value in the car's physics (the mass, the speed cap), or null when the pointers, the mass and its inverse, or the
-// value don't look right.
-float* physicsOf(uint8_t* comp, uint32_t field) {
+bool isPhysics(uint32_t field) { return field == VH_HANDLING_MASS || field == VH_HANDLING_SPEED_CAP || field == VH_HANDLING_TURN_CAP; }
+// A value in the car's physics (the mass, the speed cap, the turn cap), or null when the pointers, the mass and its inverse, or the
+// value don't look right. PAIR: the mass and its inverse must match. Asked once, before the first write; a held value
+// is written again without it, as the game can put back its own mass without its inverse in between (seen in game
+// 2026-12-20, w21-ab9cc82: the hold was dropped and the car went back to 1564.6 kg).
+float* physicsOf(uint8_t* comp, uint32_t field, bool pair = true) {
     uint8_t* a = comp ? *reinterpret_cast<uint8_t**>(comp + 0x8) : nullptr;
     uint8_t* b = a ? *reinterpret_cast<uint8_t**>(a + 0x38) : nullptr;
     float* m = b ? reinterpret_cast<float*>(b + 0x22C) : nullptr;
-    if (!m || !(m[0] > 1.f && m[0] < 1e6f) || fabsf(m[0] * m[4] - 1.f) >= 0.01f) return nullptr;
+    if (!m || !(m[0] > 1.f && m[0] < 1e6f) || !(m[4] > 0.f && m[4] < 1.f) || (pair && fabsf(m[0] * m[4] - 1.f) >= 0.01f)) return nullptr;
     if (field == VH_HANDLING_MASS) return m;
-    float* cap = reinterpret_cast<float*>(b + 0x244);
+    float* cap = reinterpret_cast<float*>(b + (field == VH_HANDLING_TURN_CAP ? 0x248 : 0x244));
     return *cap > 0.f && *cap < 1e4f ? cap : nullptr;
 }
 bool physicsOk(uint32_t field, float v) { return field == VH_HANDLING_MASS ? v > 1.f && v < 1e6f : v > 0.f && v < 1e4f; }
@@ -164,7 +175,7 @@ VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
 
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
     if (isPhysics(field)) {
-        const char* what = field == VH_HANDLING_MASS ? "a mass" : "a speed cap";
+        const char* what = field == VH_HANDLING_MASS ? "a mass" : field == VH_HANDLING_SPEED_CAP ? "a speed cap" : "a turn cap";
         if (!physicsOk(field, value)) return vhLog("vehicleHandlingSet: %s of %g is refused", what, value), FALSE;
         if (!onScriptThread() || !ready()) return FALSE;
         uint8_t* comp = componentOf(vehicle);
@@ -206,7 +217,7 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
     for (auto it = g_held.begin(); it != g_held.end();) {
         if (only && it->first.first != only) { ++it; continue; }
         if (componentOf(it->second.car) == it->first.first)  // the car still there
-            if (float* p = physicsOf(it->first.first, it->first.second)) writePhysics(p, it->first.second, it->second.stock);
+            if (float* p = physicsOf(it->first.first, it->first.second, false)) writePhysics(p, it->first.second, it->second.stock);
         it = g_held.erase(it);
     }
     for (auto it = g_copies.begin(); it != g_copies.end();) {
@@ -217,7 +228,14 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
     }
 }
 
-void handlingDrop() { vehicleHandlingReset(Vehicle{}); }  // a reload: every vehicle back on its model's
+void handlingDrop() { vehicleHandlingReset(Vehicle{}); }
+
+void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t objId, uint32_t data, bool (*alive)(uint64_t, uint64_t)) {
+    g_c.lookup = lookup, g_c.has = has, g_c.comp = comp, g_c.objId = objId, g_c.data = data;
+    g_state = lookup ? 1 : 0, g_aliveForTest = alive;
+    std::lock_guard<std::mutex> g(g_lock);
+    g_held.clear();
+}  // a reload: every vehicle back on its model's
 
 // Each frame on the game's thread: a set mass or speed cap written again where the game put its own back. A car that's
 // gone (its handle no longer leads to the same component, or the value no longer reads) is dropped.
@@ -225,8 +243,16 @@ void handlingTick() {
     std::lock_guard<std::mutex> g(g_lock);
     if (g_held.empty()) return;
     for (auto it = g_held.begin(); it != g_held.end();) {
-        float* p = componentOf(it->second.car) == it->first.first ? physicsOf(it->first.first, it->first.second) : nullptr;
-        if (!p) { it = g_held.erase(it); continue; }
+        // the car must still exist and its handle lead to the same component before anything is read through it; the
+        // physics pointer is read again from the component each frame, never kept
+        const bool same = carExists(it->second.car) && componentOf(it->second.car) == it->first.first;
+        float* p = same ? physicsOf(it->first.first, it->first.second, false) : nullptr;
+        if (!p) {
+            vhLog("vehicle handling: a held value (field 0x%08X) let go: %s", it->first.second,
+                  same ? "the car's physics no longer reads right" : "the car is gone or has another component");
+            it = g_held.erase(it);
+            continue;
+        }
         if (p[0] != it->second.value) writePhysics(p, it->first.second, it->second.value);
         ++it;
     }

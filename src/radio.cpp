@@ -31,8 +31,10 @@ struct Station {
 std::mutex g_lock;  // the list; the game's structures are touched on the script thread only
 std::vector<Station> g_stations;
 uint8_t* g_list;  // our copy of the wheel's list, room kListRoom (the game's own has no room)
-struct Tuned { uint8_t* radio; uint32_t count; uint8_t* data; } g_tuned;
-alignas(16) uint8_t g_request[0x20];
+// The car radio's own first request, retuned in place: its station pointer swapped for ours and given back by untune.
+// (A request of our own put in its list made the game hit a breakpoint when the car's menu switched the radio, with any
+// station in it: B13, homePC b13c and three runs on this PC, 2026-12-19.)
+struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; } g_tuned;
 int g_sound;
 size_t g_track;
 uint32_t g_hearing;
@@ -91,14 +93,17 @@ std::vector<std::wstring> tracksIn(const wchar_t* folder) {
 void untune() {
     if (!g_tuned.radio) return;
     uint8_t* r = g_tuned.radio;
-    if (*reinterpret_cast<uint8_t**>(r + 0x298) == g_request)  // still ours: the game's own list back
-        *reinterpret_cast<uint8_t**>(r + 0x298) = g_tuned.data, *reinterpret_cast<uint32_t*>(r + 0x294) = g_tuned.count;
+    uint8_t* data = nullptr;
+    uint8_t* station = nullptr;
+    // only while that request is still there and still ours: the game may have rebuilt its list since
+    if (memRead(r + 0x298, &data, 8) && data == g_tuned.request && memRead(data, &station, 8) && station == g_tuned.object)
+        memcpy(data, &g_tuned.was, 8);
     g_tuned = {};
 }
 bool removeLocked(uint8_t* mgr, uint32_t hash) {
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == hash; });
     if (it == g_stations.end()) return false;
-    if (g_tuned.radio && *reinterpret_cast<uint8_t**>(g_request) == it->object) untune();
+    if (g_tuned.radio && g_tuned.object == it->object) untune();
     if (g_hearing == hash && g_sound) audioStop(g_sound), g_sound = 0, g_hearing = 0;
     uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);
     int32_t& n = *reinterpret_cast<int32_t*>(mgr + 0x840);
@@ -205,11 +210,15 @@ VH_API BOOL radioStationTune(uint32_t station) {
     uint8_t* object = objectOf(mgr, station);
     uint8_t* radio = radioOf(mgr);
     if (!object || !radio) return vhLog("radioStationTune: %s", object ? "no radio playing for the player" : "no such station"), FALSE;
-    memcpy(g_request, radio + 0x1D0, 0x18);
-    memcpy(g_request, &object, 8);
-    g_tuned = {radio, *reinterpret_cast<uint32_t*>(radio + 0x294), *reinterpret_cast<uint8_t**>(radio + 0x298)};
-    *reinterpret_cast<uint8_t**>(radio + 0x298) = g_request;
-    *reinterpret_cast<uint32_t*>(radio + 0x294) = 1;
+    // A car's radio takes the first request of its list (+0x294 count, +0x298 data, 0x18 bytes each, the station
+    // pointer first): its own one, retuned in place
+    uint32_t count = 0;
+    uint8_t* data = nullptr;
+    uint8_t* was = nullptr;
+    if (!memRead(radio + 0x294, &count, 4) || !memRead(radio + 0x298, &data, 8) || !count || !data || !memRead(data, &was, 8))
+        return vhLog("radioStationTune: the car's radio has no request of its own to retune"), FALSE;
+    memcpy(data, &object, 8);
+    g_tuned = {radio, data, was, object};
     return TRUE;
 }
 
@@ -221,14 +230,29 @@ VH_API uint32_t radioStationNow() {
     return radio && memRead(radio + 0x1C0, &cur, 8) ? hashOf(cur) : 0;
 }
 
-// Each frame, on the script thread: while the player's radio is on one of ours, its files play one after another
+// Whether the player's radio is switched on. Its station at +0x1C0 stays the selected one when it's off; the u32 at
+// +0x200 is 1 while it's on and 2 while it's off (B13: read before and after the car menu's TURN ON / TURN OFF, live
+// larp 2026-12-19). shortcut: one on-off-on sequence seen; anything but 1 is taken as off.
+bool radioOn() {
+    uint8_t* mgr = manager();
+    uint8_t* radio = mgr && pattern(P_RADIO_EMITTER).at ? radioOf(mgr) : nullptr;
+    uint32_t state = 0;
+    return radio && memRead(radio + 0x200, &state, 4) && state == 1;
+}
+
+// Each frame, on the script thread: while the player's radio is on and on one of ours, its files play one after another
 void radioTick() {
     if (g_stations.empty() && !g_sound) return;
-    const uint32_t now = radioStationNow();
+    const bool on = radioOn();
+    const uint32_t now = on ? radioStationNow() : 0;
     std::lock_guard<std::mutex> lock(g_lock);
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == now; });
     if (it == g_stations.end() || it->tracks.empty()) {
-        if (g_sound) audioStop(g_sound), g_sound = 0, g_hearing = 0;
+        if (g_sound) {
+            audioStop(g_sound), g_sound = 0;
+            vhLog("radio: 0x%08X stops (%s)", g_hearing, on ? "another station" : "the radio is off");
+            g_hearing = 0;
+        }
         return;
     }
     if (g_hearing != now) g_track = 0, g_hearing = now, g_sound ? (audioStop(g_sound), g_sound = 0) : 0;

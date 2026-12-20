@@ -315,6 +315,10 @@ extern "C" {
     pub fn addVehiclePart(vehicle: Entity, part: u32) -> BOOL;
     /// Since ViceHook 0.9.0.
     pub fn removeVehiclePart(vehicle: Entity, part: u32) -> BOOL;
+    /// Since ViceHook 0.27.0.
+    pub fn paintNearest(slot: i32, rgb: u32, part: *mut u32, colour: *mut u32, distance: *mut f32) -> BOOL;
+    /// Since ViceHook 0.27.0.
+    pub fn vehiclePaintNearest(vehicle: Entity, slot: i32, rgb: u32, part: *mut u32, colour: *mut u32, distance: *mut f32) -> BOOL;
     /// Since ViceHook 0.5.0.
     pub fn addStoryCash() -> BOOL;
     /// Since ViceHook 0.6.0.
@@ -375,6 +379,8 @@ extern "C" {
     pub fn phoneAppShown(id: u32) -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneHomeApps(out: *mut u32, cap: i32) -> i32;
+    /// Since ViceHook 0.27.0.
+    pub fn phoneHomeStatus(ids: *mut u32, flags: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneFocusedApp() -> u32;
     /// Since ViceHook 0.24.0.

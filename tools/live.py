@@ -82,6 +82,8 @@ ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
 ASK_PAUSEMAP = re.compile(r"selftest: pausemappic (\S+)\s*$")
+# ViceHook's line when the game gets covered: 0.26.0's wording and the one after it
+COVERED = re.compile(r"pads wait until it's in view|own pad waits until the game is in view")
 ASK_LEGEND = re.compile(r"selftest: legendpic (\S+)(?: tab=(\d+)| (walk))?\s*$")
 ASK_FIXTURE = re.compile(r"selftest: fixture (\S+)(?: (\S+))?\s*$")
 # Named places for fixtures: x, y, z of the ground. penthouse is where the test save starts (on a stool); keys is the
@@ -698,8 +700,8 @@ def take_picture(kind, png, mods, pid, pipe):
 def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
              specs=SPECS):
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
-    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, RELOAD FAILED or PADS HELD), passes, fails, lines, asks,
-    seconds, out, view."""
+    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds,
+    out, view."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
     shots = os.path.join(out, "shots")
@@ -718,24 +720,23 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
     with open(word, "w") as f:
         f.write(part)
     try:
-        # Whether pads reach the game, said at each part's start. Held (another program covers the game, or it's
-        # minimized): the part fails now with what is in the way, not after its pad presses time out. A ViceHook
-        # older than the view line answers with an error: only said.
+        # Whether a player's pad reaches the game, said at each part's start (and if it changes during the part). Only
+        # said: the pad presses of this script reach the game whatever covers it (2026-12-19: a terminal in front of the
+        # game failed a whole release pass when this was a fail). A ViceHook older than the view line: "not known".
         m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
         res["view"] = m.group(1) if m else ""
         say("part %s: %s" % (part, res["view"] or "view: not known (a ViceHook without the view line)"))
-        if res["view"].startswith("view: held"):
-            res["verdict"] = "PADS HELD"
-            res["asks"].append(res["view"])
-            return res
+        # Slot 0 a connected pad before the part's first press: larp polls an empty slot only now and then, so a part's
+        # first short press could go unread (b13b-24d6187, 2026-12-19: the first A read 0 times, the next 15 times)
+        pipe_send("pad CONNECT", name=pipe)
         ans = pipe_send("reload", name=pipe)
         if '"ok":true' not in ans:
             res["verdict"] = "RELOAD FAILED"
             res["asks"].append("reload -> " + ans)
             return res
-        loaded = done = ended = held = False
+        loaded = done = ended = False
         log = open(os.path.join(out, "log.txt"), "w", encoding="utf-8")
-        while not done and not ended and not held and time.time() - t0 < minutes * 60:
+        while not done and not ended and time.time() - t0 < minutes * 60:
             time.sleep(0.1)
             if not alive(pid):
                 ended = True  # the lines it wrote last are still read below
@@ -745,13 +746,13 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                     loaded = True
                 if not loaded:  # the last part's unload handler check comes before the reload
                     continue
-                if "pads wait until it's in view" in line:  # covered during the part: what by, and the part ends
+                if "the layer read XInput slot 0 0 times and SDL buttons 0 times" in line:  # a press the game never read
+                    res["unread"] = res.get("unread", 0) + 1
+                if COVERED.search(line):  # covered during the part: what by, said and kept
                     m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
                     res["view"] = m.group(1) if m else "view: held"
                     res["asks"].append("during the part: " + res["view"])
                     say("part %s: during the part: %s" % (part, res["view"]))
-                    held = True
-                    break
                 if "selftest" in line:
                     res["lines"].append(line)
                 m = ASK_PICTURE.search(line)
@@ -872,7 +873,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 f.write("\n".join(shot + [""]))
         res["passes"] = sum(1 for l in res["lines"] if CHECK.search(l) and "PASS" in CHECK.search(l).group(0))
         res["fails"] = sum(1 for l in res["lines"] if CHECK.search(l) and "FAIL" in CHECK.search(l).group(0))
-        res["verdict"] = ("PADS HELD" if held else "GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
+        res["verdict"] = ("GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
                           "FAIL" if res["fails"] else "PASS")
         res["ended"] = ended
         return res
@@ -897,8 +898,19 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
 
 
 def summary(res, part):
-    return "live: %s part %s: %d PASS, %d FAIL, %d asks answered; %.1f s from reload to done; results %s" % (
-        res["verdict"], part, res["passes"], res["fails"], len(res["asks"]), res["seconds"], res["out"])
+    """The part's one line. When it didn't pass, the likely causes ViceHook logged: pad presses the layer never read
+    (larp polls an empty pad slot only now and then: a ViceHook older than pad CONNECT, 2026-12-17), and the game
+    covered during the part (a player's pad waits then; the script's own presses don't)."""
+    why = []
+    if res["verdict"] != "PASS":
+        if res.get("unread"):
+            why.append("%d pad press%s the game never read" % (res["unread"], "" if res["unread"] == 1 else "es"))
+        covered = [a[len("during the part: "):] for a in res["asks"] if a.startswith("during the part: ")]
+        if covered:
+            why.append("covered during the part (%s)" % covered[-1])
+    return "live: %s part %s: %d PASS, %d FAIL, %d asks answered; %.1f s from reload to done; results %s%s" % (
+        res["verdict"], part, res["passes"], res["fails"], len(res["asks"]), res["seconds"], res["out"],
+        "; likely: " + ", ".join(why) if why else "")
 
 
 # ---- the stand-in for the game, for selftest
@@ -1050,7 +1062,7 @@ def selftest():
         expect("only the part's own checks count, and its picture's", res["passes"] == 3 and res["fails"] == 0,
                summary(res, "box"))
         expect("the pipe got reload, overlayshot, the key and the asked line",
-               game.got == ["reload", "overlayshot", "key F4", "GET_ENTITY_COORDS me false"], repr(game.got))
+               game.got == ["pad CONNECT", "reload", "overlayshot", "key F4", "GET_ENTITY_COORDS me false"], repr(game.got))
         expect("the overlay picture is in the results", os.path.exists(os.path.join(tmp, "r1", "shots", "box.png")))
         with open(os.path.join(mods, "shots", "coords.txt")) as f:
             expect("the pipe ask's answer is written for the part", "$1 = (100.00, -200.00, 10.00)" in f.read())
@@ -1070,7 +1082,7 @@ def selftest():
         game.got = []
         res = run_part(mods, "idle", plugin="MyTest", out=os.path.join(tmp, "r7b"), minutes=0.2, pipe=name, specs="")
         expect("picture: a pad press before a frame picture (the idle camera), none before an overlay one",
-               game.got == ["reload", "pad LB 100", "frameshot"], repr(game.got))
+               game.got == ["pad CONNECT", "reload", "pad LB 100", "frameshot"], repr(game.got))
 
         # fixedpic: one camera for before and after, a pad press before each, the camera gone at the end
         FixedCamera.FIRST_WAIT = 0
@@ -1078,7 +1090,7 @@ def selftest():
                        ("fixedpic", "cam-after overlay 0"), "selftest: done (part): 1 PASS (0 accepted), 0 FAIL"]
         game.got = []
         res = run_part(mods, "cam", plugin="MyTest", out=os.path.join(tmp, "r8"), minutes=0.5, pipe=name, specs=specs)
-        want = ["reload", "pad CONNECT", "GET_ENTITY_COORDS me false", "GET_ENTITY_FORWARD_VECTOR me",
+        want = ["pad CONNECT", "reload", "pad CONNECT", "GET_ENTITY_COORDS me false", "GET_ENTITY_FORWARD_VECTOR me",
                 'CREATE_CAMERA_WITH_PARAMS "DEFAULT_SCRIPTED_CAMERA" 100.00 -203.00 18.20 0 0 0 50 true 2',
                 "POINT_CAM_AT_COORD 77 100.00 -200.00 10.00", "RENDER_SCRIPT_CAMS true false 0 true false 0",
                 "pad LB 100", "overlayshot", "pad LB 100", "overlayshot",
@@ -1248,11 +1260,11 @@ def selftest():
         child.wait()
 
         game.view, game.got = "view: held: WindowsTerminal.exe covers the game (pads wait until it's in view)", []
-        t1 = time.time()
+        game.script = ["selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
         res = run_part(mods, "held", plugin="MyTest", out=os.path.join(tmp, "r11"), minutes=0.5, pipe=name)
-        expect("pads held: the part fails at once with what covers the game, and no reload is sent",
-               res["verdict"] == "PADS HELD" and "WindowsTerminal.exe" in res["view"] and "reload" not in game.got and
-               time.time() - t1 < 5, summary(res, "held") + "; " + res["view"])
+        expect("covered at the start: said with what covers the game, and the part runs as usual",
+               res["verdict"] == "PASS" and "WindowsTerminal.exe" in res["view"] and "reload" in game.got,
+               summary(res, "held") + "; " + res["view"])
         game.view = "view: the game is in front (pads reach it)"
         game.script = ["focus: another program covers the game or it's minimized: pads wait until it's in view",
                        "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
@@ -1260,10 +1272,20 @@ def selftest():
         game.view = ["view: the game is in front (pads reach it)",
                      "view: held: Teams.exe covers the game (pads wait until it's in view)"]
         res = run_part(mods, "midway", plugin="MyTest", out=os.path.join(tmp, "r12"), minutes=0.5, pipe=name)
-        expect("pads held during a part: it fails there with what covers the game",
-               res["verdict"] == "PADS HELD" and any("during the part: view: held: Teams.exe" in a for a in res["asks"]),
+        expect("ViceHook's covered line is known in both wordings (0.26.0's and the one after)",
+               all(COVERED.search(t) for t in ("focus: another program covers the game or it's minimized: pads wait until it's in view",
+                                                "focus: another program covers the game or it's minimized: a player's own pad waits until "
+                                                "the game is in view; pipe presses still pass")), "")
+        expect("covered during a part: said with what covers the game, and the part still ends on its done line",
+               res["verdict"] == "PASS" and any("during the part: view: held: Teams.exe" in a for a in res["asks"]),
                summary(res, "midway") + "; " + "; ".join(res["asks"]))
         game.view = "view: the game is in front (pads reach it)"
+        game.script = ["pad press over: the layer read XInput slot 0 0 times and SDL buttons 0 times while it was down",
+                       "selftest FAIL [strict]: the pause menu opened", "selftest: done (part): 0 PASS (0 accepted), 1 FAIL"]
+        res = run_part(mods, "unread", plugin="MyTest", out=os.path.join(tmp, "r13"), minutes=0.5, pipe=name)
+        expect("a failed part names pad presses the game never read as the likely cause",
+               res["verdict"] == "FAIL" and "likely: 1 pad press the game never read" in summary(res, "unread"),
+               summary(res, "unread"))
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
         game.stop = True

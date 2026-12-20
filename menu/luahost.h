@@ -189,6 +189,10 @@ struct Game {
     // drawn already), -1 not in this ViceHook. Script thread.
     virtual int plateGet(Entity, std::string*) { return -1; }
     virtual int plateSet(Entity, const std::string&) { return -1; }
+    // W28: paintNearest (APPLY false, a lookup) and vehiclePaintNearest (APPLY true, on VEHICLE) for SLOT 1 to 5 and RGB 0xRRGGBB: 1 found (and
+    // put on the car), 0 refused (the part would not go on), -1 not in this ViceHook.
+    struct PaintPick { uint32_t part = 0, colour = 0; float distance = 0; };
+    virtual int paintNearest(bool, Entity, int, uint32_t, PaintPick*) { return -1; }
     // W19: thumbGet (KIND "vehicle" or "weapon", KEY as catalogGet gives it, SIZE 16 to 1024): a texture id for drawImage (0
     // is one), -2 while it is made, -1 failed (*WHY is thumbGetError's text), -3 not in this ViceHook. The range is the export's to check.
     virtual int thumb(const std::string&, const std::string&, int, std::string*) { return -3; }
@@ -200,6 +204,9 @@ struct Game {
     virtual int phoneHome(std::vector<uint32_t>*) { return -1; }
     // The app that has focus on the phone's home screen into ID (1), none seen (0), not in this ViceHook (-1).
     virtual int phoneFocused(uint32_t*) { return -1; }
+    // The game's tiles on the phone's home screen and their flags words (bit 0 is the badge), the same count and order, copied in one
+    // pass: 1, none seen yet (0), not in this ViceHook (-1).
+    virtual int phoneStatus(std::vector<uint32_t>*, std::vector<uint32_t>*) { return -1; }
     // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
     // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
     // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).

@@ -1,0 +1,2 @@
+{"kind": "window", "regions": [
+  {"name": "the bonnet changed from the green one", "box": [0.55, 0.40, 0.08, 0.15], "expect": "differs", "from": "pn-green", "min": 0.3}]}

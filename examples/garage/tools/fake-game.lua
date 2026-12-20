@@ -420,6 +420,22 @@ local function api()
     return out
   end
   function vh.phone.selected_app() return fake.phone_focus end
+  -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
+  function vh.phone.home_status()
+    local out = {}
+    for i, id in ipairs(fake.phone_home or {}) do out[i] = {id = id, badge = (fake.phone_badges or {})[id] == true} end
+    return out
+  end
+  function vh.phone.wallpaper_set(dictionary, texture)
+    if type(dictionary) ~= "string" or type(texture) ~= "string" then fail("vh.phone.wallpaper_set: a dictionary and a texture name") end
+    fake.phone_wallpaper = {dictionary, texture}
+    return true
+  end
+  function vh.phone.wallpaper_restore()
+    if not fake.phone_wallpaper then return false end
+    fake.phone_wallpaper = nil
+    return true
+  end
   function vh.draw.layer(layer, dx, dy)
     if math.type(layer) ~= "integer" then fail("layer: a number from vh.layer_begin") end
     nums("layer", dx or 0, dy or 0)
@@ -1086,6 +1102,36 @@ local function api()
     v.plate = text .. (" "):rep(8 - #text)
     return true
   end
+  -- vh.paint_nearest and vh.vehicle_paint_nearest: the stand-in has a few colours in each slot (fake.paints, {part, rgb} pairs; the
+  -- game's has 250 in slots 1 to 3) and picks the nearest by plain RGB distance; a car it is put on keeps it in v.paint[slot]
+  fake.paints = fake.paints or {{0xC2526BAE, 0xB31B37}, {0x1E999670, 0xC8C8C8}, {0x05F909B9, 0xBFBA17}, {0xB0682DDC, 0x00008B}, {0x61474F9A, 0x93C572}}
+  local function rgbOf(c)
+    if type(c) == "string" then c = tonumber((c:gsub("^#", "")), 16) end
+    if math.type(c) ~= "integer" or c < 0 or c > 0xFFFFFF then fail("a colour is 0xRRGGBB or \"#rrggbb\"") end
+    return c
+  end
+  local function nearestPaint(slot, rgb)
+    if math.type(slot) ~= "integer" then fail("the slot is a whole number") end
+    rgb = rgbOf(rgb)
+    if slot < 1 or slot > 5 then return nil, "slot is 1 to 5 (Paint 1 to Paint 5)" end
+    local best, bestd
+    for _, p in ipairs(fake.paints) do
+      local dr, dg, db = (p[2] >> 16) - (rgb >> 16), ((p[2] >> 8) & 255) - ((rgb >> 8) & 255), (p[2] & 255) - (rgb & 255)
+      local d = math.sqrt(dr * dr + dg * dg + db * db)
+      if not bestd or d < bestd then best, bestd = p, d end
+    end
+    return best[1], best[2], bestd
+  end
+  function vh.paint_nearest(slot, rgb) return nearestPaint(slot, rgb) end
+  function vh.vehicle_paint_nearest(v, slot, rgb)
+    if not isEntity(v) then fail("vh.vehicle_paint_nearest takes a vehicle") end
+    local part, colour, dist = nearestPaint(slot, rgb)
+    if not part then return nil, colour end
+    if v.kind ~= "vehicle" or v.deleted then return nil, "the game would not put that part on this vehicle" end
+    v.paint = v.paint or {}
+    v.paint[slot] = part
+    return part, colour, dist
+  end
   -- fake.items[item hash] = count: the player's inventory; fake.awards[award hash] = {item hashes}: what each award gives
   local function itemKey(k) return math.type(k) == "integer" and k or vh.joaat(k) end
   function vh.item_count(ped, item)
@@ -1500,6 +1546,7 @@ function fake.restart(noLoad)
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
+  fake.phone_badges, fake.phone_wallpaper = nil, nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

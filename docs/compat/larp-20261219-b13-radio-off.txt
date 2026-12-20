@@ -1,0 +1,23 @@
+larp, 2026-12-19, homePC job b13d-bd20ea8 (branch b13-onoff bd20ea841af548bc19ecef9f7e0dee2cf9bb60a0): one boot, parts radiooff and radiotune2. Row B13: radioStationTune retunes the car radio's own request in place (a request of ViceHook's own in its list made the game hit a breakpoint when the car's menu switched the radio), and a mod station plays only while the radio is on (the radio object's +0x200 is 1).
+Result: 5 PASS 0 FAIL; no crash, no device loss.
+
+== live-20261219-212630-radiooff
+[21:26:30.812] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[21:26:33.913] radioStationAdd: radio_vicehook_test (0x5CF9AF69) "ViceHook Test FM", 3 tracks
+[21:26:43.850] selftest PASS [strict]: B13: the player sits in a car outdoors (in a car 1 at -11 -932 189)
+[21:26:48.849] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\1 low.wav plays on 0x5CF9AF69
+[21:26:52.887] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\2 mid.wav plays on 0x5CF9AF69
+[21:26:53.221] selftest PASS [strict]: B13: with the radio on, ViceHook plays our station's files (tune 1; the radio on ours 0x5CF9AF69; ViceHook's 'plays on' lines 2 (before the menu 0))
+[21:26:54.906] radio: 0x5CF9AF69 stops (the radio is off)
+[21:27:03.335] selftest PASS [strict]: B13: switched off from the car's menu, our station stops and plays no more ('stops (the radio is off)' lines 1 (was 0); 'plays on' lines 2, then 2 5 s later; the selected station 0x5CF9AF69)
+[21:27:03.335] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.26.0 dev bd20ea8; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== live-20261219-212704-radiotune2
+[21:27:04.376] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -10.1 -932.8 187.4)
+[21:27:07.386] radioStationAdd: radio_vicehook_test (0x5CF9AF69) "ViceHook Test FM", 3 tracks
+[21:27:17.047] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\1 low.wav plays on 0x5CF9AF69
+[21:27:20.318] radio: 0x5CF9AF69 stops (another station)
+[21:27:23.512] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\1 low.wav plays on 0x5CF9AF69
+[21:27:26.595] radio: 0x5CF9AF69 stops (another station)
+[21:27:29.537] selftest PASS [strict]: B13: three tunes in a row land, and 0 gives the car its own station back (own 0x5869FB39, requests 1; tunes 1 1 1 -> 0x5CF9AF69 0x52D5C2C4 0x5CF9AF69; 0 -> 1, then 0x5869FB39)
+[21:27:45.184] selftest PASS [strict]: B13: the radio switched off and on from the car's menu around a tune: no crash (requests 2; tune while off 1 -> 0x5CF9AF69; on again 0x5869FB39; 0 -> 1, then 0x5869FB39; no crash)
+[21:27:45.184] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.26.0 dev bd20ea8; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

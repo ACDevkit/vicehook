@@ -127,14 +127,14 @@ param(
     [switch]$GetVicerpf,
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
-    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.7.0/vicerpf-v0.7.0-windows-x64.zip',
+    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.8.0/vicerpf-v0.8.0-windows-x64.zip',
     [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.2/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
-# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader, the release vicerpf 0.7.0 names (0.2.2).
-$vicerpfPin = @{ Version = '0.7.0'; Sha256 = 'a56d63d6cc338bd21b27bb1e0a93f15dcae5ba328cd3e5494e517cc2a7de9f96' }
+# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader, the release vicerpf 0.8.0 names (0.2.2).
+$vicerpfPin = @{ Version = '0.8.0'; Sha256 = '01832a8eaa9ac4c40dca39d818ddb1c5ecaaa3ff6e1aca72c7783b735d853a5e' }
 $loaderPin = @{ Version = '0.2.2'; Sha256 = '2726fcc232bed54659b34a2b39702d8ca5a6cbfeb3ddfaee63c2ecf7b0229473' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
@@ -206,6 +206,8 @@ $official = @{
     '4b735d3e5d8354b87d520e6448312b0b60c6958cbf4910633edf47623162ff80' = 'ViceMenu.asi 0.24.0'
     '522cc3fda58973da3fcd277a20b66008f09cb92fcc9fe3f63b3e99c3539626e7' = 'ViceHook.dll 0.25.0'
     'ba003d9bc6fa8ddcfabb3df7a0f1f509da91b28916cec577c45687faf4d877e2' = 'ViceMenu.asi 0.25.0'
+    '7fa334ed8c5074491f20e02967de9ca5b97489c12d2c0473b1195c2a40698596' = 'ViceHook.dll 0.26.0'
+    '797ef733bedb4e4574fe4882c2a0f8b90517c31849cd9aaf9803ff854102a250' = 'ViceMenu.asi 0.26.0'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it

@@ -278,6 +278,19 @@ vh.on("vhlua.start", function()
           tostring(first), tostring(drawn), tostring(second), tostring(after)))
       pcall(vh.native, "ENTITY::DELETE_ENTITY", car)
     end
+    -- W28 from Lua: the nearest colour of Paint 1 to Pink (#b31b37) is Pink itself, found exactly, and on a banshee it goes on
+    do
+      local what2 = "lua: vh.paint_nearest finds a game colour exactly, and vh.vehicle_paint_nearest puts the part on a car"
+      local part, colour, dist = vh.paint_nearest(1, "#b31b37")
+      local badSlot, badWhy = vh.paint_nearest(0, 0)
+      local paintCar = vh.spawn_vehicle(0x4892BE1F9E76DE37, ahead, 0)
+      local ap, ac, ad
+      if paintCar then ap, ac, ad = vh.vehicle_paint_nearest(paintCar, 1, 0x00B020) end
+      report(what2, part == 0xC2526BAE and colour == 0xB31B37 and dist < 0.01 and badSlot == nil and ap ~= nil and ac ~= nil and ad ~= nil and ad > 0,
+        string.format("Pink: part %s colour %s distance %s; slot 0: %s %s; green on a car: part %s colour %s distance %s", tostring(part),
+          tostring(colour), tostring(dist), tostring(badSlot), tostring(badWhy), tostring(ap), tostring(ac), tostring(ad)))
+      if paintCar then pcall(vh.native, "ENTITY::DELETE_ENTITY", paintCar) end
+    end
     -- W19 from Lua, as W19's own part: vh.thumb makes the banshee's picture from the game's files (the first call starts it: nil and
     -- "pending", or the picture at once from the cache), then a texture (0 is one); a kind it doesn't take is nil and a reason
     local firstTex, firstWhy = vh.thumb("vehicle", "4892be1f9e76de37", 256)
@@ -320,6 +333,15 @@ vh.on("vhlua.start", function()
       type(home) == "table" and #home == 0 and picked == nil and pickedWhy == nil,
       string.format("home_apps %s (%s tiles) %s; selected_app %s %s", type(home), type(home) == "table" and tostring(#home) or "-", tostring(homeWhy),
         tostring(picked), tostring(pickedWhy)))
+    -- B14 from Lua, the badges and the wallpaper: home_status is a list before the phone has been opened; the wallpaper is swapped for a picture of
+    -- the game's own phone dictionary and given back (the swap says true; the restore says true once and then false)
+    local stat, statWhy = vh.phone.home_status()
+    local wset, wsetWhy = vh.phone.wallpaper_set("phone", "phone_ib09")
+    local wback, wback2 = vh.phone.wallpaper_restore(), vh.phone.wallpaper_restore()
+    report("lua: vh.phone.home_status is a list before the phone has been opened, and the wallpaper is set and given back",
+      type(stat) == "table" and #stat == 0 and wset == true and wback == true and wback2 == false,
+      string.format("home_status %s (%s tiles) %s; wallpaper_set %s %s, restore %s then %s", type(stat), type(stat) == "table" and tostring(#stat) or "-",
+        tostring(statWhy), tostring(wset), tostring(wsetWhy), tostring(wback), tostring(wback2)))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

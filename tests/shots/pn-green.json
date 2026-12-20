@@ -1,0 +1,2 @@
+{"kind": "window", "regions": [
+  {"name": "the bonnet is not the unpainted car's", "box": [0.55, 0.40, 0.08, 0.15], "expect": "differs", "from": "pn-before", "min": 0.3}]}

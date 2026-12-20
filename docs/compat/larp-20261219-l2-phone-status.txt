@@ -1,0 +1,29 @@
+L2 (Lua): the badges on the phone's home screen and its wallpaper (B14), phoneHomeStatus, vh.phone.home_status, wallpaper_set and wallpaper_restore at 7807ebd under larp, 2026-12-19
+
+All runs on the second test PC (homePC), ViceHook built there from the commit each time, the mods folder as in
+larp-20261219-l2-phone-read.txt.
+
+Tile words (l2pp-13ca549, part phonetiles, a research dump): a tile of the home list is four words: a type, the app id with a
+label key above it, the picture key of its icon, and a flags word. The flags word is 0x100 for most tiles and 0x101 for three
+(text messenger, fitness, social media). The picture of the open phone shows a red dot on exactly those three, so bit 0 is
+the notification badge. The other bits are not known. Nine of the ten ids are the joaat of the phone's app folders
+(textmessenger, contacts, camera, fitness, gallery, socialmedia, news, weather, settings); C55F9698 is not named yet.
+
+The wallpaper's key (l2pp-13ca549 and l2pw-0bfacbb): `pickeys` logged the 14 UI store pictures the home screen asks for. Ten are
+the tiles' icons, one is asked for ten times (the tile background), and three once each that are no icon: 5c0dc10e0ab7fd04,
+6f2f359f5d2f6df1 and c58e8a5d46542b25. The part phonewall answered each with phone_ib09 of the game's own phone dictionary
+(uiPictureSwap) and pictured the open phone. With c58e8a5d46542b25 the wallpaper was replaced (plain light grey with a pink
+scribble, the icons and clock still there). With 6f2f359f5d2f6df1 the small icon left of "Reminders" was gone. The picture
+for 5c0dc10e0ab7fd04 showed the Messages app, not the home screen, so it was not judged; it is the weather icon only by
+elimination. How a picture is sized on the wallpaper was not measured: a small texture showed in the middle of the grey.
+
+The checks (l2ps-live-7807ebd and l2ps-lua-7807ebd): part phoneread, 6 strict PASS, 0 FAIL. The new one: phoneHomeStatus gives the
+same ten tiles as phoneHomeApps, each with its flags word, 3 with the badge (DE4C1007, 00945AD8 and 590C3B27), as in the dump.
+Part lua, 30 strict PASS, 0 FAIL, shots 16/0. The new check: before the phone has been opened vh.phone.home_status() is a list
+with no tiles, vh.phone.wallpaper_set("phone", "phone_ib09") is true, wallpaper_restore() is true and a second one false.
+luatest covers the outcomes the game can't make: a tile's own flags, nothing seen yet, a ViceHook without the export, and the
+wallpaper swap, restore, restore again, another mod taking it over and a mod's close giving it back.
+
+What it does not cover: an app locked in this save (payment, taxi, dating, crypto, vehicle management and property management are not
+on the home list, which is the reason unlocked_apps is the home list; not checked in a save that has them), and what the badge
+counts. A mod has to set the wallpaper before the phone is opened: the home screen asks for it as it opens.

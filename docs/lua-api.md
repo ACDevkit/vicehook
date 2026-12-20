@@ -251,6 +251,9 @@ integers `0xRRGGBBAA`, and alpha 0 draws nothing.
 | `vh.phone.hide() -> bool` | Newer than 0.23.0. Gives the game's own screen back. `false` when this mod's layer isn't the phone's screen. A layer freed with `vh.layer_free`, or a mod that closes, reloads or is turned off, comes off the phone first. |
 | `vh.phone.is_open() -> bool` | Newer than 0.23.0. Whether the phone is open now (its screen was drawn in the last moments). The first call, or `vh.phone.show`, starts the looking, so it says `false` until the phone has been seen. `false` on a ViceHook without it. |
 | `vh.phone.home_apps() -> {ids}` | Newer than 0.25.0. The ids of the game's own tiles on the phone's home screen, as the list was last seen (the game builds it each time the phone opens): the joaat of names such as `"camera"` and `"settings"`. Tiles a mod added with `vh.phone_app_add` are left out. `{}` until the phone has been opened, and in a game build whose phone ViceHook doesn't know. The first call starts the looking. The first call puts two watchers on the game's UI natives (the one that tells the UI a field changed, and the UI's event poll). They run until the mods reload; each look costs a few reads of the game's memory, and most calls of those natives cost one read. nil and `"needs a newer ViceHook"` without it. |
+| `vh.phone.home_status() -> {{id, badge}}` | Newer than 0.26.0. The game's tiles on the phone's home screen as last seen, in the order of `home_apps`, each `{id = n, badge = bool}`. `badge` is the red notification dot on the tile (a new text, fitness or social media notice); it is bit 0 of the tile's flags word, and the other bits are not named, so `badge` is all Lua sees. `{}` until the phone has been opened. The first call starts the looking, with the cost `home_apps` says. nil and `"needs a newer ViceHook"` without it. |
+| `vh.phone.wallpaper_set(dictionary, texture) -> true, or nil and a reason` | Newer than 0.26.0. Answers the phone's wallpaper with a picture of the mod's, as `vh.ui_picture_swap` does for the UI picture with key `c58e8a5d46542b25` (build 1.0.2.1; the home screen asks for it each time the phone opens, so set it before the phone is opened). `false` when the picture can't be found. One mod holds it at a time, and a mod's close, reload or turn-off gives it back. How the picture is sized on the screen was not measured: with a small test texture it showed in the middle of a plain grey wallpaper. |
+| `vh.phone.wallpaper_restore() -> bool` | Newer than 0.26.0. Gives the phone's own wallpaper back. `false` when this mod doesn't hold the swap (another mod swapped it since, or it never did). |
 | `vh.phone.selected_app() -> id or nil` | Newer than 0.25.0. The app id of the tile that last had focus on the phone's home screen (it stays on that tile while the phone is in one of its apps), nil when none has been seen. The first call starts the looking (the same as `vh.phone.home_apps`, and the same cost: it puts two watchers on the game's UI natives (the one that tells the UI a field changed, and the UI's event poll). They run until the mods reload; each look costs a few reads of the game's memory, and most calls of those natives cost one read), and from then on `vh.on("phone_select", fn)` gets `{focused = id, item = n, home = bool}` each time the player chooses an item of the phone (`home` is true when the last item focused was a home tile). nil and `"needs a newer ViceHook"` without it. |
 | `vh.phone.screen() -> {w, h}` | Newer than 0.23.0. The screen's size in pixels: `{w = 512, h = 1024}`. |
 | `vh.text_width(text, size) -> w` | How wide `vh.draw.text` draws that text in font 0, as a fraction of the window's width. 0 until ViceHook has found the game window. Measure again after the window changes size. |
@@ -495,6 +498,57 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.mem_string(address) -> text or nil` | Since 0.16.0. Text in the game's memory up to its first 0 byte, at most 4,096 bytes. nil when it can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |
 
+## The phone: its pictures, and opening an app
+
+The phone's home screen asks the UI store for 14 pictures each time it opens. `vh.ui_picture_swap(key, dictionary, texture)` answers
+any of them with a picture of your own, so set the swap before the phone is opened. These are the keys on build 1.0.2.1 (found by logging
+what the home screen asks for; the app ids are the same ones `vh.phone.home_apps()` gives):
+
+| Key | What it is |
+|---|---|
+| `c58e8a5d46542b25` | The wallpaper (`vh.phone.wallpaper_set` does this one) |
+| `6f2f359f5d2f6df1` | The icon in the Reminders widget |
+| `5c0dc10e0ab7fd04` | The weather icon in the corner (by elimination, not seen) |
+| `f152f2fbae7e30ce` | The round background of a tile, asked for once for each tile |
+| `cd6d915afe40b53a` | Text messenger (app id `DE4C1007`) |
+| `904f71e17be02ffc` | Contacts (`DAAF4950`) |
+| `c25d6a6b7ca1e49f` | Camera (`25584DB6`) |
+| `69daf42e4bec0869` | Fitness (`00945AD8`) |
+| `fbc21c2fec307055` | Gallery (`1A7E17BC`) |
+| `2f76ee0de2c140a5` | Social media (`590C3B27`) |
+| `7b83e24910c3369e` | News (`6EAF6B7D`) |
+| `45259314ed0862b0` | Weather (`5E18DE2B`) |
+| `f697bdd61881d527` | The tile with app id `C55F9698` (not named yet) |
+| `6fc7906f07ce87ba` | Settings (`A4FEB6F7`) |
+
+A picture is answered when the UI asks for it, which for these is as the phone opens. How a picture is sized was measured only for the
+wallpaper, where a small texture showed in the middle of a plain grey.
+
+There is no call that opens an app. The game opens the tile that has focus when the player chooses it, so a mod moves the focus and chooses.
+This is what the part `phoneread` does with the controls, as a function of your own (the phone has to be open at its home screen):
+
+```lua
+local function press(control)
+  for _ = 1, 3 do
+    for pad = 0, 2 do vh.native("PAD::SET_CONTROL_VALUE_NEXT_FRAME", pad, vh.joaat(control), 1.0) end
+    vh.wait(0)
+  end
+  vh.wait(400)
+end
+
+-- Moves the focus right until the tile with app id ID has it (at most 16 moves), then chooses it. false when it never gets focus.
+local function open_app(id)
+  for _ = 1, 16 do
+    if vh.phone.selected_app() == id then return press("INPUT_GAME_MENU_ACCEPT") or true end
+    press("INPUT_GAME_MENU_RIGHT")
+  end
+  return false
+end
+```
+
+`vh.on("phone_select", fn)` says when the choice has gone through: `{focused = id, item = n, home = true}`, with `item` `E15DE0A1` on the home
+screen. The first call of `vh.phone.selected_app()` starts the looking, so call it before the phone is opened.
+
 ## Animations
 
 Since 0.16.0. A clip of one of the game's animation dictionaries, as ViceMenu's Animations > Clips plays it. Names
@@ -629,6 +683,8 @@ local now = bank.deposit(500)
 | `vh.spawn_vehicle(model, at, heading) -> entity or nil` | Creates a vehicle at vector `at`, facing `heading` (radians). It waits a few frames for the game. |
 | `vh.vehicle_plate(vehicle) -> string or nil` | Newer than 0.20.0. The 8 characters on a car's license plate, like `"AH3  76Y"`. The two blanks in the middle sit under the plate's logo and are kept. nil and `"no plate yet"` for a car that was made a moment ago; nil and `"needs a newer ViceHook"` on an older one. |
 | `vh.vehicle_plate_set(vehicle, text) -> bool` | Newer than 0.20.0. Gives a car's plate this text: 1 to 8 of A to Z, 0 to 9 and space. Lower case is made upper, and short text is padded with spaces on the right. It only works right after `vh.spawn_vehicle`: the game draws the plate about a second later, and on a plate that is drawn it returns `false` and the plate stays as it was. Also `false` for text that isn't valid. nil and `"needs a newer ViceHook"` on an older one. The style of the plate can't be set. |
+| `vh.paint_nearest(slot, rgb) -> part, colour, distance` | Newer than 0.26.0. The paint part of Paint SLOT (1 to 5) whose colour is nearest to RGB (a number `0xRRGGBB` or `"#rrggbb"`), without touching a car: its part id, the colour it stands for (`0xRRGGBB`) and how far that is from RGB as CIE76 delta E (0 the same colour, about 2 the least an eye tells apart, 100 black against white). The game has no custom RGB, only its palette's named colours (250 in each of slots 1 to 3, 59 in slot 4, 21 in slot 5); `docs/PAINT.md` has the route to a colour of your own. nil and `"slot is 1 to 5 (Paint 1 to Paint 5)"` for another slot, nil and `"needs a newer ViceHook"` without it. |
+| `vh.vehicle_paint_nearest(vehicle, slot, rgb) -> part, colour, distance` | Newer than 0.26.0. As `vh.paint_nearest`, and puts that part on the car, as `vh.add_part` does. Slot 1 colours the body; what the other slots colour is not named. nil and `"the game would not put that part on this vehicle"` when it won't. |
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | The same for a ped. |
 | `vh.spawn_object(model, at) -> entity or nil` | The same for an object. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |

@@ -1,0 +1,2 @@
+{"kind": "window", "regions": [
+  {"name": "the scene", "box": [0, 0, 1, 1], "expect": "drawn"}]}

@@ -812,17 +812,17 @@ constexpr uint64_t kPollEvent = 0x0D8086C86FDC8EFCull;  // the UI's "next event"
 constexpr uint32_t kCellphoneChannel = 0xC44A10D7, kItemFocused = 0x984750E7, kItemSelected = 0xB841988C;
 constexpr int kHomeMax = 64;
 std::atomic<bool> g_phoneRead{false};
-uint32_t g_homeIds[kHomeMax];  // the game's tiles of the list last seen, under g_phoneMx
+uint32_t g_homeIds[kHomeMax], g_homeFlags[kHomeMax];  // the game's tiles of the list last seen and their flags words, under g_phoneMx
 int g_homeN = 0;
 std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
 std::atomic<bool> g_phoneSelectNew{false}, g_phoneSelectHome{false};
 
-struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax]; };
+struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax], flags[kHomeMax]; };
 bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
 
 // Whether LIST reads as the app list: every element a box of one type holding a tile of one type.
 bool phoneList(uint64_t list, PhoneList& s) {
-    uint64_t l[3], d[2], box[2], tile[2], tileType = 0;
+    uint64_t l[3], d[2], box[2], tile[4], tileType = 0;
     if (!heapPtr(list) || !rd(list, l, sizeof(l)) || !heapPtr(l[1]) || !rd(l[1], d, sizeof(d))) return false;
     uint32_t count = static_cast<uint32_t>(l[2]), cap = static_cast<uint32_t>(d[1]);
     if (count < 1 || cap > 64 || count > cap) return false;
@@ -834,7 +834,7 @@ bool phoneList(uint64_t list, PhoneList& s) {
         if (i && ((box[0] & kHeaderMask) != s.boxType || (tile[0] & kHeaderMask) != tileType)) return false;
         s.boxType = box[0] & kHeaderMask, tileType = tile[0] & kHeaderMask, s.lastTile = box[1];
         s.lastId = static_cast<uint32_t>(tile[1]);
-        if (i < kHomeMax) s.ids[i] = s.lastId;
+        if (i < kHomeMax) s.ids[i] = s.lastId, s.flags[i] = static_cast<uint32_t>(tile[3]);
         for (int a = 0; a < g_phoneAppN; a++) s.ours |= g_phoneApps[a].id == s.lastId;
     }
     return true;
@@ -914,7 +914,7 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     for (uint32_t i = 0; i < s.count && i < kHomeMax; i++) {
         bool ours = false;
         for (int a = 0; a < g_phoneAppN; a++) ours |= g_phoneApps[a].id == s.ids[i];
-        if (!ours) g_homeIds[g_homeN++] = s.ids[i];
+        if (!ours) g_homeFlags[g_homeN] = s.flags[i], g_homeIds[g_homeN++] = s.ids[i];
     }
     if (!g_phoneAppN) return;  // only reading: nothing to add
     if (s.lastId != kSettingsApp) g_phoneBuilding = true;
@@ -1413,6 +1413,19 @@ VH_API int phoneHomeApps(uint32_t* out, int cap) {
     g_phoneRead = true;
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int i = 0; i < cap && i < g_homeN; i++) out[i] = g_homeIds[i];
+    return g_homeN;
+}
+
+// The game's tiles on the phone's home screen with their flags words, copied together in one pass: up to CAP of each into IDS
+// and FLAGS (the same order as phoneHomeApps), and how many tiles there are (call it with CAP 0 to count). Bit 0 of a flags word is
+// the red notification badge (seen on 3 of the 10 tiles of a new story game: messages, fitness, social media); the other bits are
+// not known. As phoneHomeApps otherwise.
+VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) {
+    if (cap < 0 || (cap && (!ids || !flags)) || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
+    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
+    g_phoneRead = true;
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    for (int i = 0; i < cap && i < g_homeN; i++) ids[i] = g_homeIds[i], flags[i] = g_homeFlags[i];
     return g_homeN;
 }
 

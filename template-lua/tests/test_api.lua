@@ -100,6 +100,22 @@ test("phone: home_apps is {} until the phone has been seen, selected_app is nil 
   eq(vh.phone.home_apps()[2], 0xA4FEB6F7, "the second is settings")
   eq(vh.phone.selected_app(), 0xA4FEB6F7, "focus")
 end)
+test("phone: home_status gives each tile's badge, the wallpaper is set and given back", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  eq(#vh.phone.home_status(), 0, "none yet")
+  fake.phone_home, fake.phone_badges = {0x11111111, 0xA4FEB6F7}, {[0x11111111] = true}
+  local s = vh.phone.home_status()
+  eq(#s, 2, "two tiles")
+  eq(s[1].badge, true, "the first has the dot")
+  eq(s[2].badge, false, "the second has not")
+  eq(vh.phone.wallpaper_restore(), false, "nothing to give back yet")
+  eq(vh.phone.wallpaper_set("my_dict", "my_picture"), true, "set")
+  eq(fake.phone_wallpaper[2], "my_picture", "the game has it")
+  eq(vh.phone.wallpaper_restore(), true, "given back")
+  eq(vh.phone.wallpaper_restore(), false, "and only once")
+  fails(function() vh.phone.wallpaper_set(1, 2) end, "a dictionary and a texture")
+end)
 test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
   fake.load("mod")
   local vh = fake.mod_vh

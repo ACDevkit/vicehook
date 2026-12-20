@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.27.0 (2026-12-20)
+
+- **Paint by RGB, to the nearest colour the game has.** `paintNearest(slot, rgb, ...)` finds the paint part whose colour is nearest to
+  an RGB, and `vehiclePaintNearest(car, slot, rgb, ...)` puts it on a car, saying which colour it used and how far off it is.
+  The game has no custom RGB, only its palette's 250 colours in each of Paint slots 1 to 3 (slot 1 colours the body), 59 in slot
+  4 and 21 in slot 5. Lua has `vh.paint_nearest` and `vh.vehicle_paint_nearest`. docs/PAINT.md has the route to an exact colour
+  of your own, through vicerpf's mod loader.
+
+- **Badges on the phone's home screen, and its wallpaper.** `phoneHomeStatus` gives the game's tiles on the home screen with their
+  flags: bit 0 is the red notification dot. Lua has `vh.phone.home_status()`. The wallpaper is the UI picture with key
+  `c58e8a5d46542b25`, which `uiPictureSwap` replaces like any other; `vh.phone.wallpaper_set(dictionary, texture)` and
+  `vh.phone.wallpaper_restore()` do that and give it back when the mod closes.
+- **Fixed: switching the car radio on or off could crash the game after `radioStationTune`.** It put a request of
+  ViceHook's own in the car radio's list, and the game hit a breakpoint on it when the car's menu switched the radio,
+  with any station tuned. `radioStationTune` now retunes the car's own request in place, and `radioStationTune(0)` gives
+  it back. Tested by switching the radio off and on from the car's menu after tuning, and by three tunes in a row (B13).
+- **Fixed: a mod's radio station kept playing with the radio off.** A station from `radioStationAdd` played its files
+  while it was the car radio's selected station, even with the radio switched off. It now plays only while the radio is
+  on, and stops when the player switches it off (B13).
+- **The installer brings vicerpf 0.8.0.** When no vicerpf is on the PC, install.bat now puts in 0.8.0, not 0.7.0.
+  Texture swaps (`textureReplace`) need 0.8.0 or later, and vehicle and weapon pictures (`thumbGet`) need a vicerpf
+  newer than 0.7.0.
+- **ViceHook.log says what a covered game holds back.** When another program covers the game, the line now reads
+  "a player's own pad waits until the game is in view; pipe presses still pass", and the console's `view` says
+  "covered" in place of "held". The old wording made it look as if test scripts' presses waited too.
+- **How fast a car can turn.** `vehicleHandlingSet(car, VH_HANDLING_TURN_CAP, radiansPerSecond)` caps one car's
+  turning and leaves the others of its model alone. A banshee's is 6.28, one full turn a second. In tests, a banshee
+  capped at 0.5 turned 25 to 30 degrees in a second with the stick held fully left, and the other one 68 to 86.
+- **A held value lets go of a deleted car.** Each frame ViceHook checks the car still exists and is the same car
+  before it writes a held mass, speed cap or turn cap again, so nothing is written to a car that took its place.
+- **Known issue: `VH_HANDLING_MASS` may not hold.** In some situations the game puts its own mass back within a
+  frame, so a set mass reads and acts as the car's own. Being fixed (W21).
+- **tools/live.py only says the view now.** In 0.26.0 it failed a part when another program covered the game. But
+  its own pad presses reach the game whatever covers it, so a terminal in front failed whole runs for nothing. It still
+  says the view at each part's start, and what covers the game if that changes during the part.
+
 ## 0.26.0 (2026-12-20)
 
 - **The console's `view` line says whether pads reach the game**: in front, in plain view behind another program, or
@@ -50,7 +86,6 @@
 - **A warning when a save starts with mods on.** When the game's autosave starts and a plugin or Lua mod is on, ViceMenu
   shows a short notice naming up to three of them: the save may not load without them. Misc has a toggle to turn it off
   (`saveWarning` in ViceMenu.ini). A save from the pause menu is not seen.
-
 ## 0.23.0 (2026-12-19)
 
 - **Mac, through WinMac (preview, untested on a Mac).** WinMac runs the game on Apple Silicon Macs and loads

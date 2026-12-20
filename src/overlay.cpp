@@ -3444,7 +3444,8 @@ bool overlayGameInView() {
         g_viewAt = now;
         if (g_view != was)
             vhLog(g_view ? "focus: another program is in front, but the game is in plain view: pads still reach plugins"
-                         : "focus: another program covers the game or it's minimized: pads wait until it's in view");
+                         : "focus: another program covers the game or it's minimized: a player's own pad waits until the game is in view; "
+                           "pipe presses still pass");
     }
     return g_view;
 }
@@ -3472,9 +3473,9 @@ std::string overlayViewText() {
     if (fg && pid == GetCurrentProcessId()) return "view: the game is in front (pads reach it)";
     const HWND game = biggestOwnWindow();
     if (!game) return "view: no game window";
-    if (IsIconic(game)) return "view: held: the game is minimized (pads wait until it's in view)";
+    if (IsIconic(game)) return "view: covered: the game is minimized (a player's own pad waits until the game is in view; pipe presses still pass)";
     if (inPlainView(game)) return "view: in plain view, " + who(fg) + " in front (pads reach it)";
-    return "view: held: " + who(g_coveredBy) + " covers the game (pads wait until it's in view)";
+    return "view: covered: " + who(g_coveredBy) + " covers the game (a player's own pad waits until the game is in view; pipe presses still pass)";
 }
 
 
