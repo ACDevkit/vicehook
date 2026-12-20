@@ -23,8 +23,8 @@ built for or shipped with Kerosene.
 
 To follow upstream: `git fetch upstream`, `git merge upstream/main` into this branch, build, test, ship.
 
-Last merged: upstream `v0.20.0` (ViceHook 0.20.0, the release tag, not `main`), on 2026-12-19. Kerosene 0.14.0
-ships it.
+Last merged: upstream `v0.26.0` (ViceHook 0.26.0, the release tag, not `main`), on 2026-12-20. Kerosene 0.14.1
+ships it. (Before: `v0.20.0` on 2026-12-19, shipped with Kerosene 0.14.0.)
 
 Until 2026-12-15 this branch was Kerosene's own ViceHook 0.3.5 (tag `kerosene-vicehook-0.3.5`), forked from upstream
 0.3.2; it was then moved onto upstream with a merge that keeps that history.
