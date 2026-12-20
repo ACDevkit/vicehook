@@ -228,7 +228,6 @@ Check for a new version at start	启动时检查新版本
 ON	开
 OFF	关
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d 已加载：按 %s（或 RB + 十字键右）打开 ViceMenu
-ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d 已发布（当前为 %d.%d.%d）：github.com/0x000NULL/vicehook/releases
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d 无法运行此 ViceMenu：详见 ViceHook.log
 Get ViceHook from github.com/0x000NULL/vicehook/releases	请从 github.com/0x000NULL/vicehook/releases 获取 ViceHook
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：有 %d 个值无法识别，已使用默认值
@@ -276,7 +275,7 @@ The clipboard could not be opened	无法打开剪贴板
 Check for new versions at start?	启动时检查新版本？
 Yes	是
 No	否
-Yes: at each start, ViceMenu asks GitHub	是：每次启动时，ViceMenu 向 GitHub
+Yes: at each start, ViceHook asks GitHub	是：每次启动时，ViceHook 向 GitHub
 for the latest release; nothing else is sent	查询最新版本；不发送其他任何内容
 Update check on: once per start (Misc turns it off)	更新检查已开启：每次启动一次（可在“其他”中关闭）
 No update check (Misc turns it on)	不检查更新（可在“其他”中开启）
@@ -733,3 +732,17 @@ No plugin or Lua mod has claimed a key	没有插件或 Lua 模组占用按键
 ViceHook and this runner	ViceHook 和此运行器
 Other runners and VISE mods	其他运行器和 VISE 模组
 This ViceHook is older than the list of keys in use	此 ViceHook 版本早于已占用按键列表
+%s %s is out (this is %s)	%s %s 已发布（当前为 %s）
+%s %s is the latest	%s %s 已是最新
+%s: no answer from GitHub	%s：GitHub 无响应
+Asking GitHub for updates	正在向 GitHub 查询更新
+Asking GitHub...	正在查询 GitHub...
+Check now	立即检查
+Misc turns it on	可在“其他”中开启
+Not now: a check ran under a minute ago	现在不行：上次检查不到一分钟
+The update check is off: nothing goes online	更新检查已关闭：不会联网
+This ViceHook has no update check	此 ViceHook 没有更新检查
+Updates	更新
+Warn when a save starts with mods on	存档开始时若有模组启用则提醒
+Saving with mods on: %s. The save may not load without them.	正在带模组存档：%s。没有这些模组时，存档可能无法读取。
+and %d more	另有 %d 个

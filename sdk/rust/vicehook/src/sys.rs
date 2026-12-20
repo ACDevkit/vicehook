@@ -109,6 +109,46 @@ extern "C" {
     pub fn gameAtlasSdfGlyph(atlasFont: *const c_char, font: *const c_char, code: u32, out: *mut c_void) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn drawImagePartSdf(texture: i32, sx: f32, sy: f32, sw: f32, sh: f32, x: f32, y: f32, w: f32, h: f32, rgba: u32, spread: f32);
+    /// Since ViceHook 0.21.0.
+    pub fn textStyleCreate(style: *const c_void) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn drawTextStyled(utf8: *const c_char, x: f32, y: f32, w: f32, h: f32, style: i32);
+    /// Since ViceHook 0.21.0.
+    pub fn drawGameText(font: *const c_char, utf8: *const c_char, x: f32, y: f32, w: f32, h: f32, style: i32);
+    /// Since ViceHook 0.21.0.
+    pub fn layerBegin(layer: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn layerEnd();
+    /// Since ViceHook 0.21.0.
+    pub fn layerDraw(layer: i32, dx: f32, dy: f32);
+    /// Since ViceHook 0.21.0.
+    pub fn layerFree(layer: i32);
+    /// Since ViceHook 0.21.0.
+    pub fn drawBlur(x: f32, y: f32, w: f32, h: f32, strength: f32, tint: u32);
+    /// Since ViceHook 0.24.0.
+    pub fn drawGradient(x: f32, y: f32, w: f32, h: f32, from: u32, to: u32, across: i32, radius: f32, line: f32);
+    /// Since ViceHook 0.24.0.
+    pub fn clipBegin(x: f32, y: f32, w: f32, h: f32);
+    /// Since ViceHook 0.24.0.
+    pub fn clipEnd();
+    /// Since ViceHook 0.21.0.
+    pub fn catalogGet(kind: *const c_char, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn catalogGetError(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn vehicleModFits(vehicle: Entity, part: u32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn vehiclePartValue(part: u32, field: u32, out: *mut f32) -> BOOL;
+    /// Since ViceHook 0.22.0.
+    pub fn thumbGet(kind: *const c_char, key: *const c_char, size: i32) -> i32;
+    /// Since ViceHook 0.22.0.
+    pub fn thumbGetError(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.22.0.
+    pub fn vehicleHandlingSet(vehicle: Entity, field: u32, value: f32) -> BOOL;
+    /// Since ViceHook 0.22.0.
+    pub fn vehicleHandlingGet(vehicle: Entity, field: u32, out: *mut f32) -> BOOL;
+    /// Since ViceHook 0.22.0.
+    pub fn vehicleHandlingReset(vehicle: Entity);
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
     /// Since ViceHook 0.20.0.
@@ -167,6 +207,36 @@ extern "C" {
     pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn worldGetAll(kind: i32, out: *mut Entity, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn poolCapacity(kind: i32, used: *mut i32, max: *mut i32) -> BOOL;
+    /// Since ViceHook 0.22.0.
+    pub fn scriptSpawnCount(kind: i32, count: *mut i32, limit: *mut i32) -> BOOL;
+    /// Since ViceHook 0.22.0.
+    pub fn scriptSpawnCounts(out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook 0.24.0.
+    pub fn radioStationAdd(id: *const c_char, name: *const c_char, folder: *const u16) -> u32;
+    /// Since ViceHook 0.24.0.
+    pub fn radioStationRemove(station: u32) -> BOOL;
+    /// Since ViceHook 0.24.0.
+    pub fn radioStationIcon(station: u32, icon: u64) -> BOOL;
+    /// Since ViceHook 0.24.0.
+    pub fn radioStationTune(station: u32) -> BOOL;
+    /// Since ViceHook 0.24.0.
+    pub fn radioStationNow() -> u32;
+    /// Since ViceHook 0.21.0.
+    pub fn vehiclePlateGet(v: Entity, out: *mut c_char, cap: i32) -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn vehiclePlateSet(v: Entity, text: *const c_char) -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn updatesState() -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn updatesAnswer(yes: BOOL);
+    /// Since ViceHook 0.21.0.
+    pub fn updatesCheck() -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn updatesStatus(requests: *mut i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn updatesList(out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn spawnPedOutfit(modelKey: u64, pos: Vector3, heading: f32, outfit: u32, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.14.0.
@@ -207,6 +277,14 @@ extern "C" {
     pub fn textLabelClear(label: u32);
     /// Since ViceHook 0.16.0.
     pub fn textLabelGet(label: u32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.25.0.
+    pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
+    /// Since ViceHook 0.25.0.
+    pub fn textureSwapRemove(id: i32) -> BOOL;
+    /// Since ViceHook 0.25.0.
+    pub fn textureReplace(store: *const c_char, key: u64, png: *const c_char) -> i32;
+    /// Since ViceHook 0.25.0.
+    pub fn textureSwapReads(id: i32) -> i32;
     /// Since ViceHook 0.17.0.
     pub fn gameImageSet(base: *mut c_void, size: u64) -> BOOL;
     /// Since ViceHook 0.14.0.
@@ -215,6 +293,8 @@ extern "C" {
     pub fn outfitApply(ped: Entity, outfit: u32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn outfitRelease(outfit: u32);
+    /// Since ViceHook 0.23.0.
+    pub fn pedsDressed(out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn timecycleSet(modifier: u32, strength: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
@@ -293,6 +373,14 @@ extern "C" {
     pub fn phoneAppRemove(id: u32) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppShown(id: u32) -> i32;
+    /// Since ViceHook 0.26.0.
+    pub fn phoneHomeApps(out: *mut u32, cap: i32) -> i32;
+    /// Since ViceHook 0.26.0.
+    pub fn phoneFocusedApp() -> u32;
+    /// Since ViceHook 0.24.0.
+    pub fn phoneScreenShow(layer: i32) -> BOOL;
+    /// Since ViceHook 0.24.0.
+    pub fn phoneScreenOpen() -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn audioPlay(path: *const u16, volume: f32, loop_: BOOL) -> i32;
     /// Since ViceHook 0.14.0.
@@ -315,6 +403,10 @@ extern "C" {
     pub fn presentUnregister(id: i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn presentSeen() -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn captureScreen(utf8Path: *const c_char, overlay: BOOL) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn captureScreenState(id: i32) -> i32;
     /// Since ViceHook 0.1.0.
     pub fn getGameVersion() -> u32;
     /// Since ViceHook 0.9.1.
@@ -357,6 +449,20 @@ extern "C" {
     pub fn inputConflicts(id: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.20.0.
     pub fn inputClaimsText(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn inputOwnerPush(module: HMODULE, name: *const c_char, block: u32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn inputOwnerPop(id: i32) -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn inputOwnerIsTop(id: i32) -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn inputOwnerTop(name: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn entityOwnerSet(entity: Entity, owner: *const c_char) -> BOOL;
+    /// Since ViceHook 0.21.0.
+    pub fn entityOwnerGet(entity: Entity, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn entitiesOwnedBy(owner: *const c_char, out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getNativeCount() -> i32;
     /// Since ViceHook 0.9.0.
@@ -373,10 +479,14 @@ extern "C" {
     pub fn getPluginCount() -> i32;
     /// Since ViceHook 0.12.0.
     pub fn getPluginTime(index: i32, most: *mut f32) -> f32;
+    /// Since ViceHook 0.21.0.
+    pub fn getPluginNeeds(index: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getPluginInfo(index: i32, name: *mut c_char, cap: i32, error: *mut u32) -> i32;
     /// Since ViceHook 0.9.1.
     pub fn getHookBuild(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.21.0.
+    pub fn supportBundle(outPath: *mut c_char, cap: i32) -> BOOL;
     /// Since ViceHook 0.9.1.
     pub fn getHookKey(which: i32) -> i32;
     /// Since ViceHook 0.9.1.

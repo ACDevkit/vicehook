@@ -324,7 +324,6 @@ Vehicle repaired	Veículo reparado
 Vehicles	Veículos
 Very low	Muito baixo
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	O ViceHook %d.%d.%d não consegue rodar este ViceMenu: veja o ViceHook.log
-ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	O ViceHook %d.%d.%d saiu (este é o %d.%d.%d): github.com/0x000NULL/vicehook/releases
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d carregado: %s (ou RB + d-pad direita) abre o ViceMenu
 ViceMenu	ViceMenu
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d valores não entendidos, deixados no padrão
@@ -340,7 +339,7 @@ Wind speed	Velocidade do vento
 Window tint	Película dos vidros
 World	Mundo
 Yes	Sim
-Yes: at each start, ViceMenu asks GitHub	Sim: a cada início, o ViceMenu consulta o GitHub
+Yes: at each start, ViceHook asks GitHub	Sim: a cada início, o ViceHook consulta o GitHub
 You are already your own character	Você já é seu próprio personagem
 You are now %s	Agora você é %s
 You are your own character again	Você voltou a ser seu próprio personagem
@@ -733,3 +732,17 @@ No plugin or Lua mod has claimed a key	Nenhum plugin ou mod Lua reservou uma tec
 ViceHook and this runner	ViceHook e este runner
 Other runners and VISE mods	Outros runners e mods do VISE
 This ViceHook is older than the list of keys in use	Este ViceHook é mais antigo que a lista de teclas em uso
+%s %s is out (this is %s)	%s %s saiu (esta é %s)
+%s %s is the latest	%s %s é a mais recente
+%s: no answer from GitHub	%s: sem resposta do GitHub
+Asking GitHub for updates	Consultando o GitHub por atualizações
+Asking GitHub...	Consultando o GitHub...
+Check now	Buscar agora
+Misc turns it on	Diversos ativa
+Not now: a check ran under a minute ago	Agora não: a última busca foi há menos de um minuto
+The update check is off: nothing goes online	A busca de atualização está desligada: nada se conecta
+This ViceHook has no update check	Este ViceHook não tem busca de atualização
+Updates	Atualizações
+Warn when a save starts with mods on	Avisar quando um salvamento começa com mods ativos
+Saving with mods on: %s. The save may not load without them.	Salvando com mods ativos: %s. O jogo salvo pode não carregar sem eles.
+and %d more	e mais %d

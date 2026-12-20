@@ -1,0 +1,14 @@
+B34: the update check. ViceHookTest part updates and two runs by hand, one fresh larp boot each on the first game PC, 2026-12-19, ViceHook built from dbffacf (game build 1794606036, Xbox Series 1.0.2.1). What this proves: with the check off ViceHook makes no request; with it on, one pass lists a newer ViceHook and a newer plugin with the release file and the full SHA-256; an answer ViceMenu saved before is taken over once; the check runs by itself once per start. All answers came from the self-test's files, so no run went online.
+
+[04:48:50.209] selftest PASS [strict]: B34: with the check off nothing goes online (no request, updatesCheck says FALSE) (answer 0, updatesCheck 0, requests 1 -> 1)
+[04:48:50.211] selftest PASS [strict]: B34: the part's fixture files are written ()
+[04:48:50.343] selftest PASS [strict]: B34: with the check on, a pass lists the newer ViceHook and the newer plugin with the release file and the full SHA-256 (started 1, status 2, 2 entries, requests 1 -> 3; ViceHook v9.9.9 newer 1 file ViceHook-9.9.9-windows-x64.zip; plugin v1.2.0 newer 1 file VhTestPlugin-1.2.0.asi sha bbbbbbbb...)
+[04:48:50.346] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev dbffacf; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+By hand, same build, a boot with ViceMenu.ini holding checkUpdates=1 and no [updates] line in ViceHook.ini:
+[04:48:16.217] update check: taking over ViceMenu's answer (yes) into ViceHook.ini [updates] check
+[04:48:16.217] update check: asking GitHub for the latest release of ViceHook and of each plugin that names one
+[04:48:16.218] update check: no self-test file for 0x000NULL/vicehook: no answer, and a self-test run never goes online
+The console line `updates` then read: update check: on, done, 1 requests since start. ViceHook.ini had [updates] check=1.
+
+Not run here: a request to GitHub itself. The code that makes it (WinHTTP, one https GET to api.github.com, User-Agent ViceHook) is exercised only through the fixture files; a real request needs the owner's OK.

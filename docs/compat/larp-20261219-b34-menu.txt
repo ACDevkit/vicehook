@@ -1,0 +1,14 @@
+larp on homePC (pc2-runner), 2026-12-19, job b34m-bbb6ad0: live.ps1 start -Menu, run -Plugin ViceMenu -Part updates -Extra with Fine.asi (the reloadtest stand-in), Fine.manifest.ini (version 0.0.1, github 0x000NULL/vicehook, asset ViceHook-) and updates-fixture\0x000NULL-vicehook.json (GitHub's v0.19.0 answer, names and digests). Row B34, ViceMenu's side: its question, Misc toggle and Updates page on ViceHook's update check (dbffacf). ViceHookTest.asi was loaded, so ViceHook answered from the fixture and made no network request.
+Results: runner\results\b34m-bbb6ad0\live-20261219-052557-updates (one boot, both checks passed; no crash, no device loss).
+
+== ViceHook.log
+[05:25:58.549] selftest PASS [strict]: B34: unanswered, ViceMenu's Updates page says the check is off and nothing went online (answer -1, status 0, 0 requests; page: The update check is off: nothing goes online | Misc turns it on | )
+[05:25:58.549] update check: the answer is yes (ViceHook.ini [updates] check)
+[05:25:58.549] update check: asking GitHub for the latest release of ViceHook and of each plugin that names one
+[05:25:58.550] update check: 0x000NULL/vicehook answered from the self-test's file, not GitHub
+[05:25:58.551] update check: 0x000NULL/vicehook answered from the self-test's file, not GitHub
+[05:25:58.551] update check: ViceHook 0.20.0 is the latest
+[05:25:58.551] update check: Fine.asi v0.19.0 is out (this is 0.0.1): ViceHook-0.19.0-windows-x64.zip sha256 37493d61d3ef9b5b9c15f8d40140da1c1e6bc9d5ed7d80e8d1bb5e2074a13db9
+[05:25:58.656] selftest PASS [strict]: B34: yes through ViceMenu starts ViceHook's pass, and the Updates page lists the plugin's newer release from its manifest, with the release file and its SHA-256 (answer 1, status 2, 2 requests; page: ViceHook 0.20.0 is the latest | Fine.asi v0.19.0 is out (this is 0.0.1) |   ViceHook-0.19.0-windows-x64.zip |   sha256 37493d61d3ef9b5b9c15f8d40140da1c |          1e6bc9d5ed7d80e8d1bb5e2074a13db9 |   https://github.com/0x000NULL/vicehook/releases/tag/v0.19.0 | Check now | )
+[05:25:58.656] update check: the answer is no (ViceHook.ini [updates] check)
+[05:25:58.656] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev bbb6ad0; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

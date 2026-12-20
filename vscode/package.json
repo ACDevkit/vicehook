@@ -1,0 +1,23 @@
+{
+  "name": "vicehook",
+  "displayName": "ViceHook",
+  "description": "GTA VI mods with ViceHook: native names in vh.native, the game's log, and Lua and the console in the running game.",
+  "version": "0.0.0",
+  "publisher": "vicehook",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/0x000NULL/vicehook" },
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Other", "Snippets"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:lua", "onLanguage:javascript", "onLanguage:typescript"],
+  "contributes": {
+    "commands": [
+      { "command": "vicehook.showLog", "title": "ViceHook: Show the game's log" },
+      { "command": "vicehook.runLua", "title": "ViceHook: Run this Lua in the game" },
+      { "command": "vicehook.console", "title": "ViceHook: Console line" },
+      { "command": "vicehook.reloadPlugins", "title": "ViceHook: Reload the plugins" },
+      { "command": "vicehook.newLuaMod", "title": "ViceHook: New Lua mod" },
+      { "command": "vicehook.newJsScript", "title": "ViceHook: New JavaScript script" }
+    ]
+  }
+}

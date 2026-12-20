@@ -157,10 +157,58 @@ struct Game {
     virtual std::string atlasSdfError(const std::string&) { return ""; }
     virtual bool atlasSdfGlyph(const std::string&, const std::string&, uint32_t, VhAtlasPlace*) { return false; }
     virtual void drawImagePartSdf(int, float, float, float, float, float, float, float, float, uint32_t, float) {}
+    // B28: textStyleCreate (-1 refused, -2 not in this ViceHook), drawTextStyled and drawGameText (FONT the game's)
+    virtual int textStyle(const VhTextStyle&) { return -2; }
+    virtual void drawTextStyled(const std::string&, float, float, float, float, int) {}
+    virtual void drawGameText(const std::string&, const std::string&, float, float, float, float, int) {}
+    // B32: entityOwnerSet (1 set, 0 refused, -2 not in this ViceHook), entityOwnerGet ("" for none) and entitiesOwnedBy
+    virtual int entityOwnerSet(Entity, const std::string&) { return -2; }
+    virtual std::string entityOwnerGet(Entity) { return ""; }
+    virtual std::vector<Entity> entitiesOwnedBy(const std::string&) { return {}; }
+    // B30: an input owner in the stack (inputOwnerPush as this host's plugin; -2 not in this ViceHook, 0 refused), taken
+    // out, and whether it is on top
+    virtual int inputOwnerPush(const std::string&, uint32_t) { return -2; }
+    virtual bool inputOwnerPop(int) { return false; }
+    virtual bool inputOwnerIsTop(int) { return true; }
+    // B29: layerBegin (-1 refused, -2 not in this ViceHook), layerEnd, layerDraw, layerFree and drawBlur
+    virtual int layerBegin(int) { return -2; }
+    virtual void layerEnd() {}
+    virtual void layerDraw(int, float, float) {}
+    virtual void layerFree(int) {}
+    virtual void drawBlur(float, float, float, float, float, uint32_t) {}
+    // B36: drawGradient and clipBegin (false: not in this ViceHook, where vh.draw.clip falls back to a mask), clipEnd
+    virtual bool drawGradient(float, float, float, float, uint32_t, uint32_t, int, float, float) { return false; }
+    virtual bool clipBegin(float, float, float, float) { return false; }
+    virtual void clipEnd() {}
     // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }
     virtual void boneClear(Entity, int) {}
+    // W23: vehiclePlateGet: 1 read (the 8 characters, the blanks kept), 0 no plate yet, -1 not in this ViceHook.
+    // vehiclePlateSet: 1 set, 0 refused (the text isn't 1 to 8 of A-Z 0-9 space, no such vehicle, or the plate is
+    // drawn already), -1 not in this ViceHook. Script thread.
+    virtual int plateGet(Entity, std::string*) { return -1; }
+    virtual int plateSet(Entity, const std::string&) { return -1; }
+    // W19: thumbGet (KIND "vehicle" or "weapon", KEY as catalogGet gives it, SIZE 16 to 1024): a texture id for drawImage (0
+    // is one), -2 while it is made, -1 failed (*WHY is thumbGetError's text), -3 not in this ViceHook. The range is the export's to check.
+    virtual int thumb(const std::string&, const std::string&, int, std::string*) { return -3; }
+    // B14: phoneScreenShow (a recorded layer is the in-game phone's screen, 0 gives the game's own back): 1 done, 0 refused (no
+    // such layer, or the phone can't be drawn on here), -1 not in this ViceHook. phoneScreenOpen: 1 open, 0 not, -1 not in this ViceHook.
+    virtual int phoneShow(int) { return -1; }
+    virtual int phoneOpen() { return -1; }
+    // The ids of the game's tiles on the phone's home screen into IDS (1), none seen yet (0), not in this ViceHook (-1).
+    virtual int phoneHome(std::vector<uint32_t>*) { return -1; }
+    // The app that has focus on the phone's home screen into ID (1), none seen (0), not in this ViceHook (-1).
+    virtual int phoneFocused(uint32_t*) { return -1; }
+    // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
+    // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
+    // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).
+    virtual int pictureDictionaryLoad(const std::string&) { return -2; }
+    virtual int64_t mapSpriteAdd(const std::string&, const std::string&) { return -1; }
+    virtual int mapSpriteSwap(uint32_t, const std::string&, const std::string&) { return -1; }
+    virtual void mapSpriteRestore(uint32_t) {}
+    virtual int uiPictureSwap(uint64_t, const std::string&, const std::string&) { return -1; }
+    virtual void uiPictureRestore(uint64_t) {}
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -195,10 +243,17 @@ struct Mod {
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
     std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
     std::vector<int> keyClaims;             // vh.input_claim: released the same way
+    std::vector<int> layers;                // vh.layer_begin: freed the same way
+    bool recording = false;                 // between vh.layer_begin and vh.layer_end
+    int clips = 0;                          // vh.draw.clip boxes still open: closed when the function returns
+    bool maskClips = false;                 // they are masks (a ViceHook without clipBegin)
+    std::vector<int> inputOwners;           // vh.input_owner: popped when the mod closes
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Bone { Entity ped; int tag; };
     std::vector<Bone> bones;                // vh.bone_rotation: one per (ped, tag), given back the same way
+    struct Swap { bool ui; uint64_t key; };
+    std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;
@@ -277,6 +332,11 @@ public:
     Mod* find(const std::string& folder);
     const std::wstring& libDir() const { return libDir_; }  // scripts\lib: modules every mod can require
     Game& game() { return game_; }
+    // Who swapped each picture last, by (ui picture, key): a map sprite is (false, sprite). A mod gives a picture back
+    // only while it is still the one who swapped it.
+    std::map<std::pair<bool, uint64_t>, const Mod*>& swapOwners() { return swapOwners_; }
+    // The mod and its layer that are the phone's screen now (vh.phone.show; the last one wins), or no mod
+    std::pair<const Mod*, int>& phoneOwner() { return phoneOwner_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
@@ -310,6 +370,9 @@ private:
 
     Game& game_;
     std::vector<std::unique_ptr<Mod>> mods_;
+    std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
+    // Which mod's layer is on the phone's screen. The Mod* is only compared, never dereferenced: the mod may be gone by then.
+    std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
     std::vector<std::string> off_;

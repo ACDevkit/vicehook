@@ -52,6 +52,9 @@ const std::wstring& vhDir();       // folder of ViceHook.dll
 // rpfmods.cpp: vicerpf.exe run with ARGS and waited for (its output in OUTPUT, the game's folder in GAME, empty when not
 // found). The exit code, or -1 when there is no vicerpf.exe or it didn't start.
 int vicerpfRunNow(const std::vector<std::wstring>& args, std::string* output, std::wstring* game);
+// catalog.cpp: does a part suit a model (1, 0, -1 can't tell), and a wheel step's value by field hash
+int catalogPartFits(uint64_t model, uint32_t part);
+bool catalogPartValue(uint32_t part, uint32_t field, float* out);
 void requestReload();              // plugins reload at the end of this tick
 // Runs FN(ARG) on the tick thread as MODULE's script (null: ViceHook's own), so it may call natives but not wait.
 void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
@@ -63,7 +66,16 @@ bool eventsWantMission();          // someone subscribes to mission_started or m
 // now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
 void frameInFrameSetting(bool on);
 bool frameInFrameNow();
+void winmacStart();  // present.cpp: WinMac's Metal-mode overlay calls, when the game's executable has them
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
+// overlay.cpp: this frame's drawBlur rectangles (0..1 of the window; strength a fraction of its height), which
+// present.cpp blurs in the game's frame under the overlay's picture
+struct OverlayBlur { float x, y, w, h, strength; };
+void overlayBlurRects(std::vector<OverlayBlur>* out);
+void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
+void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
+std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
+bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
@@ -72,6 +84,14 @@ void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is un
 bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
 void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
+void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
+std::string texturesText();           // the storage hook and each swap, for the console
+struct TextureChunk { uint64_t offset; uint32_t stored, size; std::string file; };
+std::vector<TextureChunk> textureChunksParse(const std::string& json);  // vicerpf's chunks.json (texture encode)
+void texturesStart();                 // at the start: the storage factory's OpenFile hooked
+int textureSwapAddFor(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
+void textureFileForTest(const void* object, const char* path);  // selftest: a file object's path, as OpenFile gave it
+const void* textureSwapForTest(const void* request, void* copy);  // selftest: the request as the hook hands it on
 uint32_t textLabelAsked(uint32_t hash);  // how many times the game looked up a label set here (0 for one that isn't)
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
 void pluginFault(HMODULE module, const char* what);  // a plugin's code faulted: the third time it is switched off
@@ -124,6 +144,7 @@ void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a p
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+std::string overlayViewText();  // the console's view line: in front, in plain view or held, and by what
 bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
 // input.cpp
@@ -137,7 +158,8 @@ bool pointerStep(bool active, LONG w, LONG h, float* x, float* y);  // getMouseS
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 // XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
-void padPress(WORD buttons, DWORD ms);
+void padPress(WORD buttons, DWORD ms, const int16_t* axes = nullptr);  // axes: LX, LY, RX, RY, up and right positive
+constexpr WORD kPadLT = 0x0400, kPadRT = 0x0800;  // padPress only: the triggers, on two bits XInput leaves unused
 WORD padPressedNow();               // the buttons padPress holds down now
 void padPressSay();                 // once a press is over: logs how often the layer read the pad meanwhile
 void padConnect();                  // slot 0 reads as a connected pad from now on (padPress does it too)
@@ -191,18 +213,29 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
                      P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
-                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_COUNT };
+                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_PLATE_SETUP,
+                     P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
     int matches;  // in the image's executable sections (at most 16 counted)
 };
+bool supportBundleMake(std::string* path, std::string* why);  // bundle.cpp: the support zip, written next to ViceHook.dll
 void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed for the game each frame
 void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
+uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
+void pedDressTick();       // peddress.cpp, script thread: the peds the game dressed last frame, and ped_dressed
+void pedDressOwn(uint64_t pedA, uint64_t pedB);  // peddress.cpp: around ViceHook's own outfitApply of a ped (its handle), so it isn't counted
+void updatesTick();           // updates.cpp, each frame: the update check, when the player said yes
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
+void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
+void handlingTick();       // handling.cpp, script thread: set masses written again each frame
+void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
+void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
+bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
@@ -210,7 +243,23 @@ const PatternResult& pattern(EnginePattern p);
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"
-void inputClaimsDrop(HMODULE module);     // keyclaims.cpp: a plugin's key claims, on reload
+void inputClaimsDrop(HMODULE module);
+// keyclaims.cpp, the input owners (B30): the top owner's VH_BLOCK_* (0 with none), whether MODULE has an owner in the
+// stack but not the top one (its key presses and input reads are held back), and a plugin's owners on reload
+std::wstring vicerpfExe();  // rpfmods.cpp: where vicerpf.exe is, as the vicerpf mods find it ("" for nowhere)
+// core.cpp: what a plugin's manifest (B33, <name>.manifest.ini beside FILE in DIR) asks for that isn't here, as
+// "needs ..." text; "" for none or no manifest. HOOK is this ViceHook's version (0xMMmmpp), SELF its module.
+std::string pluginNeeds(const std::wstring& dir, const std::wstring& file, uint32_t hook, HMODULE self);
+void entityOwnersTick();  // entityowners.cpp: once a second, the tags of entities that are gone go (B32)
+uint32_t inputOwnersBlock();
+bool inputOwnerWithheld(HMODULE module);
+void inputOwnersDrop(HMODULE module);
+// The module CODE (an address in it) belongs to, or null
+inline HMODULE moduleOf(const void* code) {
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(code), &m);
+    return m;
+}     // keyclaims.cpp: a plugin's key claims, on reload
 // gamefields.cpp: for selftest, one field decoded against the running image (no cache)
 bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8_t** lookup, const char** why);
 

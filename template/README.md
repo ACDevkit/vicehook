@@ -19,6 +19,7 @@ to ViceMenu. A C++ plugin is for what Lua can't get to. That's raw engine access
 - `CMakeLists.txt` builds `MyPlugin.asi`, x64, with warnings as errors.
 - `SDK/` is the SDK folder from the ViceHook release zip. `inc/` has the headers (`natives.h` wraps every native by
   name) and `lib/ViceHook.lib` is the import library.
+- `SDK/sim/` is vhsim, the plugin simulator. It builds with the plugin, into `build\vhsim`.
 
 ## Build
 
@@ -28,6 +29,15 @@ You need Visual Studio 2022 (MSVC, x64) and CMake 3.21 or newer.
     cmake --build build --config Release
 
 The plugin ends up at `build\Release\MyPlugin.asi`.
+
+## Test it without the game
+
+vhsim runs the plugin against a stand-in ViceHook, picks a menu item and checks which natives it called:
+
+    build\vhsim\vhsim.exe build\Release\MyPlugin.asi --result PLAYER_PED_ID=7 --result GET_ENTITY_MAX_HEALTH=200 --select "My plugin/Heal me" --expect "native ENTITY::SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: My plugin: healed"
+
+GitHub runs the same check on every push (`.github/workflows/build.yml`). `SDK/sim/README.md` has the rest. Turn it off
+with `-DVICEHOOK_SIM=OFF`.
 
 ## Install and try it
 

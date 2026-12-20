@@ -211,7 +211,7 @@
     "GET_CLOCK_SECONDS": {"rva": "0x3CD0F00", "id": "0x9D4A0F7F49EFE541", "args": 0, "ret": "int", "params": [], "namespace": "CLOCK", "confidence": "verified-high"},
     "GET_CLOCK_YEAR": {"rva": "0x3CD0F50", "id": "0x73B5B7451EC9235D", "args": 0, "ret": "int", "params": [], "namespace": "CLOCK", "confidence": "verified-high"},
     "GET_CLOSEST_FIRE_POS": {"rva": "0x3C08F80", "id": "0x80BB7D9E49B9049A", "args": 3, "ret": "bool", "params": ["any", "vector3"], "namespace": "FIRE", "confidence": "corroborated"},
-    "GET_CLOSEST_OBJECT_OF_TYPE": {"rva": "0x4C132F0", "id": "0xB6C9BC961EBC05DD", "args": 7, "ret": "entity", "params": ["entity", "float", "uint", "bool", "bool", "bool"], "namespace": "OBJECT", "confidence": "corroborated"},
+    "GET_CLOSEST_OBJECT_OF_TYPE": {"rva": "0x4C132F0", "id": "0xB6C9BC961EBC05DD", "args": 7, "ret": "entity", "params": ["vector3", "float", "uint", "bool", "bool", "bool"], "namespace": "OBJECT", "confidence": "corroborated"},
     "GET_CLOSEST_PED": {"rva": "0x4BCA8C0", "id": "0x58807E9B3CC54789", "args": 10, "ret": "bool", "params": ["vector3", "float", "bool", "bool", "any", "bool", "bool", "bool", "bool"], "namespace": "PED", "confidence": "corroborated"},
     "GET_CLOSEST_POINT_ON_LINE": {"rva": "0x3E834F0", "id": "0x65313A107C5339A2", "args": 7, "ret": "vector3", "params": ["vector3", "vector3", "vector3", "bool"], "namespace": "MISC", "confidence": "corroborated"},
     "GET_CLOSEST_ROAD": {"rva": "0x445DB60", "id": "0x5A8F016DECD0AD44", "args": 10, "ret": "bool", "params": ["vector3", "float", "bool", "any", "any", "any", "entity", "bool"], "namespace": "PATHFIND", "confidence": "corroborated"},

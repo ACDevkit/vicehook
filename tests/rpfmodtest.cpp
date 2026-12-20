@@ -62,6 +62,8 @@ static std::string output(int job) {
     return s;
 }
 
+static int g_stamp;
+
 static void touch(const std::wstring& p) {
     HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
@@ -107,6 +109,43 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(wait(j) == VH_RPFMOD_DONE);
     CHECK(output(j).find("{\"name\":\"fake-mod\"") != std::string::npos);
     CHECK(output(j).find("arg: --json") != std::string::npos);
+
+    // Two copies: the newest wins, not the first found (the %LOCALAPPDATA% copy is looked at first); a tie keeps the first
+    {
+        const std::wstring local = root + L"\\ViceHook\\vicerpf", beside = g_dir + L"\\vicerpf";
+        std::filesystem::create_directories(local);
+        CHECK(CopyFileW(argv[1], (local + L"\\vicerpf.exe").c_str(), FALSE));
+        auto version = [&](const std::wstring& dir, const char* v) {
+            FILE* f = nullptr;
+            if (!_wfopen_s(&f, (dir + L"\\version.txt").c_str(), L"wb") && f) fputs(v, f), fclose(f);
+            FILETIME now;  // the stamp the version is remembered by: a new time says it changed
+            GetSystemTimeAsFileTime(&now);
+            HANDLE h = CreateFileW((dir + L"\\vicerpf.exe").c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (h != INVALID_HANDLE_VALUE) now.dwLowDateTime += 1000000 * (++g_stamp), SetFileTime(h, nullptr, nullptr, &now), CloseHandle(h);
+        };
+        SetEnvironmentVariableW(L"FAKE_VICERPF_SHOWEXE", L"1");
+        auto ranFrom = [&]() { int k = rpfModList(); wait(k); return output(k); };
+        version(local, "0.6.0"), version(beside, "0.7.0");
+        std::string o2 = ranFrom();
+        CHECK(o2.find("exe: " + utf8(beside) + "\\vicerpf.exe") != std::string::npos);
+        version(local, "0.9.1"), version(beside, "0.7.0");
+        o2 = ranFrom();
+        CHECK(o2.find("exe: " + utf8(local) + "\\vicerpf.exe") != std::string::npos);
+        version(local, "0.7.0"), version(beside, "0.7.0");
+        o2 = ranFrom();
+        CHECK(o2.find("exe: " + utf8(local) + "\\vicerpf.exe") != std::string::npos);  // a tie: the first looked at
+        version(local, "0.10.2"), version(beside, "0.9.0");  // 0.10 is newer than 0.9, not older as text
+        o2 = ranFrom();
+        CHECK(o2.find("exe: " + utf8(local) + "\\vicerpf.exe") != std::string::npos);
+        ini(beside + L"\\vicerpf.exe", game);  // named in the ini: used as named, whatever the others are
+        version(local, "9.9.9");
+        o2 = ranFrom();
+        CHECK(o2.find("exe: " + utf8(beside) + "\\vicerpf.exe") != std::string::npos);
+        ini(L"", game);
+        SetEnvironmentVariableW(L"FAKE_VICERPF_SHOWEXE", nullptr);
+        std::filesystem::remove_all(root + L"\\ViceHook");
+        DeleteFileW((beside + L"\\version.txt").c_str());
+    }
 
     // Install: every argument arrives as given, the loader is copied once, stderr is kept
     ini(exe, game);

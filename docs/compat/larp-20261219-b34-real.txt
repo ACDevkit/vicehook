@@ -1,0 +1,11 @@
+B34: the one real update request. ViceHookTest part updatesreal, one fresh larp boot on the second game PC, 2026-12-19, ViceHook built from 06b5e7f (the same code as 7019c0a), game build 1794606036 (Xbox Series 1.0.2.1), run with ViceHook.ini [updates] fixtures=0 so the self-test files are not used. It ran with the owner's own OK for exactly two GET requests to https://api.github.com/repos/0x000NULL/vicehook/releases/latest, User-Agent ViceHook, nothing downloaded. What this proves: with the check on, ViceHook asks GitHub for real, reads the latest release, and lists its zip file and SHA-256 for ViceHook and for a plugin whose manifest names the same repo.
+
+[07:22:05.679] update check: the answer is yes
+[07:22:05.679] update check: asking GitHub for the latest release of ViceHook and of each plugin that names one
+[07:22:06.267] update check: ViceHook 0.20.0 is the latest
+[07:22:06.267] update check: ViceHookTest.asi v0.20.0 is out (this is 0.0.1): ViceHook-0.20.0-windows-x64.zip sha256 15543eee3d85d44afa7cf36e9667d2993a6c279aeed73bd4b306bd1877757bdd
+[07:22:06.332] update check: the answer is no
+[07:22:06.331] selftest PASS [strict]: B34: asking GitHub for real lists the real latest release for ViceHook and for a plugin whose manifest names the repo, with the release file and its SHA-256 (started 1, status 2, 2 entries, requests 0 -> 2; ViceHook answered 1 latest v0.20.0 file ViceHook-0.20.0-windows-x64.zip sha 15543eee3d85... newer 0; plugin answered 1 latest v0.20.0 file ViceHook-0.20.0-windows-x64.zip newer 1)
+[07:22:06.332] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev 06b5e7f; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Exactly two requests were made (requests 0 -> 2) and no log line says the answer came from the self-test's files. The run is homePC job b34r-06b5e7f. The part deletes its manifest and sets the answer back to no when it ends.

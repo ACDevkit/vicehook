@@ -499,7 +499,7 @@ void spawn(const std::vector<std::string>& t) {
     std::string kind = t.size() > 1 ? upper(t[1]) : "";
     if (t.size() < 3 || !(kind == "VEHICLE" || kind == "PED" || kind == "OBJECT") ||
         !(parseInt(t[2], key) || (t[2][0] == '$' && lookup(t[2], 'a', two) && (key = two[0], true))))
-        return print("spawn object|vehicle|ped 0x<model key>|$n   (GET_ENTITY_MODEL veh gives a key)", kErr);
+        return print("spawn object|vehicle|ped 0x<model key>|$n [plate TEXT]   (GET_ENTITY_MODEL veh gives a key)", kErr);
     uint64_t me[2];
     if (!lookup("me", 'e', me)) return print("no player", kErr);
     Entity ped{me[0], me[1]};
@@ -513,6 +513,11 @@ void spawn(const std::vector<std::string>& t) {
     uint64_t cells[2] = {e.a, e.b};
     addResult("e", cells, 2);
     print("$" + std::to_string(g_results.size()) + " = " + formatCells("e", cells, 2), kOk);
+    if (kind == "VEHICLE" && t.size() > 4 && upper(t[3]) == "PLATE") {  // spawn vehicle KEY plate TEXT (_ for a space)
+        std::string text = t[4];
+        for (char& c : text) if (c == '_') c = ' ';
+        print(vehiclePlateSet(e, text.c_str()) ? "plate text set" : "plate text not set (1 to 8 of A-Z 0-9)", kOk);
+    }
 }
 
 // rpfmod info | list | install PATH | uninstall NAME | job N: the vicerpf mod exports (src/rpfmods.cpp).
@@ -569,13 +574,18 @@ void help() {
              "call 0xID cells...    any native id with raw cells (ints, 1.5f floats, \"text\", &0)",
              "peek ADDR|$n|&n [bytes]   memory as 64-bit words (a task object a native returned, a buffer)",
              "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
+             "bundle                zip the logs, crash report, settings, plugin list and versions for a bug report (nothing is sent)",
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
+             "plate get|set $n [TEXT]  a vehicle's plate text; set takes until the plate is drawn (_ stands for a space)",
+             "updates [yes|no|check]  the update check: its answer, and what it found (yes or no answers it; check starts a pass)",
+             "part list|fits|add|remove $n [HEXID]  a vehicle's parts (part value HEXID FIELDHEX: a wheel step's number)",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
-             "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
+             "spawn object|vehicle|ped KEY [plate TEXT]  create one 3 m in front of you (KEY: a 64-bit model key or $n; a vehicle can take a plate text, _ for a space)",
              "find TEXT             natives whose name contains TEXT",
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
+             "pools                 how full the ped, vehicle and object pools are (in use / room)",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
              "flow [active [N] | finished [N] | node NODE | guid NODE | post NODE PORT [KIND]]   story flow runner:",
@@ -593,10 +603,12 @@ void help() {
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
              "frameshot             save the next frame the game presents (the overlay in it with in_frame) as ViceFrame.png",
              "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
-             "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
+             "   LB RB LT RT UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
              "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
+             "   sticks too: LX= LY= RX= RY= from -1 to 1, up and right positive (pad LX=-1 RT 3000: steer left, throttle)",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
+             "view                  whether pads reach the game now: in front, in plain view, or held (and by what)",
              "where                 the mods folder and ViceHook.log's path",
              "log [N] [TEXT]        the last N (20) lines of ViceHook.log, only those with TEXT when given",
              "lua [@MOD] CODE       run CODE in the Lua host (ViceLua.asi, or ViceMenu with Lua mods), in a fresh",
@@ -652,8 +664,11 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
             {"START", XINPUT_GAMEPAD_START}, {"BACK", XINPUT_GAMEPAD_BACK}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
             {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
-            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}};
+            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}, {"LT", kPadLT}, {"RT", kPadRT}};
         WORD bits = 0;
+        int16_t axes[4] = {};
+        bool anyAxis = false;
+        static const char* const kAxes[] = {"LX=", "LY=", "RX=", "RY="};  // sticks, -1 to 1, up and right positive
         if (t.size() == 2 && upper(t[1]) == "CONNECT") {  // a pad present before the first press: the layer polls it
             padConnect();
             *ok = true;
@@ -664,11 +679,18 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             bool known = false;
             for (const auto& b : kButtons)
                 if (w == b.name) bits |= b.bit, known = true;
+            for (int a = 0; a < 4 && !known; a++) {
+                if (w.rfind(kAxes[a], 0) != 0) continue;
+                char* end = nullptr;
+                const double v = strtod(w.c_str() + 3, &end);
+                if (w.size() <= 3 || *end || !(v >= -1.0 && v <= 1.0)) return "pad: " + t[i] + " wants a value from -1 to 1";
+                axes[a] = static_cast<int16_t>(v < 0 ? v * 32768.0 : v * 32767.0), anyAxis = known = true;
+            }
             if (!known && !(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
-                return "pad A|B|X|Y|START|BACK|LB|RB|UP|DOWN|LEFT|RIGHT ... [ms, 1 to 5000]: what is " + t[i] + "?";
+                return "pad A|B|X|Y|START|BACK|LB|RB|LT|RT|UP|DOWN|LEFT|RIGHT|LX=|LY=|RX=|RY= ... [ms, 1 to 5000]: what is " + t[i] + "?";
         }
-        if (!bits) return "pad: which button? (A, B, X, Y, START, BACK, LB, RB, UP, DOWN, LEFT, RIGHT)";
-        padPress(bits, static_cast<DWORD>(ms));
+        if (!bits && !anyAxis) return "pad: which button or stick? (A, B, X, Y, START, BACK, LB, RB, LT, RT, UP, DOWN, LEFT, RIGHT, LX=, LY=, RX=, RY=)";
+        padPress(bits, static_cast<DWORD>(ms), anyAxis ? axes : nullptr);
         *ok = true;
         return "pad: pressed for " + std::to_string(ms) + " ms";
     }
@@ -935,7 +957,40 @@ void run(const std::string& line) {
         }
         return;
     }
+    if (cmd == "TEXTURES") {  // textures [add STORE OFFSET STORED SIZE FILE | replace STORE KEY PNG | remove ID]: the storage swaps, for testing
+        if (t.size() == 7 && upper(t[1]) == "ADD") {
+            const std::string store = t[2];
+            t.erase(t.begin() + 2);  // the rest as before: OFFSET STORED SIZE FILE
+            std::vector<uint8_t> bytes(static_cast<size_t>(strtoull(t[4].c_str(), nullptr, 0)));
+            FILE* f = nullptr;
+            fopen_s(&f, t[5].c_str(), "rb");  // a test file (ANSI path)
+            const size_t got = f ? fread(bytes.data(), 1, bytes.size(), f) : 0;
+            if (f) fclose(f);
+            if (bytes.empty() || got != bytes.size()) return print("textures add: " + t[5] + " doesn't hold " + t[4] + " bytes", kErr);
+            const int id = textureSwapAdd(store.c_str(), strtoull(t[2].c_str(), nullptr, 0), static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 0)),
+                                          static_cast<uint32_t>(bytes.size()), bytes.data());
+            return id ? print("textures: swap " + std::to_string(id) + " added", kOk) : print(texturesText(), kErr);
+        }
+        if (t.size() == 5 && upper(t[1]) == "REPLACE") {  // textures replace STORE KEY PNG: through vicerpf's texture encode
+            const int id = textureReplace(t[2].c_str(), strtoull(t[3].c_str(), nullptr, 16), t[4].c_str());
+            return id ? print("textures: replaced, id " + std::to_string(id), kOk) : print("textures replace: no swap (ViceHook.log says why)", kErr);
+        }
+        if (t.size() == 3 && upper(t[1]) == "REMOVE")
+            return textureSwapRemove(atoi(t[2].c_str())) ? print("textures: swap removed", kOk) : print("textures: no such swap", kErr);
+        return printLines(texturesText(), kOk, 1000);
+    }
+    if (cmd == "POOLS") {
+        std::string s;
+        const char* const names[] = {"peds", "vehicles", "objects"};
+        for (int k = 0; k < 3; k++) {
+            int used = 0, room = 0;
+            s += std::string(k ? ", " : "") + names[k] + " " +
+                 (poolCapacity(k, &used, &room) ? std::to_string(used) + "/" + std::to_string(room) : "unreadable");
+        }
+        return print(s, kOk);
+    }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
+    if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)
     if (cmd == "WHERE") {
         print("mods folder: " + utf8(vhDir()), kOk);
         return print("log: " + utf8(vhDir() + L"\\ViceHook.log"), kOk);
@@ -945,6 +1000,11 @@ void run(const std::string& line) {
     if (cmd == "MENU") return menuRun();
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "PHONE") {  // the phone's screen (phoneScreenShow): `phone`, `phone show LAYER`, `phone hide`
+        if (t.size() > 2 && t[1] == "show") return print(phoneScreenShow(atoi(t[2].c_str())) ? "that layer is the phone's screen" : "no hooks, or no such layer", kOk);
+        if (t.size() > 1 && t[1] == "hide") return print(phoneScreenShow(0) ? "the game's own phone screen again" : "no hooks", kOk);
+        return print(phoneScreenStatus(), kOk);
+    }
     if (cmd == "FRAMESHOT")
         return frameShot() ? print("the next frame the game presents goes to ViceFrame.png", kOk)
                            : print("the swap chain's Present can't be hooked here", kErr);
@@ -1024,6 +1084,71 @@ void run(const std::string& line) {
     if (cmd == "SPAWN") return spawn(t);
     if (cmd == "PIN") return pin(t);
     if (cmd == "UNPIN") return unpin(t);
+    if (cmd == "BUNDLE") {
+        std::string path, why;
+        return supportBundleMake(&path, &why) ? print("support bundle: " + path, kOk) : print("support bundle failed: " + why, kErr);
+    }
+    if (cmd == "PLATE") {  // plate get $n | plate set $n TEXT   (_ stands for a space in TEXT)
+        uint64_t cells[2] = {0, 0};
+        std::string sub = t.size() > 1 ? t[1] : "";
+        for (char& c : sub) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+        if (t.size() < 3 || (sub != "GET" && sub != "SET") || !lookup(t[2], 'e', cells)) return print("plate get $n | plate set $n TEXT (_ for a space)", kErr);
+        const Vehicle v{cells[0], cells[1]};
+        if (sub == "GET") {
+            char text[16];
+            if (!vehiclePlateGet(v, text, sizeof(text))) return print("no plate object for that vehicle (yet)", kErr);
+            return print(std::string("plate '") + text + "'", kOk);
+        }
+        if (t.size() < 4) return print("plate set $n TEXT", kErr);
+        std::string text = t[3];
+        for (char& c : text) if (c == '_') c = ' ';
+        return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or the plate is drawn already", kOk);
+    }
+    if (cmd == "UPDATES") {  // updates | updates yes | updates no | updates check   (typing yes or check is the player's ask)
+        std::string sub = t.size() > 1 ? upper(t[1]) : "";
+        if (sub == "YES" || sub == "NO") {
+            updatesAnswer(sub == "YES");
+            return print(sub == "YES" ? "update check on (ViceHook.ini [updates] check = 1)" : "update check off", kOk);
+        }
+        if (sub == "CHECK") return print(updatesCheck() ? "asking GitHub..." : "not started: the answer isn't yes, a pass is running, or the last one was under a minute ago", kOk);
+        int requests = 0;
+        const int st = updatesStatus(&requests), state = updatesState();
+        print(std::string("update check: ") + (state == 1 ? "on" : state == 0 ? "off" : "not asked yet") + ", " +
+                  (st == 0 ? "no pass yet" : st == 1 ? "running" : "done") + ", " + std::to_string(requests) + " requests since start", kOk);
+        VhUpdate list[16];
+        const int n = updatesList(list, 16);
+        for (int i = 0; i < n && i < 16; i++)
+            print(std::string(list[i].name) + " " + list[i].current + ": " + (!list[i].answered ? "no answer" : list[i].newer ? std::string(list[i].latest) + " is out, " + (list[i].file[0] ? list[i].file : "no release file") + " sha256 " + (list[i].sha256[0] ? list[i].sha256 : "unknown") : "the latest"), kDim);
+        return;
+    }
+    if (cmd == "PART") {  // part list|fits|add|remove $n [HEXID], part value HEXID FIELD(hex)   (a vehicle's parts, W24)
+        std::string sub = t.size() > 1 ? upper(t[1]) : "";
+        if (sub == "VALUE" && t.size() >= 4) {
+            float v = 0;
+            const uint32_t id = static_cast<uint32_t>(strtoul(t[2].c_str(), nullptr, 16)), field = static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 16));
+            return print(vehiclePartValue(id, field, &v) ? "value " + std::to_string(v) : "no such value", vehiclePartValue(id, field, &v) ? kOk : kErr);
+        }
+        uint64_t cells[2] = {0, 0};
+        if (t.size() < 3 || (sub != "LIST" && sub != "FITS" && sub != "ADD" && sub != "REMOVE") || !lookup(t[2], 'e', cells))
+            return print("part list|fits|add|remove $n [HEXID]   part value HEXID FIELDHEX", kErr);
+        const Vehicle v{cells[0], cells[1]};
+        if (sub == "LIST") {
+            uint32_t ids[512];
+            const int n = getVehicleParts(v, ids, 512);
+            std::string line = std::to_string(n) + " parts:";
+            for (int i = 0; i < n && i < 512; i++) {
+                char b[16];
+                snprintf(b, sizeof(b), " %08x", ids[i]);
+                line += b;
+            }
+            return print(line, n < 0 ? kErr : kOk);
+        }
+        if (t.size() < 4) return print("part " + t[1] + " $n HEXID", kErr);
+        const uint32_t id = static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 16));
+        if (sub == "FITS") return print("fits " + std::to_string(vehicleModFits(v, id)) + " (1 yes, 0 not in this model's list, -1 can't tell)", kOk);
+        const BOOL ok = sub == "ADD" ? addVehiclePart(v, id) : removeVehiclePart(v, id);
+        return print(ok ? "done" : "refused", ok ? kOk : kErr);
+    }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {
         uint64_t id;
@@ -1154,6 +1279,7 @@ void consoleToggle() {
 }
 bool consolePress(const std::string& line, std::string* text, bool* ok) {
     const std::vector<std::string> t = consoleTokens(line);
+    if (t.size() == 1 && upper(t[0]) == "VIEW") return *text = overlayViewText(), *ok = true, true;  // window state only, any thread
     if (t.empty() || (upper(t[0]) != "PAD" && upper(t[0]) != "KEY")) return false;
     *text = pressCommand(t, ok);
     return true;

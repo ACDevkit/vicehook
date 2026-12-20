@@ -1468,7 +1468,7 @@ interface VhNatives {
   "OBJECT::DOES_PICKUP_OBJECT_EXIST": (p0: Entity) => boolean;
   "OBJECT::DOOR_SYSTEM_GET_IS_PHYSICS_LOADED": (p0: number | bigint) => boolean;
   "OBJECT::FIX_OBJECT_FRAGMENT": (p0: Entity) => void;
-  "OBJECT::GET_CLOSEST_OBJECT_OF_TYPE": (p0: Entity, p1: number, p2: number | string, p3: boolean, p4: boolean, p5: boolean) => Entity;
+  "OBJECT::GET_CLOSEST_OBJECT_OF_TYPE": (p0: Vector3, p1: number, p2: number | string, p3: boolean, p4: boolean, p5: boolean) => Entity;
   "OBJECT::GET_OBJECT_FRAGMENT_DAMAGE_HEALTH": (p0: Entity, p1: boolean, p2: boolean) => number;
   "OBJECT::GET_OBJECT_TINT_INDEX": (p0: Entity) => number;
   "OBJECT::GET_OFFSET_FROM_COORD_AND_HEADING_IN_WORLD_COORDS": (p0: Vector3, p1: number, p2: Vector3) => Vector3;

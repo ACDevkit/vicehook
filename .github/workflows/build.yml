@@ -5,9 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu)
+  # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu) and a WinMac
+  # folder, on Linux and on macOS (no sha256sum there)
   linux-installer:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: sh tests/installtest.sh
@@ -51,6 +55,10 @@ jobs:
         run: python tools/mcp.py selftest
       - name: jobcheck selftest
         run: python tools/jobcheck.py selftest
+      - name: results selftest
+        run: python tools/results.py selftest
+      - name: status selftest
+        run: python tools/status.py selftest
       - name: previews selftest
         run: python tools/previews.py selftest
       - name: cliplist selftest
@@ -78,6 +86,11 @@ jobs:
       # The vicerpf mod exports against a stand-in vicerpf.exe: arguments, the loader, exit codes, order, refusals
       - name: rpfmodtest
         run: build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe
+      - name: catalogtest
+        run: build\Release\catalogtest.exe build\Release\fakevicerpf.exe
+      # glbthumb (thumbGet's drawing) on a .glb made in the test: tests/thumbtest.cpp
+      - name: thumbtest
+        run: build\Release\thumbtest.exe
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
       - name: installtest
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
@@ -191,6 +204,17 @@ jobs:
           if ($LASTEXITCODE) { throw "zig build-lib failed ($LASTEXITCODE)" }
       # ViceJS.asi (JavaScript) on the same stand-in, and the TypeScript example against the generated types: they are
       # current (tools/jsnatives.py) and spawn-car.js is what tsc makes of spawn-car.ts.
+      # The VS Code extension (vscode/): its native list is current, its parts pass against a stand-in pipe, and it packs
+      - name: VS Code extension
+        shell: pwsh
+        run: |
+          python tools/vscodenatives.py check
+          node vscode/test/test.js
+          python tools/vsix.py build/vicehook-dev.vsix 0.0.0
+      # tools/vh.ps1 (E5): a new mod of each kind goes to an installed mod in a stand-in mods folder
+      - name: vh new, test, package, deploy
+        shell: pwsh
+        run: ./tests/vhcli.ps1 -Lua build\Release\lua.exe
       - name: jstest
         run: build\Release\jstest.exe
       - name: TypeScript types and example
@@ -205,12 +229,19 @@ jobs:
       # The reverse: plugins built against 0.1.0's and 0.6.0's SDK load on this ViceHook.dll and their calls answer.
       - name: oldpluginhost
         run: build\Release\oldpluginhost.exe
-      # The C++ plugin template builds on its own, against its own copy of the SDK.
-      - name: template builds
+      # The C++ plugin template builds on its own, against its own copy of the SDK, and passes its test in vhsim, the
+      # plugin simulator; then the same test on the simulator built from this commit (sdk/sim), whose generated files
+      # are current (tools/simgen.py).
+      - name: template builds and passes in the simulator
         working-directory: template
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
+          foreach ($sim in 'build\vhsim\vhsim.exe', '..\build\vhsim\vhsim.exe') {
+            & $sim build\Release\MyPlugin.asi --result PLAYER_PED_ID=7 --result GET_ENTITY_MAX_HEALTH=200 --select "My plugin/Heal me" --expect "native ENTITY::SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: My plugin: healed"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          python ..\tools\simgen.py check
       # The phone app example's plugin builds against the template's SDK.
       - name: phone app example builds
         working-directory: examples/phone-app
@@ -238,3 +269,14 @@ jobs:
           python tools/abi.py selftest
           python tools/gen_natives.py selftest
           python tools/abi.py check build\Release\ViceHook.dll
+  # The test-mod action (.github/actions/test-mod) on Linux, as a mod's own repository would use it: on a new Lua mod
+  mod-action:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: vh new lua
+        shell: pwsh
+        run: ./tools/vh.ps1 new lua 'Action Mod' -Dir $env:RUNNER_TEMP
+      - uses: ./.github/actions/test-mod
+        with:
+          path: ${{ runner.temp }}/action-mod

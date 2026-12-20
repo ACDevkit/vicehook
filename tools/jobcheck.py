@@ -36,6 +36,7 @@ import tempfile
 
 HOME = os.environ.get("JOBCHECK_HOME", "")  # the second PC's GTA6 share, e.g. \\SECOND-PC\GTA6
 FIELDS = ("from", "repo", "commit", "run", "layers", "boots")
+TAKES_ARG = {"others", "settle"}  # parts whose next word is theirs: a key to press, seconds to wait
 SPECS_COMMIT = "4ab0eea"  # live.py: --specs, pictures checked before the verdict
 NEEDS_VICERPF = {"atlas": "gameAtlas copies the game's font files out with vicerpf"}
 LOOSE_KINDS = ("common", "platform", "audio", "g", "stream")  # what goes inside loose\<mod>\ (vicerpf mod pack --loose)
@@ -109,7 +110,10 @@ def check(job_path, home=HOME, repo=None, git=git):
                 continue
             plugin = arg(ln, "Plugin") or ("ViceHookTest" if re.search(r"live\.ps1|run\.ps1|-NoMenu", ln, re.I) else "ViceMenu")
             code = git(repo, "show", "%s:%s" % (src, PLUGIN_FILE.get(plugin, PLUGIN_FILE["ViceHookTest"])))[1]
-            for w in re.split(r"[,\s]+", words.strip()):
+            ws = re.split(r"[,\s]+", words.strip())
+            for i, w in enumerate(ws):
+                if i and ws[i - 1] in TAKES_ARG:
+                    continue  # "others KEY", "settle N": the word after is the part's own, not a part
                 if w and w not in ("default", "hold") and '"%s"' % w not in code:
                     err("part %r isn't in %s's %s at %s: the plugin would run another part or none"
                         % (w, plugin, PLUGIN_FILE.get(plugin, "?"), src))
@@ -228,6 +232,8 @@ def selftest():
         expect("w5-6aad6c1: a branch without live.py --specs", has(f, "older than 4ab0eea"), "; ".join(f))
         f = job("noluau", "old", [r"& 'E:\GTA6\layers\rt.ps1' -Layer larp -NoMenu -Word luau -Minutes 30"])
         expect("a part word the build doesn't have", has(f, "ERROR: part 'luau' isn't in ViceHookTest"), "; ".join(f))
+        f = job("others-f5", "old", [r"& 'E:\GTA6\layers\rt.ps1' -Layer larp -NoMenu -Word 'others F5' -Minutes 30"])
+        expect("others KEY: the key after others isn't read as a part", not has(f, "part 'F5'"), "; ".join(f))
         f = job("w12-3ff6abb", "new", [c2 % r"E:\GTA6\research-scratch\w12\loose"])
         expect("w12-3ff6abb: a loose file not under a mod folder", has(f, "has stream at its top"), "; ".join(f))
         f = job("w12-7686a99", "new", [c2 % r"E:\GTA6\research-scratch\w12ok\loose"])

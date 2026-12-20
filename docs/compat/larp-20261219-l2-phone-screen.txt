@@ -1,0 +1,27 @@
+L2 (Lua): drawing on the phone's screen (B14), vh.phone and phoneScreenShow at fc51479 under larp, 2026-12-19
+
+Two runs. The draw itself ran on this PC's live game (live.ps1, part phonescreen, run live-20261219-131538-phonescreen).
+The Lua side ran on the second test PC (homePC l2ph-fc51479, rt.ps1 -NoMenu -Word lua, ViceHook built there from
+fc51479, the mods folder as in larp-20261219-l2-thumb.txt).
+
+The phonescreen part opens the phone (pad CONNECT, then INPUT_PHONE on pads 0 to 2), records a layer (a blue banner, the
+text "ViceHook layer", a half-clear white box and a red bar), and calls phoneScreenShow(layer). It takes a picture of the
+frame, calls phoneScreenShow(0) and takes another. Then it cancels until phoneScreenOpen() says the phone is closed.
+
+What the run shows, on this PC: 9 PASS, 0 FAIL. phoneScreenShow(999) is FALSE and phoneScreenShow(0) is TRUE. The phone
+is seen open. With the layer on, the banner is 85% within 45 of its colour on the phone's screen, the red bar 89%, and
+the text region differs from the picture with the layer off by 88%. With it off, none of them show (0.0%). The phone
+closes after 3 cancels (it sat in a message thread, where one cancel goes back one screen). No crash, and the
+device-removal recorder (LARP_D3D12_DRED=1) was on.
+
+On homePC the lua part is 28 strict PASS, 0 FAIL, shots 16/0. The new check records a layer and calls
+vh.phone.show(layer) (true), vh.phone.show(987654) (nil and "that isn't one of this mod's layers (vh.layer_begin makes
+one)"), hide (true, then false), show again, vh.layer_free (true; the layer comes off the phone first, so hide is then
+false), and vh.phone.screen() (512 x 1024). is_open() is false there, as the part does not open the phone.
+
+It draws with its own D3D12 list right after the game's list that ends the phone's UI pass, so the game's lists are
+never touched (docs/research/phone-screen.md). The earlier route through Direct2D on D3D11On12 crashed homePC's game and
+is gone. The probe of this (b14draw-7f69619) also passed on homePC.
+
+Not covered here: the phone's own content (apps, messages, contacts, calls). Those are read and written through the
+game's scripts and come later.

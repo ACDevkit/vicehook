@@ -1,0 +1,31 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game's own screen: no blue banner",
+   "box": [
+    0.53,
+    0.185,
+    0.045,
+    0.05
+   ],
+   "expect": "colour",
+   "colour": "#003390",
+   "tol": 45,
+   "max": 0.02
+  },
+  {
+   "name": "the game's own screen: no red bar",
+   "box": [
+    0.42,
+    0.555,
+    0.11,
+    0.06
+   ],
+   "expect": "colour",
+   "colour": "#AF2B35",
+   "tol": 45,
+   "max": 0.02
+  }
+ ]
+}

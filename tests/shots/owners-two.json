@@ -1,0 +1,29 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "ViceMenu on the left",
+   "box": [
+    0.03,
+    0.1,
+    0.2,
+    0.05
+   ],
+   "expect": "drawn",
+   "min": 0.9
+  },
+  {
+   "name": "the plugin's menu over it on the right, its orange title",
+   "box": [
+    0.63,
+    0.21,
+    0.3,
+    0.05
+   ],
+   "expect": "colour",
+   "colour": "#FF8020",
+   "tol": 40,
+   "min": 0.03
+  }
+ ]
+}

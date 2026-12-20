@@ -194,6 +194,66 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
     return FALSE;
 }
 
+// B27, what a script owns. The game stops a script's spawns at what the script owns as mission entities (98 vehicles and 120 peds
+// on build 1.0.2.1; objects were made 200 of 200 with no stop seen), not at the pool's size. GET_ENTITY_SCRIPT gives the owning
+// script's thread id (a small number: 7 for a plugin's own cars and peds, measured on larp 2026-12-19, not a name hash as first
+// assumed), so the tally is over the pool's entities that are mission entities, by that id; the name hash comes from the id.
+constexpr uint64_t kGetEntityScript = 0x5B4D4934A2E49B9Eull, kIsMissionEntity = 0xB24B442EEC7E6F09ull, kThisThreadId = 0x9410969FAAADA3CBull,
+                   kHashOfThread = 0xCA4D7C2F8DB34762ull;
+constexpr int kScriptLimit[3] = {120, 98, 0};  // peds, vehicles, objects (none seen)
+
+std::vector<VhScriptSpawns> scriptTally(int onlyKind = -1) {
+    std::vector<VhScriptSpawns> out;
+    nativeInit(0x6471F11FF69D8A77ull);  // PLAYER_PED_ID
+    const uint64_t* pr = nativeCall();
+    const Entity player{pr[0], pr[1]};
+    for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+        if (onlyKind >= 0 && kind != onlyKind) continue;
+        const int n = worldGetAll(kind, nullptr, 0);
+        if (n <= 0) continue;
+        std::vector<Entity> ents(static_cast<size_t>(n) + 32);
+        const int got = std::min<int>(worldGetAll(kind, ents.data(), static_cast<int>(ents.size())), static_cast<int>(ents.size()));
+        for (int i = 0; i < got; i++) {
+            // the player's own ped is left out: it reads as owned by the plugins' thread after a run's spawns, and is no spawn of a script
+            if (kind == VH_WORLD_PEDS && ents[i].a == player.a && ents[i].b == player.b) continue;
+            nativeInit(kIsMissionEntity), nativePush64(ents[i].a), nativePush64(ents[i].b);
+            if (!(nativeCall()[0] & 0xFF)) continue;
+            nativeInit(kGetEntityScript), nativePush64(ents[i].a), nativePush64(ents[i].b);
+            const uint32_t thread = static_cast<uint32_t>(nativeCall()[0]);
+            if (!thread) continue;
+            VhScriptSpawns* s = nullptr;
+            for (auto& o : out)
+                if (o.thread == thread) s = &o;
+            if (!s) {
+                nativeInit(kHashOfThread), nativePush64(thread);
+                out.push_back(VhScriptSpawns{thread, static_cast<uint32_t>(nativeCall()[0]), 0, 0, 0}), s = &out.back();
+            }
+            (kind == VH_WORLD_VEHICLES ? s->vehicles : kind == VH_WORLD_PEDS ? s->peds : s->objects)++;
+        }
+    }
+    return out;
+}
+
+// How many of KIND the calling script thread owns now, and the limit it stops at (0: none seen)
+int scriptOwned(int kind) {
+    nativeInit(kThisThreadId);
+    const uint32_t me = static_cast<uint32_t>(nativeCall()[0]);
+    for (const auto& s : scriptTally(kind))
+        if (s.thread == me) return kind == VH_WORLD_VEHICLES ? s.vehicles : kind == VH_WORLD_PEDS ? s.peds : s.objects;
+    return 0;
+}
+
+// A spawn at the script's limit is refused here, at once, with the count: the game would take the call and let it time out
+// ("not done after 300 frames")
+bool atScriptLimit(int kind, const char* what) {
+    if (kind < 0 || kind > 2 || !kScriptLimit[kind]) return false;
+    const int owned = scriptOwned(kind);
+    if (owned < kScriptLimit[kind]) return false;
+    vhLog("%s: refused: this script already owns %d %s, the most the game lets one script own (letting some go, or deleting them, makes room)", what, owned,
+          kind == VH_WORLD_VEHICLES ? "vehicles" : "peds");
+    return true;
+}
+
 bool ready(const char* what) {
     // An unload handler's stand-in script has no fiber: scriptWait returns at once, so the task would be left behind
     if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), false;
@@ -204,6 +264,26 @@ bool ready(const char* what) {
     return off.empty();
 }
 
+// The entity pools (B5, B27). A pool's global points at a header: +0x00 the entities, +0x08 u32 stride, +0x0C u32
+// capacity, +0x10 u32 used, +0x28 one u32 of flags per slot, +0x30 u32 mask. Entity +0x30 is its type (2 vehicle,
+// 3 ped, 4 object). Layout seen in VISE (MIT).
+struct PoolHeader {
+    uint64_t storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead, slots;
+    uint32_t mask, pad;
+};
+const char* const kPoolName[] = {"peds", "vehicles", "objects"};
+// KIND's header (VH_WORLD_PEDS, _VEHICLES or _OBJECTS), checked; false when the pattern is missing or it doesn't
+// read as a pool
+bool poolHeader(int kind, PoolHeader* h) {
+    static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || !pattern(kPool[kind]).at) return false;
+    uint64_t at = 0;
+    return memRead(pattern(kPool[kind]).at, &at, 8) && at && memRead(reinterpret_cast<void*>(at), h, sizeof(*h)) &&
+           h->storage >= 0x10000 && h->slots >= 0x10000 && h->stride >= 0x40 && h->stride <= 0x4000 && h->capacity &&
+           h->capacity <= 65536 && h->mask && h->used <= h->capacity;
+}
 }  // namespace
 
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
@@ -221,7 +301,7 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
 
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
-    if (!out || !ready(what)) return FALSE;
+    if (!out || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
     uint32_t token = tokenFor(kPedTask);
     if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
@@ -242,7 +322,7 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
 
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
-    if (!out || !ready(what)) return FALSE;
+    if (!out || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
@@ -367,7 +447,10 @@ VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
     }
     nativeInit(kApplyItemToPed);
     for (uint64_t v : {ped.a, ped.b, req[0], req[1], uint64_t{0}}) nativePush64(v);
-    return (nativeCall()[0] & 0xFF) ? TRUE : (vhLog("%s: the game did not put outfit 0x%08X on the ped", what, outfit), FALSE);
+    pedDressOwn(ped.a, ped.b);  // not one the game made itself (pedsDressed)
+    const bool on = nativeCall()[0] & 0xFF;
+    pedDressOwn(ped.a, ped.b);  // its list add can come a little later
+    return on ? TRUE : (vhLog("%s: the game did not put outfit 0x%08X on the ped", what, outfit), FALSE);
 }
 
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) {
@@ -695,16 +778,8 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     return TRUE;
 }
 
-// ---- B5: every ped, vehicle and object the game has, from its entity pools. A pool's global points at a header:
-// +0x00 the entities, +0x08 u32 stride, +0x0C u32 capacity, +0x10 u32 used, +0x28 one u32 of flags per slot, +0x30
-// u32 mask. Entity +0x30 is its type (2 vehicle, 3 ped, 4 object). Layout seen in VISE (MIT).
+// ---- B5: every ped, vehicle and object the game has, from its entity pools (poolHeader above)
 namespace {
-struct PoolHeader {
-    uint64_t storage;
-    uint32_t stride, capacity, used, reserved;
-    uint64_t pages, freeHead, slots;
-    uint32_t mask, pad;
-};
 // The 16-byte handle natives take, under a guard; false when it faulted or the entity has none. Mode 0 only looks it
 // up: mode 2 makes one for an entity without, and a walk of the objects that way filled a pool of the game's and
 // stopped it (seen in game 2026-12-17).
@@ -767,19 +842,46 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     }
     static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
     static const uint8_t kType[] = {3, 2, 4};
-    static const char* const kName[] = {"peds", "vehicles", "objects"};
+    const char* const* kName = kPoolName;
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
     std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
     if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
-    uint64_t at = 0;
     PoolHeader h{};
-    if (!memRead(pattern(kPool[kind]).at, &at, 8) || !at || !memRead(reinterpret_cast<void*>(at), &h, sizeof(h)) ||
-        h.storage < 0x10000 || h.slots < 0x10000 || h.stride < 0x40 || h.stride > 0x4000 || !h.capacity || h.capacity > 65536 || !h.mask)
-        return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
+    if (!poolHeader(kind, &h)) return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
     std::vector<uint32_t> flags(h.capacity);
     if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
     std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
-    if (!memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size())) return vhLog("%s: the %s pool's entities can't be read", what, kName[kind]), -1;
+    // Under VODKA 0.8.1 part of the storage block isn't readable in one piece (vicehook #83): then it's read region by
+    // region, each readable region in one go, and slots in a region that can't be read are left out. Not slot by slot:
+    // each read asks Windows about its pages, which took about 0.7 ms a read under larp (3.4 s for the objects pool).
+    // ViceHook.ini [debug] pool_bulk_fail=1 makes that read fail on purpose, so the slot-by-slot path runs in a test
+    static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
+    static bool saidDrill;
+    if (drill && !saidDrill)
+        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): worldGetAll's one read of a pool fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini");
+    const bool bulk = !drill && memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size()) != FALSE;
+    std::vector<std::pair<size_t, size_t>> readable;  // [from, to) offsets into items, when not read in one piece
+    if (!bulk) {
+        const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + items.size();
+        for (uintptr_t a = start; a < end;) {
+            MEMORY_BASIC_INFORMATION mi{};
+            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+            const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
+            if (to <= a) break;
+            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                memRead(reinterpret_cast<void*>(a), items.data() + (a - start), to - a))
+                readable.push_back({a - start, to - start});
+            a = to;
+        }
+    }
+    static bool saidRegions[3];
+    if (!bulk && !saidRegions[kind])
+        saidRegions[kind] = true, vhLog("%s: the %s pool's storage isn't readable in one piece: read region by region, %zu readable", what, kName[kind], readable.size());
+    auto inReadable = [&](size_t off) {
+        for (const auto& r : readable)
+            if (off >= r.first && off < r.second) return true;
+        return false;
+    };
     int n = 0, typed = 0, full = 0;
     for (uint32_t i = 0; i < h.capacity; i++) {
         // a full mask is a used slot in all three pools: in the vehicle pool too, where VISE's vehicle code read it as
@@ -788,7 +890,11 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         full++;
         const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
         // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
-        if (kind != VH_WORLD_VEHICLES && items[static_cast<size_t>(i) * h.stride + 0x30] != kType[kind]) continue;
+        if (kind != VH_WORLD_VEHICLES) {
+            const size_t at = static_cast<size_t>(i) * h.stride + 0x30;
+            if (!bulk && !inReadable(at)) continue;
+            if (items[at] != kType[kind]) continue;
+        }
         typed++;
         Entity ent;
         if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
@@ -799,6 +905,49 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
                                        what, kName[kind], h.capacity, h.used, h.mask, full, typed, n);
     return n;
+}
+
+// B27: how full a pool is, from its own header (the counts worldGetAll logs once)
+VH_API BOOL poolCapacity(int kind, int* used, int* max) {
+    PoolHeader h{};
+    if (!poolHeader(kind, &h)) return FALSE;
+    if (used) *used = static_cast<int>(h.used);
+    if (max) *max = static_cast<int>(h.capacity);
+    return TRUE;
+}
+
+// B27: how many of KIND the calling script owns (the mission entities it made), and the limit the game stops its spawns at
+VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) {
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS) return FALSE;
+    if (!scriptCanWait()) return FALSE;  // natives from a script only
+    if (count) *count = scriptOwned(kind);
+    if (limit) *limit = kScriptLimit[kind];
+    return TRUE;
+}
+
+// B27: every script that owns a mission entity in the world: its name hash and how many of each kind
+VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) {
+    if (!scriptCanWait() || (cap > 0 && !out)) return -1;
+    const std::vector<VhScriptSpawns> all = scriptTally();
+    for (int i = 0; i < cap && i < static_cast<int>(all.size()); i++) out[i] = all[i];
+    return static_cast<int>(all.size());
+}
+
+// The engine object of a vehicle by its handle: the vehicle pool walked as worldGetAll does, each used slot's handle
+// compared. 0 when it isn't found. (P_ENTITY_REF would not do: it only resolves a ped.)
+uint64_t vehiclePointer(uint64_t ha, uint64_t hb) {
+    const Entity e{ha, hb};
+    PoolHeader h{};
+    if (!pattern(P_ENTITY_HANDLE).at || !pattern(P_VEHICLE_POOL).at || !poolHeader(VH_WORLD_VEHICLES, &h)) return 0;
+    std::vector<uint32_t> flags(h.capacity);
+    if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return 0;
+    for (uint32_t i = 0; i < h.capacity; i++) {
+        if ((flags[i] & h.mask) != h.mask) continue;
+        const uint64_t at = h.storage + static_cast<uint64_t>(i) * h.stride;
+        Entity ent;
+        if (handleGuarded(pattern(P_ENTITY_HANDLE).at, at, &ent) && ent == e) return at;
+    }
+    return 0;
 }
 
 // ---- B11: the game's own HUD. The objective line: the game's objective manager, its set_text, print and clear and

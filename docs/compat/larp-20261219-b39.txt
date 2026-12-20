@@ -1,0 +1,73 @@
+larp, 2026-12-19, homePC job b39c-653b8bc (branch b39-natives 653b8bc): 10 fresh boots through rt.ps1 with ViceHook.ini [debug] detour_drill=1, part drill75. Row B39, vicehook #75. The drill writes a 14-byte far jump (FF 25 00000000 + an 8-byte address) over GET_GAME_TIMER, GET_FRAME_COUNT, GET_FRAME_TIME and GET_ID_OF_THIS_THREAD's handlers, to pass-through stubs, before ViceHook binds the natives, as another mod's detours would be.
+Result: 10 of 10 launches on, 20 PASS 0 FAIL; no crash, no device loss.
+
+== b39c-01-larp-nomenu-drill75-20261219-162710-run1
+[16:27:11.331] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:27:11.331] natives bound: 6820
+[16:27:11.331] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:27:57.659] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 783 -> 811, GET_GAME_TIMER 27228 -> 28268 over 1 s; this thread
+[16:27:57.665] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:27:57.665] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-02-larp-nomenu-drill75-20261219-162808-run1
+[16:28:09.681] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:28:09.681] natives bound: 6820
+[16:28:09.681] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:28:55.728] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 781 -> 799, GET_GAME_TIMER 27173 -> 27883 over 1 s; this thread
+[16:28:55.735] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:28:55.735] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-03-larp-nomenu-drill75-20261219-162906-run1
+[16:29:07.575] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:29:07.575] natives bound: 6820
+[16:29:07.575] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:29:53.623] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 784 -> 803, GET_GAME_TIMER 27200 -> 27903 over 1 s; this thread
+[16:29:53.630] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:29:53.630] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-04-larp-nomenu-drill75-20261219-163004-run1
+[16:30:05.612] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:30:05.612] natives bound: 6820
+[16:30:05.612] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:30:50.613] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 783 -> 801, GET_GAME_TIMER 27317 -> 28014 over 1 s; this thread
+[16:30:50.623] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:30:50.623] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-05-larp-nomenu-drill75-20261219-163101-run1
+[16:31:02.675] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:31:02.675] natives bound: 6820
+[16:31:02.675] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:31:49.140] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 784 -> 802, GET_GAME_TIMER 27384 -> 28089 over 1 s; this thread
+[16:31:49.145] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:31:49.145] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-06-larp-nomenu-drill75-20261219-163200-run1
+[16:32:00.979] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:32:00.979] natives bound: 6820
+[16:32:00.979] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:32:47.185] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 784 -> 808, GET_GAME_TIMER 27269 -> 28186 over 1 s; this thread
+[16:32:47.193] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:32:47.193] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-07-larp-nomenu-drill75-20261219-163258-run1
+[16:32:59.145] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:32:59.145] natives bound: 6820
+[16:32:59.145] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:33:43.817] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 782 -> 801, GET_GAME_TIMER 27106 -> 27839 over 1 s; this thread
+[16:33:43.826] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:33:43.826] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-08-larp-nomenu-drill75-20261219-163354-run1
+[16:33:55.690] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:33:55.690] natives bound: 6820
+[16:33:55.690] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:34:40.936] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 780 -> 803, GET_GAME_TIMER 27124 -> 28022 over 1 s; this thread
+[16:34:40.943] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:34:40.943] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-09-larp-nomenu-drill75-20261219-163452-run1
+[16:34:52.787] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:34:52.787] natives bound: 6820
+[16:34:52.787] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:35:38.604] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 782 -> 800, GET_GAME_TIMER 27167 -> 27839 over 1 s; this thread
+[16:35:38.612] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:35:38.612] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b39c-10-larp-nomenu-drill75-20261219-163549-run1
+[16:35:50.497] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[16:35:50.497] natives bound: 6820
+[16:35:50.497] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[16:36:35.357] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 784 -> 802, GET_GAME_TIMER 27178 -> 27847 over 1 s; this thread
+[16:36:35.363] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[16:36:35.363] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev 653b8bc; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

@@ -99,7 +99,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/textures.cpp src/pose.cpp src/peddress.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
@@ -259,11 +259,20 @@ install(TARGETS ViceModSdk RUNTIME DESTINATION bin)
 install(TARGETS ViceJS RUNTIME DESTINATION bin)
 install(FILES js/types/vh.d.ts DESTINATION SDK/js)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
+install(DIRECTORY sdk/sim/ DESTINATION SDK/sim)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
               docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md docs/luau.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
+# vh (tools/vh.ps1, docs/vh.md): new, test, package and deploy a mod, with the templates vh new copies
+install(FILES tools/vh.ps1 tools/vh.bat DESTINATION .)
+install(FILES docs/vh.md DESTINATION docs)
+install(DIRECTORY template-lua/ DESTINATION templates/lua PATTERN dist EXCLUDE PATTERN build EXCLUDE)
+install(DIRECTORY template/ DESTINATION templates/cpp PATTERN build EXCLUDE)
+install(DIRECTORY template-rust/ DESTINATION templates/rust PATTERN target EXCLUDE PATTERN Cargo.lock EXCLUDE)
+install(FILES examples/js/spawn-car.js DESTINATION templates/js)
+install(FILES examples/csharp/SpawnCar.cs DESTINATION templates/cs)
 # The loader stays out of this zip: install.ps1 copies every .dll in bin\ into each mods folder, and a layer that loads
 # mods itself must not get it. Last, so it sees everything installed above.
 install(CODE [[
@@ -275,7 +284,7 @@ install(CODE [[
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/textures.cpp src/pose.cpp src/peddress.cpp src/handling.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
 target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
@@ -294,6 +303,8 @@ foreach(kind slow fault crash)
   set_target_properties(vh-${kind} PROPERTIES SUFFIX ".asi")
 endforeach()
 # ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
+# vhsim, the plugin simulator, in build/vhsim: built here against this commit's headers (sdk/sim/README.md)
+add_subdirectory(sdk/sim)
 add_library(ViceHookTest SHARED tests/vhtest.cpp)
 target_link_libraries(ViceHookTest PRIVATE ViceHook)
 set_target_properties(ViceHookTest PROPERTIES SUFFIX ".asi")
@@ -302,7 +313,7 @@ target_compile_definitions(ViceHookTest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/textures.cpp src/pose.cpp src/peddress.cpp src/handling.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
@@ -316,13 +327,13 @@ set_target_properties(spawn-car-c PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STAND
 add_library(visestubcore SHARED tests/visestubcore.cpp)
 add_library(visestub SHARED tests/visestub.cpp)
 set_target_properties(visestub PROPERTIES SUFFIX ".asi")
-add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/textures.cpp src/pose.cpp src/peddress.cpp src/handling.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
 target_link_libraries(visetest PRIVATE minhook psapi gamepictures)
 target_compile_options(visetest PRIVATE /EHa)
 add_dependencies(visetest visestub visestubcore)
 add_library(shvistub SHARED tests/shvistub.cpp)
 set_target_properties(shvistub PROPERTIES SUFFIX ".asi")
-add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/textures.cpp src/pose.cpp src/peddress.cpp src/handling.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/thumbs.cpp src/gameatlas.cpp)
 target_link_libraries(shvitest PRIVATE minhook psapi gamepictures)
 target_compile_options(shvitest PRIVATE /EHa)
 add_dependencies(shvitest shvistub)
@@ -366,6 +377,13 @@ add_executable(atlastest tests/atlastest.cpp)
 add_executable(fakevicerpf tests/fakevicerpf.cpp)
 add_executable(rpfmodtest tests/rpfmodtest.cpp src/rpfmods.cpp)
 target_compile_options(rpfmodtest PRIVATE /EHsc /utf-8)
+# catalogGet (src/catalog.cpp) against the same stand-in: catalogtest build\Release\fakevicerpf.exe
+add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/rpfmods.cpp src/thumbs.cpp)
+target_link_libraries(catalogtest PRIVATE gamepictures)
+target_compile_options(catalogtest PRIVATE /EHsc /utf-8)
+# glbthumb (src/glbthumb.h) on its own: thumbtest [model.glb]
+add_executable(thumbtest tests/thumbtest.cpp)
+target_compile_options(thumbtest PRIVATE /EHsc /utf-8)
 
 add_executable(picturetest tests/picturetest.cpp)
 target_link_libraries(picturetest PRIVATE gamepictures)

@@ -13,4 +13,5 @@
   {"name": "vh.game_atlas_sdf and vh.draw.image_part_sdf: VH in pricedown at 32 px, orange on the dark box", "box": [0.35, 0.915, 0.04, 0.04], "expect": "colour", "colour": "#FF8800", "min": 0.04},
   {"name": "vh.draw.image_part_sdf: VH at 96 px", "box": [0.43, 0.86, 0.10, 0.09], "expect": "colour", "colour": "#FF8800", "min": 0.05},
   {"name": "vh.draw.image_part_sdf: VH at 200 px", "box": [0.57, 0.78, 0.18, 0.16], "expect": "colour", "colour": "#FF8800", "min": 0.05},
-  {"name": "vh.draw.image_part: nothing past the two glyphs", "box": [0.70, 0.39, 0.08, 0.10], "expect": "empty"}]}
+  {"name": "vh.draw.image_part: nothing past the two glyphs", "box": [0.70, 0.39, 0.08, 0.10], "expect": "empty"},
+  {"name": "vh.thumb: the banshee's picture drawn with vh.draw.image", "box": [0.83, 0.60, 0.06, 0.10], "expect": "drawn"}]}

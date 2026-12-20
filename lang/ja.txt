@@ -324,7 +324,6 @@ Vehicle repaired	車両を修理しました
 Vehicles	車両
 Very low	極低
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d ではこの ViceMenu を実行できません：ViceHook.log を確認してください
-ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d が公開されました（現在は %d.%d.%d）：github.com/0x000NULL/vicehook/releases
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d を読み込みました：%s（または RB + 十字キー右）で ViceMenu を開く
 ViceMenu	ViceMenu
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：%d 個の値を認識できず、初期値のままです
@@ -340,7 +339,7 @@ Wind speed	風速
 Window tint	ウィンドウティント
 World	ワールド
 Yes	はい
-Yes: at each start, ViceMenu asks GitHub	はい：起動ごとに ViceMenu が GitHub に問い合わせます
+Yes: at each start, ViceHook asks GitHub	はい：起動ごとに ViceHook が GitHub に問い合わせます
 You are already your own character	あなたはすでに自分のキャラクターです
 You are now %s	あなたは今 %s です
 You are your own character again	自分のキャラクターに戻りました
@@ -733,3 +732,17 @@ No plugin or Lua mod has claimed a key	キーを登録したプラグインや L
 ViceHook and this runner	ViceHook とこのランナー
 Other runners and VISE mods	他のランナーと VISE MOD
 This ViceHook is older than the list of keys in use	この ViceHook は使用中のキー一覧より古いバージョンです
+%s %s is out (this is %s)	%s %s が出ています（これは %s）
+%s %s is the latest	%s %s が最新です
+%s: no answer from GitHub	%s：GitHub から応答なし
+Asking GitHub for updates	GitHub に更新を問い合わせています
+Asking GitHub...	GitHub に問い合わせ中...
+Check now	今すぐ確認
+Misc turns it on	「その他」でオンにできます
+Not now: a check ran under a minute ago	今はできません：前回の確認から1分たっていません
+The update check is off: nothing goes online	更新確認はオフです：何もオンラインに接続しません
+This ViceHook has no update check	この ViceHook には更新確認がありません
+Updates	更新
+Warn when a save starts with mods on	Modが有効な状態でセーブが始まるときに警告する
+Saving with mods on: %s. The save may not load without them.	Modが有効な状態でセーブ中: %s。Modなしではセーブを読み込めない場合があります。
+and %d more	ほか%d件

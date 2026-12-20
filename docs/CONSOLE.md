@@ -30,6 +30,7 @@ Other commands:
 
 - `find TEXT`, `info NAME`, `# note` and `help`
 - `perf`: each plugin's time per frame, its average and the most in one frame (since 0.12.0)
+- `pools`: how full the ped, vehicle and object pools are, as in use / room
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.
@@ -41,6 +42,8 @@ Other commands:
   plugins see them. It's for test scripts sending lines through the control pipe, where no keys file reaches.
   After the first press, or after `pad CONNECT`, slot 0 stays a connected pad with nothing pressed. larp polls an
   empty slot only now and then, so send `pad CONNECT` first and a press lands every time.
+  It holds the sticks too: `LX=`, `LY=`, `RX=` and `RY=` take a value from -1 to 1, up and right positive. So
+  `pad LX=-1 RT 3000` steers fully left with the throttle down for 3 seconds. Newer than 0.25.0.
 - `key F4 [ms]` holds keys down for a moment (150 ms unless given) for plugins such as ViceMenu, the game in front or
   not: `F1` to `F24`, `ENTER`, `ESC`, `BACK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `TAB`, `SPACE`, `DELETE`, a letter or a
   digit, several at once. The game itself doesn't get them. It's for test scripts, like `pad`.
@@ -213,6 +216,10 @@ script presses BACK (the map, picture NAME-map), LEFT and RIGHT (the index on it
 through the other tabs (NAME-02 on) until the first comes round again, and B twice back to the game. It writes
 `shots\NAME.done`, or `shots\NAME.none` with the reason. It tells each screen from the picture and tries each press
 up to 3 times. All of this is pad state through the pipe, no Windows key presses.
+`selftest: legendpic NAME` pictures the index's lists to be read, with nothing checked in them: each tab's own list
+(RIGHT into it, NAME-tab1 on, then LEFT, DOWN and RIGHT to the next), up to 8 or until the first comes round again.
+`selftest: legendpic NAME tab=K` opens only tab K's list and pictures it a page at a time (NAME-tabK-p1, then 10
+DOWNs, p2, up to 4 pages or until a page doesn't change).
 A part that needs the game in a known state first asks for a fixture: `selftest: fixture NAME [PLACE]`. The script
 sets it up through the pipe and checks it took, then writes `shots\NAME.done`, or `shots\NAME.none` with what didn't
 take:
@@ -248,6 +255,33 @@ build doesn't have, `live.ps1` lines whose `-HookIni` differ between `start` and
 top instead of one folder per mod (`loose\<mod>\stream\...`). It exits 1 on an error. To stop a job that has started,
 drop `NAME.cancel` beside its file; never remove or rename the file.
 
+### Which runs passed, and which checks are flaky
+
+`tools/results.py` keeps an index of a PC's runs, one JSON line per run: the job, commit, layer, ViceHook.dll and
+plugin hashes, verdict, counts, parts, time and each check's PASS or FAIL. It reads `live.ps1` and `rt.ps1` run
+folders, and a second PC's job folders with the runs inside them:
+
+```
+python tools/results.py index layers\results --pc main --out results-main.json
+python tools/results.py index \\SECOND-PC\GTA6\layers\results \\SECOND-PC\GTA6\runner\results --jobs \\SECOND-PC\GTA6\runner\jobs --pc second --out results-second.json
+python tools/results.py list results-main.json results-second.json --day 2026-12-19
+python tools/results.py flaky results-main.json results-second.json
+```
+
+A second index only reads folders that changed. `flaky` names each check that passed in one run and failed in
+another of the same build: the same commit, layer and file hashes. A check that differs between layers, or between
+a local build and a committed one, is not flaky.
+
+`tools/status.py` writes a status page of both PCs, a local HTML file that reloads itself: each PC's game.lock and free
+memory, the second PC's queue and its running job with the step it is on, and the last ten results of each.
+
+```
+python tools/status.py --here GTA6 --home \\SECOND-PC\GTA6 --out status.html
+```
+
+It writes the page again every 15 s (`--every`). The second PC's memory comes from its `runner\status.txt`, which it
+writes between steps, so the page shows how old that line is and marks it stale after 30 minutes.
+
 ### For programs: where, log, lua, menu
 
 These console lines are there mostly for programs on the pipe, and work typed too:
@@ -277,8 +311,11 @@ Its tools: `console` (any console line), `native` (one native by name), `lua` (w
 mod), `log`, `menu` (the menu tree), `picture` (the overlay, the
 presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload), `run_part` (one part
 of a test plugin's self-test, as `tools/live.py` runs it) and `fixture` (a named ready state, as a part's
-`selftest: fixture`). `python tools/mcp.py selftest` checks it against a stand-in
-for the game.
+`selftest: fixture`). For scripts that drive and watch the game there are also `player` (where the player is, and a
+teleport), `world` (the clock and the weather, read and set), `stats` (frame time, the pools, the game's memory and
+each plugin's time), `log_stream` (the log's new lines since the last call, filtered, waiting for some), `pad` (a
+sequence of pad presses and waits) and `wait_until` (a log line or a native's answer, up to a timeout, in place of a
+fixed sleep). `python tools/mcp.py selftest` checks it against a stand-in for the game.
 
 vicerpf has an MCP server too, for the game's archives. Add both and one client can read a file out of an archive,
 pack a mod, and check it in the running game:

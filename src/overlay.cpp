@@ -48,7 +48,7 @@
 #include <windows.h>
 #include <d2d1.h>
 #include <dwmapi.h>
-#include <dwrite.h>
+#include <dwrite_1.h>
 #include <wincodec.h>
 
 #include <algorithm>
@@ -86,8 +86,12 @@
 namespace {
 
 // POLY_ and LINE_ take their points from pts; MASK_ON_ opens a mask (beginMask), MASK_OFF_ closes it; ADD_ adds an
-// image's light (drawImageAdd).
-enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_ };
+// image's light (drawImageAdd). LAYER_ (layerDraw: the layer in align, its version in font, the offset in x, y) and
+// BLUR_ (drawBlur: its strength in pts[0]) never reach painting: overlayEndFrame puts a layer's items in its place and
+// takes the blurs out for the present hook. GRAD_ (drawGradient): the second colour in align, across in font, the corner
+// radius and line width (fractions of the window's height) in pts[0] and pts[1]. CLIP_ON_ (clipBegin) keeps what is
+// drawn after it inside its rectangle until its CLIP_OFF_ (clipEnd).
+enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_, LAYER_, BLUR_, GRAD_, CLIP_ON_, CLIP_OFF_ };
 struct Item {
     Kind kind;
     float x, y, w, h;  // text: x, y, -, size; line: -, -, width, -
@@ -109,7 +113,11 @@ std::atomic<bool> g_softText{false};
 std::mutex g_lock;
 std::vector<Item> g_building;   // this frame's items so far, under g_buildLock: a plugin may draw from any thread
 std::mutex g_buildLock;
+// layerBegin to layerEnd on this thread: its draws go into the layer being recorded, not the frame
+thread_local int t_recording = 0;
+thread_local std::vector<Item> t_recorded;
 void build(Item&& it) {
+    if (t_recording) return t_recorded.push_back(std::move(it));
     std::lock_guard<std::mutex> lock(g_buildLock);
     g_building.push_back(std::move(it));
 }
@@ -1069,7 +1077,8 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
     // A mask, or a refused beginMask's marker, and its endMask: the whole window, whatever the grid. So they meet every
     // repainted area, paintArea always sees each pair (its layers stay balanced, and a mask stays open over the items
     // it covers), and a grid that changes repaints everything. A tighter box would break the partial repaint.
-    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_) return {0, 0, static_cast<float>(w), static_cast<float>(h)};
+    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_ || it.kind == CLIP_ON_ || it.kind == CLIP_OFF_)
+        return {0, 0, static_cast<float>(w), static_cast<float>(h)};  // a clip as a mask: each pair is always seen
     if (it.kind == POLY_ || it.kind == LINE_) {
         if (it.pts.size() < 4) return {};
         dirty::Box b{it.pts[0] * w, it.pts[1] * h, it.pts[0] * w, it.pts[1] * h};
@@ -1101,6 +1110,32 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
 }
 
 // RECT_, TEXT_, IMAGE_, POLY_ and LINE_; masks and additive images are paintArea's.
+// drawGradient with Direct2D: a two-stop linear brush, top to bottom or left to right, over a rounded rectangle, filled
+// or (a line width over 0) its outline, drawn inside the rectangle as the software path draws it.
+void drawGradientItem(ID2D1RenderTarget* rt, const Item& it, int w, int h) {
+    const float x0 = it.x * w, y0 = it.y * h, x1 = (it.x + it.w) * w, y1 = (it.y + it.h) * h;
+    const float r = std::min(it.pts[0] * h, std::min(x1 - x0, y1 - y0) / 2), lw = it.pts[1] * h;
+    const D2D1_GRADIENT_STOP stops[2] = {{0.f, colour(it.rgba)}, {1.f, colour(static_cast<uint32_t>(it.align))}};
+    ID2D1GradientStopCollection* coll = nullptr;
+    ID2D1LinearGradientBrush* g = nullptr;
+    if (SUCCEEDED(rt->CreateGradientStopCollection(stops, 2, &coll))) {
+        const D2D1_POINT_2F a = D2D1::Point2F(x0, y0), b = it.font ? D2D1::Point2F(x1, y0) : D2D1::Point2F(x0, y1);
+        rt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(a, b), coll, &g);
+    }
+    if (g) {
+        if (lw > 0) {
+            const float in = std::min(lw, std::min(x1 - x0, y1 - y0) / 2) / 2;
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0 + in, y0 + in, x1 - in, y1 - in),
+                                                       std::max(0.f, r - in), std::max(0.f, r - in)),
+                                     g, in * 2);
+        } else {
+            rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0, y0, x1, y1), r, r), g);
+        }
+        g->Release();
+    }
+    if (coll) coll->Release();
+}
+
 void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, ID2D1SolidColorBrush* brush,
               const Item& it, int w, int h) {
     if (it.kind == IMAGE_) {
@@ -1114,6 +1149,10 @@ void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic
         const D2D1_RECT_F src = part ? D2D1::RectF(it.pts[0], it.pts[1], it.pts[0] + sw, it.pts[1] + sh) : D2D1::RectF(0, 0, sz.width, sz.height);
         rt->DrawBitmap(bmp, D2D1::RectF(x, y, x + bw, y + bh), (it.rgba & 0xFF) / 255.f,
                        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &src);
+        return;
+    }
+    if (it.kind == GRAD_) {
+        drawGradientItem(rt, it, w, h);
         return;
     }
     brush->SetColor(colour(it.rgba));
@@ -1255,16 +1294,32 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
     if (!brush) return S_OK;
     HRESULT result = S_OK;
     rt->SetTransform(D2D1::Matrix3x2F::Translation(-area.l, -area.t));
-    std::vector<MaskLayer> masks;  // one per beginMask still open; a refused one's marker has no layer
-    int open = 0;                  // the masks with a layer
+    // One stack for masks and clips, as Direct2D pops them in reverse order: an endMask or clipEnd first closes what
+    // was opened inside it and is still open. A refused beginMask's marker has no layer.
+    struct Open {
+        bool clip;
+        MaskLayer m;
+    };
+    std::vector<Open> masks;
+    int open = 0;  // the masks with a layer, and the clips
     auto pop = [&] {
-        MaskLayer m = masks.back();
+        Open o = masks.back();
         masks.pop_back();
-        if (!m.layer) return;
+        if (o.clip) {
+            rt->PopAxisAlignedClip();
+            --open;
+            return;
+        }
+        if (!o.m.layer) return;
         rt->PopLayer();
-        m.layer->Release();
-        m.brush->Release();
+        o.m.layer->Release();
+        o.m.brush->Release();
         --open;
+    };
+    auto close = [&](bool clip) {  // the innermost open one of that kind, and anything opened inside it
+        auto it = std::find_if(masks.rbegin(), masks.rend(), [clip](const Open& o) { return o.clip == clip; });
+        if (it == masks.rend()) return;  // an end without its begin does nothing
+        for (size_t n = static_cast<size_t>(it - masks.rbegin()) + 1; n; --n) pop();
     };
     for (size_t i = 0; i < items.size(); ++i) {
         if (boxes && !dirty::meets((*boxes)[i], area)) continue;
@@ -1272,9 +1327,16 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         if (it.kind == MASK_ON_) {
             MaskLayer m;
             if (!it.mask.empty() && pushMask(rt, it, w, h, &m)) ++open;
-            masks.push_back(m);
+            masks.push_back({false, m});
         } else if (it.kind == MASK_OFF_) {
-            if (!masks.empty()) pop();  // an endMask without a beginMask does nothing
+            close(false);
+        } else if (it.kind == CLIP_ON_) {
+            rt->PushAxisAlignedClip(D2D1::RectF(it.x * w, it.y * h, (it.x + it.w) * w, (it.y + it.h) * h),
+                                    D2D1_ANTIALIAS_MODE_ALIASED);  // whole pixels, as the software path clips
+            masks.push_back({true, {}});
+            ++open;
+        } else if (it.kind == CLIP_OFF_) {
+            close(true);
         } else if (it.kind == ADD_) {
             // Direct2D has no blend for it: end drawing, add into the window's picture (only the repainted area, which
             // the target is bound to), and begin again. The DC target takes up the picture as it is at BeginDraw. Not
@@ -1652,10 +1714,10 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
         } else if (it.kind == POLY_ || it.kind == LINE_) {
             const std::vector<float> p = softOutline(s, it);
             for (size_t i = 0; i + 1 < p.size(); i += 2) add(p[i], p[i + 1], p[i], p[i + 1]);
-        } else if (it.kind == ADD_) {
+        } else if (it.kind == ADD_ || it.kind == GRAD_) {
             add(it.x * s.fw, it.y * s.fh, (it.x + it.w) * s.fw, (it.y + it.h) * s.fh);
         }
-        // MASK_ON_ and MASK_OFF_ draw nothing themselves: they only take away from what is inside them.
+        // MASK_ON_, MASK_OFF_, CLIP_ON_ and CLIP_OFF_ draw nothing themselves: they only take away from what is inside.
     }
     l = std::max(l, 0L);
     t = std::max(t, 0L);
@@ -1666,20 +1728,61 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
     return true;
 }
 
+// drawGradient on the CPU: each pixel's cover from its distance to the rounded rectangle (and, for an outline, to the
+// rectangle inside it by the line width), its colour the two colours mixed by where it is from the start edge.
+void softGradient(Soft& s, const Item& it) {
+    const float x0 = it.x * s.fw, y0 = it.y * s.fh, x1 = (it.x + it.w) * s.fw, y1 = (it.y + it.h) * s.fh;
+    const float hw = (x1 - x0) / 2, hh = (y1 - y0) / 2, cx = x0 + hw, cy = y0 + hh;
+    const float r = std::min(it.pts[0] * s.fh, std::min(hw, hh)), lw = std::min(it.pts[1] * s.fh, std::min(hw, hh));
+    auto dist = [&](float px, float py, float in) {  // signed distance to the rounded rectangle shrunk by IN
+        const float rr = std::max(0.f, r - in);
+        const float qx = std::abs(px - cx) - (hw - in) + rr, qy = std::abs(py - cy) - (hh - in) + rr;
+        return std::min(std::max(qx, qy), 0.f) + std::hypot(std::max(qx, 0.f), std::max(qy, 0.f)) - rr;
+    };
+    const uint32_t a = it.rgba, b = static_cast<uint32_t>(it.align);
+    const int px0 = std::max(0, static_cast<int>(x0) - s.ox), py0 = std::max(0, static_cast<int>(y0) - s.oy);
+    const int px1 = std::min(s.w, static_cast<int>(x1 + 1) - s.ox), py1 = std::min(s.h, static_cast<int>(y1 + 1) - s.oy);
+    for (int y = py0; y < py1; y++)
+        for (int x = px0; x < px1; x++) {
+            const float fx = x + s.ox + 0.5f, fy = y + s.oy + 0.5f;
+            float cover = std::clamp(0.5f - dist(fx, fy, 0), 0.f, 1.f);
+            if (lw > 0) cover *= std::clamp(0.5f + dist(fx, fy, lw), 0.f, 1.f);
+            if (cover <= 0) continue;
+            const float t = std::clamp(it.font ? (fx - x0) / (x1 - x0) : (fy - y0) / (y1 - y0), 0.f, 1.f);
+            auto mix = [&](int shift) {
+                return static_cast<uint32_t>(((a >> shift) & 0xFF) + (((b >> shift) & 0xFF) - static_cast<float>((a >> shift) & 0xFF)) * t + 0.5f);
+            };
+            overColour(s.px[static_cast<size_t>(y) * s.w + x], mix(24) << 24 | mix(16) << 16 | mix(8) << 8 | mix(0),
+                       static_cast<uint32_t>(cover * 255 + 0.5f));
+        }
+}
+
 void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items) {
     const size_t n = static_cast<size_t>(s.w) * s.h;
     std::fill_n(s.px, n, 0u);
     // A mask paints what is inside it onto a cleared picture, kept here with the picture from before it; its endMask
     // scales that by the grid and puts it over the picture from before. A refused beginMask's marker keeps nothing.
+    // A clip keeps a copy of the picture at its clipBegin; its clipEnd puts back every pixel outside its rectangle.
     struct Open {
         const Item* mask;
         std::vector<uint32_t> under;
+        const Item* clip = nullptr;
     };
     std::vector<Open> masks;
     int open = 0;
     auto pop = [&] {
         Open o = std::move(masks.back());
         masks.pop_back();
+        if (o.clip) {
+            --open;
+            const Item& c = *o.clip;
+            const int l = static_cast<int>(c.x * s.fw + 0.5f) - s.ox, t = static_cast<int>(c.y * s.fh + 0.5f) - s.oy;
+            const int r = static_cast<int>((c.x + c.w) * s.fw + 0.5f) - s.ox, b = static_cast<int>((c.y + c.h) * s.fh + 0.5f) - s.oy;
+            for (int y = 0; y < s.h; y++)
+                for (int x = 0; x < s.w; x++)
+                    if (x < l || x >= r || y < t || y >= b) s.px[static_cast<size_t>(y) * s.w + x] = o.under[static_cast<size_t>(y) * s.w + x];
+            return;
+        }
         if (!o.mask) return;
         --open;
         for (int y = 0; y < s.h; y++)
@@ -1706,10 +1809,18 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
             ++open;
             masks.back().under.assign(s.px, s.px + n);
             std::fill_n(s.px, n, 0u);
-        } else if (it.kind == MASK_OFF_) {
-            if (!masks.empty()) pop();
+        } else if (it.kind == MASK_OFF_ || it.kind == CLIP_OFF_) {
+            const bool clip = it.kind == CLIP_OFF_;
+            auto o = std::find_if(masks.rbegin(), masks.rend(), [clip](const Open& m) { return (m.clip != nullptr) == clip; });
+            if (o == masks.rend()) continue;  // an end without its begin does nothing
+            for (size_t k = static_cast<size_t>(o - masks.rbegin()) + 1; k; --k) pop();
+        } else if (it.kind == CLIP_ON_) {
+            masks.push_back({nullptr, std::vector<uint32_t>(s.px, s.px + n), &it});
+            ++open;
+        } else if (it.kind == GRAD_) {
+            softGradient(s, it);
         } else if (it.kind == ADD_) {
-            if (open) continue;  // not inside a mask, as on the Direct2D path
+            if (open) continue;  // not inside a mask or a clip, as on the Direct2D path
             Soft::Image* img = softImage(s, wic, it.align);
             if (!img) continue;
             const RECT clip{s.ox, s.oy, s.ox + s.w, s.oy + s.h};
@@ -2124,6 +2235,21 @@ void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
     else vhLog("overlay: ViceOverlay.png not saved");
 }
 
+// ---- B14: the phone's screen. A recorded layer (layerBegin to layerEnd), painted as a 512 x 1024 picture of its own with the
+// same Direct2D target (bound to a second picture in memory for the paint; every paint of the window binds its own first) and
+// handed to present.cpp (phonePictureSet), which draws it on the phone's screen inside the game's frame. Painted again when
+// the layer is recorded again. Defined below, with the layers.
+std::atomic<int> g_phoneLayer{0};
+struct PhonePaint {
+    HDC dc = nullptr;
+    HBITMAP dib = nullptr;
+    uint32_t* bits = nullptr;
+    int layer = 0, version = -2;
+    bool shown = false;
+    int fails = 0;
+};
+void phonePaintTick(ID2D1DCRenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, PhonePaint& pp);
+
 // ---- Timings (ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog) -------------------------------
 
 struct OverlayPerf {
@@ -2207,6 +2333,7 @@ DWORD WINAPI overlayThread(void*) {
     int drawFails = 0;
     OverlayPerf ovPerf;
     bool inFrameShown = false;  // the picture went into the game's frame (present.cpp), the window hidden
+    PhonePaint phonePaint;      // B14
     vhLog("overlay: ready, covering the game window in front or in plain view (per-monitor DPI %s, %s)",
           perMonitor ? "on" : "off", soft ? "drawn in software" : "Direct2D");
 
@@ -2223,6 +2350,7 @@ DWORD WINAPI overlayThread(void*) {
             if (newList) items = g_published;
         }
         tendTextures(soft ? &sw : nullptr);
+        if (!soft && rt) phonePaintTick(rt, dw, wic, phonePaint);  // B14
         const ULONGLONG now = GetTickCount64();
         if (!g_perfLog.load(std::memory_order_relaxed)) {
             ovPerf = OverlayPerf();
@@ -2594,13 +2722,203 @@ void overlayToasts() {
     }
 }
 
+// ---- Cached layers and blur (B29)
+namespace {
+struct Layer {
+    std::vector<Item> items;
+    int version = 0;
+    bool live = false;
+};
+std::mutex g_layerLock;
+std::vector<Layer> g_layers;  // layer N is g_layers[N - 1]
+constexpr size_t kLayersMax = 1024, kLayerItemsMax = 65536;
+std::vector<Item> g_lastRaw;  // the last frame's list with its layers and blurs as drawn, when it had any
+std::mutex g_blurLock;
+std::vector<OverlayBlur> g_blurs;  // this frame's, for the present hook
+
+void moveItem(Item& it, float dx, float dy) {
+    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_) return;  // a mask's grid is the whole window's
+    if (it.kind == POLY_ || it.kind == LINE_) {  // their points; x and y are unused
+        for (size_t i = 0; i + 1 < it.pts.size(); i += 2) it.pts[i] += dx, it.pts[i + 1] += dy;
+        return;
+    }
+    it.x += dx, it.y += dy;
+}
+// The list as painting takes it: each layer's items in its place (layers in layers too, 4 deep), the blurs apart.
+// Under g_layerLock.
+void expandList(const std::vector<Item>& in, float dx, float dy, int depth, std::vector<Item>& out, std::vector<OverlayBlur>& blurs) {
+    for (const Item& it : in) {
+        if (it.kind == LAYER_) {
+            if (depth < 4 && it.align >= 1 && it.align <= static_cast<int>(g_layers.size()) && g_layers[it.align - 1].live)
+                expandList(g_layers[it.align - 1].items, dx + it.x, dy + it.y, depth + 1, out, blurs);
+        } else if (it.kind == BLUR_) {
+            blurs.push_back({it.x + dx, it.y + dy, it.w, it.h, it.pts.empty() ? 0.f : it.pts[0]});
+        } else {
+            out.push_back(it);
+            if (dx != 0 || dy != 0) moveItem(out.back(), dx, dy);
+        }
+    }
+}
+void phonePaintTick(ID2D1DCRenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, PhonePaint& pp) {
+    constexpr int W = 512, H = 1024;  // the phone's screen texture
+    const int layer = g_phoneLayer.load();
+    if (!layer && !pp.shown) return;
+    std::vector<Item> items;
+    int version = -2;  // no layer
+    if (layer) {
+        std::lock_guard<std::mutex> lock(g_layerLock);
+        if (layer <= static_cast<int>(g_layers.size()) && g_layers[layer - 1].live) {
+            version = g_layers[layer - 1].version;
+            if (pp.shown && pp.layer == layer && pp.version == version) return;  // nothing changed
+            std::vector<OverlayBlur> blurs;
+            expandList(g_layers[layer - 1].items, 0, 0, 0, items, blurs);
+        }
+    }
+    if (version == -2) {  // none, or it was freed: the game's own screen again
+        if (pp.shown) phonePictureSet(nullptr, 0, 0), pp.shown = false;
+        pp.layer = layer, pp.version = -2;
+        return;
+    }
+    if (!pp.dib) {
+        pp.dc = CreateCompatibleDC(nullptr);
+        BITMAPINFO bi{};
+        bi.bmiHeader = {sizeof(BITMAPINFOHEADER), W, -H, 1, 32, BI_RGB};
+        void* bits = nullptr;
+        pp.dib = pp.dc ? CreateDIBSection(pp.dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+        if (!pp.dib) {
+            if (pp.fails++ < 3) vhLog("overlay: could not make the phone screen's picture (error %lu)", static_cast<unsigned long>(GetLastError()));
+            return;
+        }
+        SelectObject(pp.dc, pp.dib);
+        pp.bits = static_cast<uint32_t*>(bits);
+    }
+    RECT all{0, 0, W, H};
+    rt->BindDC(pp.dc, &all);
+    std::vector<dirty::Box> boxes(items.size());
+    for (size_t i = 0; i < items.size(); ++i) boxes[i] = itemBox(rt, dw, wic, items[i], W, H);
+    rt->BeginDraw();
+    const HRESULT midway = paintArea(rt, dw, wic, items, &boxes, W, H, dirty::Box{0, 0, static_cast<float>(W), static_cast<float>(H)}, pp.bits, W);
+    HRESULT drawn = rt->EndDraw();
+    if (SUCCEEDED(drawn)) drawn = midway;
+    if (FAILED(drawn)) {
+        if (pp.fails++ < 3) vhLog("overlay: Direct2D couldn't paint the phone screen's layer (0x%08lX)", static_cast<unsigned long>(drawn));
+        return;
+    }
+    phonePictureSet(pp.bits, W, H);
+    pp.layer = layer, pp.version = version, pp.shown = true;
+}
+void setBlurs(std::vector<OverlayBlur>&& b) {
+    std::lock_guard<std::mutex> lock(g_blurLock);
+    g_blurs.swap(b);
+}
+}  // namespace
+
+bool phoneScreenLayer(int layer) {  // B14: which recorded layer is the phone's screen (0: none, the game's own)
+    if (layer) {
+        std::lock_guard<std::mutex> lock(g_layerLock);
+        if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) return false;
+    }
+    g_phoneLayer = layer;
+    if (g_wake) SetEvent(g_wake);
+    return true;
+}
+
+void overlayLayerStop() {
+    if (t_recording) layerEnd();
+}
+
+void overlayBlurRects(std::vector<OverlayBlur>* out) {
+    std::lock_guard<std::mutex> lock(g_blurLock);
+    *out = g_blurs;
+}
+
 void overlayEndFrame() {
     std::lock_guard<std::mutex> lock(g_lock);
     std::lock_guard<std::mutex> building(g_buildLock);
-    if (g_building == g_published) return;  // nothing changed: no repaint
-    g_published.swap(g_building);
+    const bool special = std::any_of(g_building.begin(), g_building.end(), [](const Item& it) { return it.kind == LAYER_ || it.kind == BLUR_; });
+    if (!special) {
+        if (!g_lastRaw.empty()) g_lastRaw.clear(), setBlurs({});
+        if (g_building == g_published) return;  // nothing changed: no repaint
+        g_published.swap(g_building);
+    } else {
+        // the same layers (and versions), offsets and blurs as the last frame: nothing to put together again
+        if (g_building == g_lastRaw) return;
+        std::vector<Item> out;
+        std::vector<OverlayBlur> blurs;
+        {
+            std::lock_guard<std::mutex> layers(g_layerLock);
+            expandList(g_building, 0, 0, 0, out, blurs);
+        }
+        g_lastRaw.swap(g_building);
+        setBlurs(std::move(blurs));
+        if (out == g_published) return;
+        g_published.swap(out);
+    }
     g_dirty = true;
     SetEvent(g_wake);
+}
+
+VH_API int layerBegin(int layer) {
+    if (t_recording) return -1;
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (layer == 0) {
+        for (size_t i = 0; i < g_layers.size() && !layer; i++)
+            if (!g_layers[i].live) layer = static_cast<int>(i + 1);
+        if (!layer) {
+            if (g_layers.size() >= kLayersMax) return -1;
+            g_layers.emplace_back();
+            layer = static_cast<int>(g_layers.size());
+        }
+        g_layers[layer - 1].live = true;
+    } else if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) {
+        return -1;
+    }
+    t_recording = layer;
+    t_recorded.clear();
+    return layer;
+}
+
+VH_API void layerEnd() {
+    if (!t_recording) return;
+    std::vector<Item> items;
+    items.swap(t_recorded);
+    const int layer = t_recording;
+    t_recording = 0;
+    if (items.size() > kLayerItemsMax) items.resize(kLayerItemsMax);
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    Layer& l = g_layers[layer - 1];
+    if (!l.live || l.items == items) return;  // freed meanwhile, or the same draws: nothing changes
+    l.items.swap(items);
+    l.version++;
+    if (g_phoneLayer.load() == layer && g_wake) SetEvent(g_wake);  // B14: the phone's screen is painted again
+}
+
+VH_API void layerDraw(int layer, float dx, float dy) {
+    if (!(std::abs(dx) <= 1e6f && std::abs(dy) <= 1e6f)) return;
+    int version;
+    {
+        std::lock_guard<std::mutex> lock(g_layerLock);
+        if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) return;
+        version = g_layers[layer - 1].version;
+    }
+    Item it{LAYER_, dx, dy, 0, 0, 0, layer, {}};
+    it.font = version;
+    build(std::move(it));
+}
+
+VH_API void layerFree(int layer) {
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (layer < 1 || layer > static_cast<int>(g_layers.size())) return;
+    Layer& l = g_layers[layer - 1];
+    l.items = {}, l.live = false, l.version++;
+}
+
+VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) {
+    if (!(std::abs(x) <= 1e6f && std::abs(y) <= 1e6f && w > 0 && h > 0 && w <= 1e6f && h <= 1e6f && strength >= 0 && strength <= 1)) return;
+    Item it{BLUR_, x, y, w, h, 0, 0, {}};
+    it.pts = {strength};
+    build(std::move(it));
+    if (tint & 0xFF) build({RECT_, x, y, w, h, tint, 0, {}});
 }
 
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
@@ -2786,6 +3104,21 @@ VH_API void beginMask(const uint8_t* alpha, int w, int h) {
 }
 
 VH_API void endMask() { build({MASK_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
+
+VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
+                         float line) {
+    if (!allFinite({x, y, w, h, radius, line}) || !(w > 0) || !(h > 0) || (!(from & 0xFF) && !(to & 0xFF))) return;
+    Item it{GRAD_, x, y, w, h, from, static_cast<int>(to), {}};
+    it.font = across ? 1 : 0;
+    it.pts = {std::max(0.f, radius), std::max(0.f, line)};
+    build(std::move(it));
+}
+
+VH_API void clipBegin(float x, float y, float w, float h) {
+    if (!allFinite({x, y, w, h})) return;
+    build({CLIP_ON_, x, y, std::max(0.f, w), std::max(0.f, h), 0, 0, {}});
+}
+VH_API void clipEnd() { build({CLIP_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
 
 // The frame of an animated GIF that is up now: it started playing the first time it was drawn after it was decoded (until
 // then, frame 0). 0 for any other picture.
@@ -3116,3 +3449,508 @@ bool overlayGameInView() {
     return g_view;
 }
 
+// The console's view line, for test scripts: where the game stands for pads now, and which program is in its way.
+std::string overlayViewText() {
+    auto who = [](HWND h) {
+        if (!h) return std::string("nothing");
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        wchar_t path[MAX_PATH] = L"?";
+        DWORD n = MAX_PATH;
+        if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+            if (!QueryFullProcessImageNameW(p, 0, path, &n)) wcscpy_s(path, L"?");
+            CloseHandle(p);
+        }
+        const wchar_t* name = wcsrchr(path, L'\\') ? wcsrchr(path, L'\\') + 1 : path;
+        char out[MAX_PATH * 3];
+        WideCharToMultiByte(CP_UTF8, 0, name, -1, out, sizeof(out), nullptr, nullptr);
+        return std::string(out);
+    };
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (fg && pid == GetCurrentProcessId()) return "view: the game is in front (pads reach it)";
+    const HWND game = biggestOwnWindow();
+    if (!game) return "view: no game window";
+    if (IsIconic(game)) return "view: held: the game is minimized (pads wait until it's in view)";
+    if (inPlainView(game)) return "view: in plain view, " + who(fg) + " in front (pads reach it)";
+    return "view: held: " + who(g_coveredBy) + " covers the game (pads wait until it's in view)";
+}
+
+
+// ---- Styled text (B28) -----------------------------------------------------------------------------
+// drawTextStyled and drawGameText make the text with its style into a picture once, on the calling thread, and draw it
+// as drawImage draws one, so Direct2D and the software path show the same. The text's coverage comes from DirectWrite
+// (a Direct2D DC render target on a DIB; GDI where the overlay draws in software) or from the game atlas' distance
+// field. The outline, shadow and gradient are then worked out on the CPU from that coverage. Pictures are kept for
+// reuse as the SDF parts are: the least used go past 32 MiB or 512 of them, and their texture ids are taken again.
+namespace {
+std::mutex g_styleLock;
+std::vector<VhTextStyle> g_styles;
+constexpr int kStylesMax = 256;
+constexpr float kOutlineMaxPx = 16, kBlurMaxPx = 32;
+
+bool styleOf(int id, VhTextStyle* out) {
+    std::lock_guard<std::mutex> lock(g_styleLock);
+    if (id < 0 || id >= static_cast<int>(g_styles.size())) return false;
+    *out = g_styles[id];
+    return true;
+}
+
+// The text's coverage, 0..255, in a picture W x H; (left, top) is where its top left goes from the anchor (the box's
+// top left, or the point x, y for no box), and inkTop..inkBottom the rows its lines span (for the gradient).
+struct Cover {
+    int w = 0, h = 0;
+    std::vector<uint8_t> a;
+    float left = 0, top = 0, inkTop = 0, inkBottom = 0;
+};
+
+// The pixels around the text the style's effects reach.
+int effectPad(const VhTextStyle& st, int H) {
+    const float o = std::clamp(st.outline * H, 0.f, kOutlineMaxPx), b = std::clamp(st.shadowBlur * H, 0.f, kBlurMaxPx);
+    const float s = (st.shadowRgba & 255) ? std::max(std::abs(st.shadowX), std::abs(st.shadowY)) * H : 0;
+    return static_cast<int>(std::ceil(o + 2 * b + std::min(s, 256.f))) + 2;
+}
+
+// DirectWrite: the layout, styled. Null on failure.
+IDWriteTextLayout* styledLayout(IDWriteFactory* dw, const std::wstring& s, const VhTextStyle& st, float px, float boxW) {
+    IDWriteTextFormat* fmt = textFormat(dw, px, fontKnown(st.font) ? st.font : 0);
+    if (!fmt) return nullptr;
+    fmt->SetWordWrapping(boxW > 0 && st.fit != VH_TEXT_ONE_LINE ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+    IDWriteTextLayout* lay = nullptr;
+    const HRESULT hr = dw->CreateTextLayout(s.c_str(), static_cast<UINT32>(s.size()), fmt, boxW > 0 ? boxW : 1e5f, 1e5f, &lay);
+    fmt->Release();
+    if (FAILED(hr)) return nullptr;
+    const DWRITE_TEXT_RANGE all{0, static_cast<UINT32>(s.size())};
+    IDWriteTextLayout1* lay1 = nullptr;
+    if (st.tracking != 0 && SUCCEEDED(lay->QueryInterface(__uuidof(IDWriteTextLayout1), reinterpret_cast<void**>(&lay1)))) {
+        lay1->SetCharacterSpacing(0, st.tracking * px, 0, all);
+        lay1->Release();
+    }
+    IDWriteTypography* typo = nullptr;
+    if (st.noKerning && SUCCEEDED(dw->CreateTypography(&typo))) {
+        typo->AddFontFeature({DWRITE_FONT_FEATURE_TAG_KERNING, 0});
+        lay->SetTypography(typo, all);
+        typo->Release();
+    }
+    if (st.lineSpacing > 0 && st.lineSpacing != 1) {
+        DWRITE_LINE_METRICS lm{};
+        UINT32 n = 0;
+        lay->GetLineMetrics(&lm, 1, &n);
+        if (lm.height > 0) lay->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, lm.height * st.lineSpacing, lm.baseline * st.lineSpacing);
+    }
+    return lay;
+}
+
+// Coverage through DirectWrite and Direct2D (white text on a clear premultiplied DIB: alpha is coverage).
+bool coverDWrite(const std::wstring& s, const VhTextStyle& st, float boxW, float boxH, int H, Cover* c) {
+    static std::mutex lock;
+    static ID2D1Factory* d2d = nullptr;
+    static ID2D1DCRenderTarget* rt = nullptr;
+    static ID2D1SolidColorBrush* white = nullptr;
+    static HDC dc = nullptr;
+    std::lock_guard<std::mutex> hold(lock);
+    IDWriteFactory* dw = sharedDWrite();
+    if (!dw) return false;
+    if (!rt) {
+        if (!d2d && FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &d2d))) return false;
+        const auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+                                                        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        if (FAILED(d2d->CreateDCRenderTarget(&props, &rt))) return false;
+        if (FAILED(rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &white))) return rt->Release(), rt = nullptr, false;
+        rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        dc = CreateCompatibleDC(nullptr);
+    }
+    float px = textPx(st.textSize, H);
+    IDWriteTextLayout* lay = nullptr;
+    DWRITE_TEXT_METRICS m{};
+    for (int tries = 0;; tries++) {
+        lay = styledLayout(dw, s, st, px, boxW);
+        if (!lay) return false;
+        if (FAILED(lay->GetMetrics(&m))) return lay->Release(), false;
+        const bool over = m.widthIncludingTrailingWhitespace > boxW + 0.5f || (boxH > 0 && m.height > boxH + 0.5f);
+        if (st.fit != VH_TEXT_SHRINK || boxW <= 0 || !over || px <= 6 || tries >= 40) break;
+        lay->Release();
+        px = std::max(6.f, px * 0.93f);
+    }
+    // No box: as wide as the text, aligned on the anchor as drawText aligns it
+    const float width = boxW > 0 ? boxW : m.widthIncludingTrailingWhitespace;
+    float anchorX = 0;
+    if (boxW <= 0) anchorX = st.align == 1 ? -width / 2 : st.align == 2 ? -width : 0;
+    lay->SetMaxWidth(std::max(width, 1.f));
+    lay->SetMaxHeight(std::max(m.height, 1.f));
+    lay->SetTextAlignment(st.align == 1 ? DWRITE_TEXT_ALIGNMENT_CENTER : st.align == 2 ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
+    DWRITE_OVERHANG_METRICS o{};
+    lay->GetOverhangMetrics(&o);
+    const int pad = effectPad(st, H) + 2 + static_cast<int>(px * 0.05f);
+    const float l = std::min(0.f, -o.left), t = std::min(0.f, -o.top), r = std::max(width, width + o.right),
+                b = std::max(m.height, m.height + o.bottom);
+    c->w = static_cast<int>(std::ceil(r - l)) + 2 * pad, c->h = static_cast<int>(std::ceil(b - t)) + 2 * pad;
+    if (c->w > 4096 || c->h > 4096) return lay->Release(), false;
+    c->left = anchorX + std::floor(l) - pad, c->top = std::floor(t) - pad;
+    c->inkTop = -c->top, c->inkBottom = m.height - c->top;
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), c->w, -c->h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = false;
+    if (dib) {
+        HGDIOBJ old = SelectObject(dc, dib);
+        const RECT rc{0, 0, c->w, c->h};
+        if (SUCCEEDED(rt->BindDC(dc, &rc))) {
+            rt->BeginDraw();
+            rt->Clear(D2D1::ColorF(0, 0, 0, 0));
+            rt->DrawTextLayout(D2D1::Point2F(-c->left + anchorX, -c->top), lay, white);
+            ok = SUCCEEDED(rt->EndDraw());
+        }
+        GdiFlush();
+        if (ok) {
+            c->a.resize(static_cast<size_t>(c->w) * c->h);
+            const uint32_t* p = static_cast<const uint32_t*>(bits);
+            for (size_t i = 0; i < c->a.size(); i++) c->a[i] = static_cast<uint8_t>(p[i] >> 24);
+        }
+        SelectObject(dc, old);
+        DeleteObject(dib);
+    }
+    lay->Release();
+    return ok;
+}
+
+// Coverage through GDI, where the overlay draws in software: no kerning or line spacing there.
+bool coverGdi(const std::wstring& s, const VhTextStyle& st, float boxW, float boxH, int H, Cover* c) {
+    static std::mutex lock;
+    static Soft gdi;
+    std::lock_guard<std::mutex> hold(lock);
+    if (!gdi.dc) gdi.dc = CreateCompatibleDC(nullptr);
+    UINT flags = DT_NOPREFIX | DT_EXPANDTABS | (st.align == 1 ? DT_CENTER : st.align == 2 ? DT_RIGHT : DT_LEFT);
+    if (boxW > 0 && st.fit != VH_TEXT_ONE_LINE) flags |= DT_WORDBREAK;
+    float px = textPx(st.textSize, H);
+    RECT rc{};
+    for (int tries = 0;; tries++) {
+        SelectObject(gdi.dc, softFont(gdi, static_cast<int>(px + 0.5f), fontKnown(st.font) ? st.font : 0));
+        SetTextCharacterExtra(gdi.dc, static_cast<int>(std::lround(st.tracking * px)));
+        rc = {0, 0, boxW > 0 ? static_cast<LONG>(boxW) : 100000, 0};
+        DrawTextW(gdi.dc, s.c_str(), static_cast<int>(s.size()), &rc, flags | DT_CALCRECT);
+        const bool over = rc.right > boxW + 0.5f || (boxH > 0 && rc.bottom > boxH + 0.5f);
+        if (st.fit != VH_TEXT_SHRINK || boxW <= 0 || !over || px <= 6 || tries >= 40) break;
+        px = std::max(6.f, px * 0.93f);
+    }
+    const int width = boxW > 0 ? static_cast<int>(boxW) : rc.right, height = rc.bottom;
+    const int pad = effectPad(st, H) + 2 + static_cast<int>(px * 0.2f);
+    c->w = width + 2 * pad, c->h = height + 2 * pad;
+    if (c->w > 4096 || c->h > 4096 || width <= 0 || height <= 0) return false;
+    const float anchorX = boxW > 0 ? 0.f : st.align == 1 ? -width / 2.f : st.align == 2 ? -float(width) : 0.f;
+    c->left = std::floor(anchorX) - pad, c->top = -float(pad);
+    c->inkTop = float(pad), c->inkBottom = float(pad + height);
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), c->w, -c->h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(gdi.dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib) return false;
+    HGDIOBJ old = SelectObject(gdi.dc, dib);
+    memset(bits, 0, static_cast<size_t>(c->w) * c->h * 4);
+    SetBkMode(gdi.dc, TRANSPARENT);
+    SetTextColor(gdi.dc, RGB(255, 255, 255));
+    RECT box{pad, pad, pad + width, pad + height};
+    DrawTextW(gdi.dc, s.c_str(), static_cast<int>(s.size()), &box, flags);
+    GdiFlush();
+    c->a.resize(static_cast<size_t>(c->w) * c->h);
+    const uint32_t* p = static_cast<const uint32_t*>(bits);
+    for (size_t i = 0; i < c->a.size(); i++)
+        c->a[i] = static_cast<uint8_t>(std::max({p[i] & 255, (p[i] >> 8) & 255, (p[i] >> 16) & 255}));
+    SelectObject(gdi.dc, old);
+    DeleteObject(dib);
+    return true;
+}
+
+// Coverage from one of the game's fonts: the glyphs of its distance field atlas (gameAtlasSdf), laid out in lines and
+// wrapped at spaces. 0: the atlas isn't ready yet; -1: failed.
+int coverGame(const std::string& font, const std::wstring& s, const VhTextStyle& st, float boxW, float boxH, int H, Cover* c) {
+    int tex = -1, tw = 0, th = 0;
+    float em = 0, spread = 0;
+    const int state = gameAtlasSdf(font.c_str(), &tex, &tw, &th, &em, &spread);
+    if (state != 1 || em <= 0 || spread <= 0) return state;
+    std::shared_ptr<const std::vector<uint32_t>> field;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (tex < 0 || tex >= static_cast<int>(g_textures.size()) || !g_textures[tex].pixels) return -1;
+        field = g_textures[tex].pixels, tw = g_textures[tex].pw, th = g_textures[tex].ph;
+    }
+    // The font's ascent and descent from the default atlas when it's made, else a usual 0.8 and 0.25 of the em
+    float ascent = 0.8f, descent = 0.25f;
+    {
+        char name[64];
+        float a = 0, d = 0;
+        int ignored;
+        float atlasEm = 0;
+        if (gameAtlas(&ignored, &ignored, &ignored, &atlasEm) == 1 && atlasEm > 0)
+            for (int i = 0; gameAtlasFont(i, name, sizeof name, &a, &d); i++)
+                if (!_stricmp(name, font.c_str()) && a > 0) {
+                    ascent = a / atlasEm, descent = d / atlasEm;
+                    break;
+                }
+    }
+    struct Glyph { VhAtlasPlace p; float x; int line; };
+    std::vector<Glyph> glyphs;
+    std::vector<float> lineW;
+    float px = textPx(st.textSize, H), lineH = 0;
+    // UTF-16 to code points
+    std::vector<uint32_t> cps;
+    for (size_t i = 0; i < s.size(); i++) {
+        uint32_t cp = s[i];
+        if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < s.size() && s[i + 1] >= 0xDC00 && s[i + 1] < 0xE000)
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (s[++i] - 0xDC00);
+        cps.push_back(cp);
+    }
+    for (int tries = 0;; tries++) {
+        glyphs.clear(), lineW.assign(1, 0.f);
+        const float k = px / em, track = st.tracking * px;
+        lineH = (ascent + descent) * px * (st.lineSpacing > 0 ? st.lineSpacing : 1);
+        float pen = 0;
+        int line = 0;
+        size_t wordStart = 0;  // the first glyph of the word being laid out
+        float wordPen = 0, breakW = 0;  // where that word starts on its line, and the line's width before its space
+        const bool wrap = boxW > 0 && st.fit != VH_TEXT_ONE_LINE;
+        for (uint32_t cp : cps) {
+            if (cp == '\n') {
+                lineW[line] = pen, lineW.push_back(0), ++line, pen = 0, wordStart = glyphs.size(), wordPen = breakW = 0;
+                continue;
+            }
+            VhAtlasPlace p{};
+            const bool have = gameAtlasSdfGlyph(font.c_str(), font.c_str(), cp, &p) != FALSE;
+            const float adv = (have ? p.advance * k : px * 0.5f) + track;
+            if (cp == ' ') {
+                breakW = pen, pen += adv, wordStart = glyphs.size(), wordPen = pen;
+                continue;
+            }
+            if (wrap && pen + adv > boxW && wordPen > 0) {
+                // the word moves to a new line
+                const float shift = wordPen;
+                lineW[line] = breakW;
+                for (size_t g = wordStart; g < glyphs.size(); g++) glyphs[g].x -= shift, glyphs[g].line = line + 1;
+                lineW.push_back(0), ++line, pen -= shift, wordPen = 0;
+            }
+            if (have) glyphs.push_back({p, pen, line});
+            pen += adv;
+        }
+        lineW[line] = pen;
+        float widest = 0;
+        for (float w : lineW) widest = std::max(widest, w);
+        const bool over = widest > boxW + 0.5f || (boxH > 0 && lineH * lineW.size() > boxH + 0.5f);
+        if (st.fit != VH_TEXT_SHRINK || boxW <= 0 || !over || px <= 6 || tries >= 40) break;
+        px = std::max(6.f, px * 0.93f);
+    }
+    float widest = 0;
+    for (float w : lineW) widest = std::max(widest, w);
+    const float width = boxW > 0 ? boxW : widest, height = lineH * lineW.size();
+    const float anchorX = boxW > 0 ? 0.f : st.align == 1 ? -width / 2 : st.align == 2 ? -width : 0.f;
+    const float k = px / em, reach = spread * k;
+    const int pad = effectPad(st, H) + 2 + static_cast<int>(std::ceil(reach + px * 0.3f));
+    c->w = static_cast<int>(std::ceil(width)) + 2 * pad, c->h = static_cast<int>(std::ceil(height)) + 2 * pad;
+    if (c->w > 4096 || c->h > 4096 || width <= 0) return -1;
+    c->left = std::floor(anchorX) - pad, c->top = -float(pad);
+    c->inkTop = float(pad), c->inkBottom = pad + height;
+    c->a.assign(static_cast<size_t>(c->w) * c->h, 0);
+    const float step = 1.f / k / (2.f * spread);  // the field's change over one output pixel, as sdfCoverage's
+    auto fieldAt = [&](int x, int y) { return float((*field)[static_cast<size_t>(y) * tw + x] >> 24) / 255.f; };
+    for (const Glyph& g : glyphs) {
+        const float lineX = st.align == 1 ? (width - lineW[g.line]) / 2 : st.align == 2 ? width - lineW[g.line] : 0;
+        const float baseline = pad + g.line * lineH + ascent * px * (st.lineSpacing > 0 ? st.lineSpacing : 1);
+        const float gx = pad + lineX + g.x - g.p.originX * k, gy = baseline - g.p.originY * k;
+        const int x0 = std::max(0, static_cast<int>(std::floor(gx))), y0 = std::max(0, static_cast<int>(std::floor(gy)));
+        const int x1 = std::min(c->w, static_cast<int>(std::ceil(gx + g.p.w * k))), y1 = std::min(c->h, static_cast<int>(std::ceil(gy + g.p.h * k)));
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++) {
+                const float fx = std::clamp(g.p.x + (x + 0.5f - gx) / k - 0.5f, float(g.p.x), float(g.p.x + g.p.w - 1));
+                const float fy = std::clamp(g.p.y + (y + 0.5f - gy) / k - 0.5f, float(g.p.y), float(g.p.y + g.p.h - 1));
+                const int ix = std::clamp(static_cast<int>(fx), 0, tw - 1), iy = std::clamp(static_cast<int>(fy), 0, th - 1);
+                const int ix1 = std::min(ix + 1, tw - 1), iy1 = std::min(iy + 1, th - 1);
+                const float tx = fx - ix, ty = fy - iy;
+                const float f = (fieldAt(ix, iy) * (1 - tx) + fieldAt(ix1, iy) * tx) * (1 - ty) + (fieldAt(ix, iy1) * (1 - tx) + fieldAt(ix1, iy1) * tx) * ty;
+                float v = std::clamp((f - 0.5f) / step + 0.5f, 0.f, 1.f);
+                v = v * v * (3 - 2 * v);
+                uint8_t& a = c->a[static_cast<size_t>(y) * c->w + x];
+                a = std::max(a, static_cast<uint8_t>(std::lround(v * 255)));
+            }
+    }
+    return 1;
+}
+
+// The outline's shape: the coverage grown by R pixels, antialiased at its edge.
+std::vector<uint8_t> styleDilate(const std::vector<uint8_t>& a, int w, int h, float r) {
+    if (r <= 0) return a;
+    struct Off { int dx, dy; float k; };
+    std::vector<Off> offs;
+    const int ri = static_cast<int>(std::ceil(r + 1));
+    for (int dy = -ri; dy <= ri; dy++)
+        for (int dx = -ri; dx <= ri; dx++) {
+            // a pixel R away is covered whole, one R + 1 away not at all
+            const float k = std::clamp(r + 1 - std::sqrt(float(dx * dx + dy * dy)), 0.f, 1.f);
+            if (k > 0) offs.push_back({dx, dy, k});
+        }
+    std::vector<uint8_t> out(a.size(), 0);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float best = 0;
+            for (const Off& o : offs) {
+                const int sx = x + o.dx, sy = y + o.dy;
+                if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+                best = std::max(best, a[static_cast<size_t>(sy) * w + sx] * o.k);
+                if (best >= 255) break;
+            }
+            out[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(std::lround(best));
+        }
+    return out;
+}
+
+// A soft copy: three box blurs of radius about R / 2 each way.
+std::vector<uint8_t> styleBlur(std::vector<uint8_t> a, int w, int h, float r) {
+    const int rb = static_cast<int>(std::lround(r / 2));
+    if (rb <= 0) return a;
+    std::vector<uint8_t> tmp(a.size());
+    for (int pass = 0; pass < 3; pass++) {
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int sum = 0;
+                for (int i = -rb; i <= rb; i++) sum += a[static_cast<size_t>(y) * w + std::clamp(x + i, 0, w - 1)];
+                tmp[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(sum / (2 * rb + 1));
+            }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int sum = 0;
+                for (int i = -rb; i <= rb; i++) sum += tmp[static_cast<size_t>(std::clamp(y + i, 0, h - 1)) * w + x];
+                a[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(sum / (2 * rb + 1));
+            }
+    }
+    return a;
+}
+
+// The finished picture, premultiplied BGRA: the shadow, then the outline, then the fill, each over the last.
+std::vector<uint32_t> styleCompose(const std::vector<uint8_t>& cover, int w, int h, float inkTop, float inkBottom,
+                                   const VhTextStyle& st, int H) {
+    const float r = std::clamp(st.outline * H, 0.f, kOutlineMaxPx);
+    const bool outline = r > 0 && (st.outlineRgba & 255);
+    const std::vector<uint8_t> grown = outline ? styleDilate(cover, w, h, r) : std::vector<uint8_t>();
+    std::vector<uint8_t> shadow;
+    int sdx = 0, sdy = 0;
+    if (st.shadowRgba & 255) {
+        shadow = styleBlur(outline ? grown : cover, w, h, std::clamp(st.shadowBlur * H, 0.f, kBlurMaxPx));
+        sdx = static_cast<int>(std::lround(std::clamp(st.shadowX * H, -256.f, 256.f)));
+        sdy = static_cast<int>(std::lround(std::clamp(st.shadowY * H, -256.f, 256.f)));
+    }
+    auto rgbaF = [](uint32_t c, float out[4]) {
+        out[0] = float(c >> 24), out[1] = float((c >> 16) & 255), out[2] = float((c >> 8) & 255), out[3] = float(c & 255) / 255.f;
+    };
+    float fillTop[4], fillBottom[4], line[4], shade[4];
+    rgbaF(st.rgba, fillTop), rgbaF(st.rgbaBottom ? st.rgbaBottom : st.rgba, fillBottom), rgbaF(st.outlineRgba, line), rgbaF(st.shadowRgba, shade);
+    std::vector<uint32_t> out(static_cast<size_t>(w) * h, 0);
+    for (int y = 0; y < h; y++) {
+        const float t = inkBottom > inkTop ? std::clamp((y + 0.5f - inkTop) / (inkBottom - inkTop), 0.f, 1.f) : 0.f;
+        float fill[4];
+        for (int i = 0; i < 4; i++) fill[i] = fillTop[i] + (fillBottom[i] - fillTop[i]) * t;
+        for (int x = 0; x < w; x++) {
+            float R = 0, G = 0, B = 0, A = 0;  // premultiplied, 0..255 and 0..1
+            auto over = [&](const float c[4], float cov) {
+                const float a = c[3] * cov / 255.f;
+                if (a <= 0) return;
+                R = c[0] * a + R * (1 - a), G = c[1] * a + G * (1 - a), B = c[2] * a + B * (1 - a), A = a + A * (1 - a);
+            };
+            const size_t i = static_cast<size_t>(y) * w + x;
+            if (!shadow.empty()) {
+                const int sx = x - sdx, sy = y - sdy;
+                if (sx >= 0 && sy >= 0 && sx < w && sy < h) over(shade, shadow[static_cast<size_t>(sy) * w + sx]);
+            }
+            if (outline) over(line, grown[i]);
+            over(fill, cover[i]);
+            if (A <= 0) continue;
+            auto ch = [](float v) { return static_cast<uint32_t>(std::clamp(std::lround(v), 0L, 255L)); };
+            out[i] = ch(A * 255) << 24 | ch(R) << 16 | ch(G) << 8 | ch(B);
+        }
+    }
+    return out;
+}
+
+struct StyledMade { int texture; size_t bytes; uint64_t used; int w, h; float left, top; };
+std::mutex g_styledLock;
+std::map<std::string, StyledMade> g_styledMade;
+std::vector<int> g_styledFree;
+size_t g_styledBytes = 0;
+uint64_t g_styledTick = 0;
+constexpr size_t kStyledMaxBytes = size_t(32) << 20, kStyledMaxParts = 512;
+
+// GAMEFONT empty: DirectWrite (or GDI) text in the style's font; else the game's font by that name.
+void drawStyled(const std::string& gameFont, const char* utf8, float x, float y, float w, float h, int style) {
+    VhTextStyle st;
+    if (!utf8 || !*utf8 || !styleOf(style, &st) || !allFinite({x, y, w, h})) return;
+    float W = 0, H = 0;
+    if (!overlayClientSize(&W, &H)) return;
+    const float boxW = w > 0 ? w * W : 0, boxH = h > 0 ? h * H : 0;
+    const bool soft = g_softText.load();
+    std::string key = gameFont + '\x1f' + utf8 + '\x1f';
+    key.append(reinterpret_cast<const char*>(&st), sizeof st);
+    const int dims[4] = {static_cast<int>(std::lround(boxW)), static_cast<int>(std::lround(boxH)), static_cast<int>(H), soft};
+    key.append(reinterpret_cast<const char*>(dims), sizeof dims);
+    StyledMade made{-1};
+    {
+        std::lock_guard<std::mutex> lock(g_styledLock);
+        if (auto it = g_styledMade.find(key); it != g_styledMade.end()) it->second.used = ++g_styledTick, made = it->second;
+    }
+    if (made.texture < 0) {
+        Cover c;
+        const std::wstring s = wide(utf8);
+        const bool ok = gameFont.empty() ? (soft ? coverGdi(s, st, float(dims[0]), float(dims[1]), dims[2], &c)
+                                                 : coverDWrite(s, st, float(dims[0]), float(dims[1]), dims[2], &c))
+                                         : coverGame(gameFont, s, st, float(dims[0]), float(dims[1]), dims[2], &c) == 1;
+        if (!ok || c.w <= 0 || c.h <= 0) return;
+        // the gradient runs over the drawn letters, top to bottom, not the lines' boxes (which start above capitals)
+        for (int y = 0, first = -1; y < c.h; y++)
+            if (std::any_of(c.a.begin() + static_cast<size_t>(y) * c.w, c.a.begin() + static_cast<size_t>(y + 1) * c.w, [](uint8_t v) { return v > 0; })) {
+                if (first < 0) first = y, c.inkTop = float(y);
+                c.inkBottom = float(y + 1);
+            }
+        const std::vector<uint32_t> px = styleCompose(c.a, c.w, c.h, c.inkTop, c.inkBottom, st, dims[2]);
+        const size_t bytes = px.size() * 4;
+        int reuse = -1;
+        {
+            std::lock_guard<std::mutex> lock(g_styledLock);
+            while (!g_styledMade.empty() && (g_styledBytes + bytes > kStyledMaxBytes || g_styledMade.size() >= kStyledMaxParts)) {
+                auto oldest = std::min_element(g_styledMade.begin(), g_styledMade.end(), [](auto& a, auto& b) { return a.second.used < b.second.used; });
+                g_styledBytes -= oldest->second.bytes;
+                g_styledFree.push_back(oldest->second.texture);
+                g_styledMade.erase(oldest);
+            }
+            if (!g_styledFree.empty()) reuse = g_styledFree.back(), g_styledFree.pop_back();
+        }
+        const int tex = reuse >= 0 && setTexturePixels(reuse, px.data(), c.w, c.h) ? reuse : createTextureFromPixels(px.data(), c.w, c.h);
+        if (tex < 0) return;
+        made = {tex, bytes, 0, c.w, c.h, c.left, c.top};
+        std::lock_guard<std::mutex> lock(g_styledLock);
+        made.used = ++g_styledTick;
+        g_styledMade[key] = made;
+        g_styledBytes += bytes;
+    }
+    // whole pixels, so the picture lands 1:1 on the window's
+    const float px = std::round(x * W + made.left), py = std::round(y * H + made.top);
+    drawImage(made.texture, px / W, py / H, made.w / W, made.h / H, 1.f);
+}
+}  // namespace
+
+VH_API int textStyleCreate(const VhTextStyle* style) {
+    if (!style || style->size < 8) return -1;
+    VhTextStyle st{};
+    memcpy(&st, style, std::min<size_t>(style->size, sizeof st));
+    st.size = sizeof st;
+    if (!allFinite({st.textSize, st.outline, st.shadowX, st.shadowY, st.shadowBlur, st.tracking, st.lineSpacing})) return -1;
+    std::lock_guard<std::mutex> lock(g_styleLock);
+    for (size_t i = 0; i < g_styles.size(); i++)
+        if (!memcmp(&g_styles[i], &st, sizeof st)) return static_cast<int>(i);
+    if (g_styles.size() >= kStylesMax) return -1;
+    g_styles.push_back(st);
+    return static_cast<int>(g_styles.size() - 1);
+}
+
+VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h, int style) { drawStyled({}, utf8, x, y, w, h, style); }
+
+VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style) {
+    if (font && *font) drawStyled(font, utf8, x, y, w, h, style);
+}

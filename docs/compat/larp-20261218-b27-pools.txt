@@ -1,0 +1,4 @@
+B27: poolCapacity. ViceHookTest part pools, one fresh larp boot on the second game PC, 2026-12-18, ViceHook built from f01f360. What this proves: poolCapacity reads the three pools and refuses pickups, and the ped pool's used count follows ten spawns and their deletes. What it doesn't: a spawn into a full pool (a script's own spawns stop at 98 cars and 120 peds, before a pool is full; see the B27 row in the roadmap and docs/PLUGINS.md).
+
+[22:41:55.221] selftest PASS [strict]: B27: poolCapacity reads the ped, vehicle and object pools, and not pickups (peds 138 of 600 (1), vehicles 300 of 700 (1), objects 4705 of 27500 (1); pickups 0)
+[22:42:25.523] selftest PASS [strict]: B27: the peds' used count follows ten spawns and their deletes (peds 214 (steady 1), 10 spawned -> 224, deleted and 1.5 s later -> 214 (of 600))

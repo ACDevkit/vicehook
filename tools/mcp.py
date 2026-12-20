@@ -18,6 +18,13 @@ Windows user on this PC reach the game. The tools:
     picture      ViceHook's overlay, the game's presented frame, or the game window, as a PNG
     reload       copy new .asi files into the mods folder and reload the plugins
     run_part     run one part of a test plugin's self-test (ViceHookTest.asi or ViceMenu.asi), as tools/live.py does
+    fixture      set the game up in a named ready state (on foot somewhere, in a car, the pause map open) and check it
+    player       where the player is, and a teleport (on foot, once the world there has loaded)
+    world        the clock and the weather, read and set
+    stats        frame time, the entity pools' counts, the game's memory and each plugin's time per frame
+    log_stream   ViceHook.log's new lines since the last call, optionally only those with a text, waiting for some
+    pad          a sequence of pad presses with waits between them
+    wait_until   wait for a log line or a native's answer, up to a timeout, instead of a fixed sleep
 
 Nothing here talks to the network. It uses only Python's standard library.
 """
@@ -97,7 +104,116 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "name": {"type": "string", "enum": ["onfoot", "penthouse", "keys", "car", "pausemap", "checking"]},
          "place": {"type": "string"}}, "required": ["name"]}},
+    {"name": "player",
+     "description": "Where the player is (x y z, heading, in a vehicle or not). With teleport (a place name: "
+                    "penthouse, keys; or x,y,z) the player is first let go of any seat or vehicle and stood there "
+                    "once the world has loaded, as the onfoot fixture does.",
+     "inputSchema": {"type": "object", "properties": {"teleport": {"type": "string"}}}},
+    {"name": "world",
+     "description": "The game's clock and weather. time ('HH:MM') sets the clock, weather a weather type by name "
+                    "(SUNNY, CLOUDS, AM_Fog... as the game's weather.xml names them). Either way the clock and the "
+                    "weather now come back.",
+     "inputSchema": {"type": "object", "properties": {"time": {"type": "string"}, "weather": {"type": "string"}}}},
+    {"name": "stats",
+     "description": "How the game is running: the last frame's time and the frame rate, how full the ped, vehicle "
+                    "and object pools are, the game process's memory (working set and private bytes) and each "
+                    "plugin's time per frame.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "log_stream",
+     "description": "The lines added to ViceHook.log since 'since' (the 'next' an earlier call gave; leave it out for "
+                    "where the log ends now), only those holding 'contains' when given. With wait, waits up to that "
+                    "many seconds (60 at most) for a first new line. Ends with 'next: N' for the next call.",
+     "inputSchema": {"type": "object", "properties": {
+         "since": {"type": "integer", "minimum": 0}, "contains": {"type": "string", "default": ""},
+         "wait": {"type": "number", "minimum": 0, "maximum": 60, "default": 0}}}},
+    {"name": "pad",
+     "description": "Pad presses in order, through ViceHook's pad on slot 0 (no Windows input): steps separated by "
+                    "commas, each a button (A B X Y START BACK LB RB UP DOWN LEFT RIGHT) with an optional hold in ms, "
+                    "or 'wait SECONDS'. Example: 'BACK, wait 2, LEFT, RIGHT 300'.",
+     "inputSchema": {"type": "object", "properties": {"steps": {"type": "string"}}, "required": ["steps"]}},
+    {"name": "wait_until",
+     "description": "Wait until something is true, up to timeout seconds (30; 600 at most), checking 4 times a "
+                    "second: log (a new ViceHook.log line holding this text) or native (a native call, as the "
+                    "native tool takes it with its arguments, e.g. 'IS_PED_IN_ANY_VEHICLE me false false false') "
+                    "whose answer holds equals. Returns what matched and how long it took, or an error with the "
+                    "last answer when time ran out.",
+     "inputSchema": {"type": "object", "properties": {
+         "log": {"type": "string"}, "native": {"type": "string"}, "equals": {"type": "string"},
+         "timeout": {"type": "number", "minimum": 0, "maximum": 600, "default": 30}}}},
 ]
+
+PAD_BUTTONS = {"A", "B", "X", "Y", "START", "BACK", "LB", "RB", "UP", "DOWN", "LEFT", "RIGHT"}
+
+
+def weather_types():
+    """{name in capitals: the type the game sets}, from menu/weatherlist.h beside this script's tools folder."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "menu", "weatherlist.h")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {a.upper(): b for a, b in re.findall(r'\{"([^"]+)", "([^"]+)"\}', f.read())}
+    except OSError:
+        return {}
+
+
+def joaat(s):
+    h = 0
+    for c in s.lower().encode():
+        h = (h + c) & 0xFFFFFFFF
+        h = (h + (h << 10)) & 0xFFFFFFFF
+        h ^= h >> 6
+    h = (h + (h << 3)) & 0xFFFFFFFF
+    h ^= h >> 11
+    return (h + (h << 15)) & 0xFFFFFFFF
+
+
+def value(lines):
+    """The value of a native's answer ("$3 = 12" is 12), or the lines as they are."""
+    m = re.match(r"\$\d+ = (.*)$", lines[0]) if lines else None
+    return m.group(1) if m else "\n".join(lines)
+
+
+def log_path():
+    for line in ask("where"):
+        if line.startswith("log: "):
+            return line[len("log: "):]
+    raise ToolError("ViceHook didn't say where its log is")
+
+
+def log_since(path, since):
+    """The log's lines from byte SINCE on (all of a log that was started again), and where it ends now."""
+    size = os.path.getsize(path)
+    if since > size:
+        since = 0
+    with open(path, "rb") as f:
+        f.seek(since)
+        data = f.read()
+    end = since + data.rfind(b"\n") + 1  # a line being written is left for the next call
+    return data[:end - since].decode("utf-8", "replace").splitlines(), end
+
+
+def game_memory(pid):
+    """(working set, private bytes) of the game process in MB, or None."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+            (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                           "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                           "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage",
+                                           "PrivateUsage")]
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return None
+    try:
+        c = Counters()
+        c.cb = ctypes.sizeof(c)
+        ok = ctypes.WinDLL("psapi").GetProcessMemoryInfo(wintypes.HANDLE(h), ctypes.byref(c), c.cb)
+        return (c.WorkingSetSize / 2**20, c.PrivateUsage / 2**20) if ok else None
+    finally:
+        k32.CloseHandle(wintypes.HANDLE(h))
 
 
 class ToolError(Exception):
@@ -188,9 +304,10 @@ def call(name, a):
         out = os.path.join(tempfile.gettempdir(), "vicehook-live", time.strftime("%Y%m%d-%H%M%S-") +
                            "".join(c if c.isalnum() or c in "-_" else "_" for c in a["part"]))
         res = live.run_part(mods, a["part"], a.get("plugin", "ViceHookTest"), a.get("asi") or [], out=out,
-                            minutes=float(a.get("minutes", 5)), pid=live.game_pid(), pipe=PIPE)
+                            minutes=float(a.get("minutes", 5)), pid=live.game_pid(), pipe=PIPE,
+                            say=lambda s: None)  # stdout is this server's JSON-RPC: the view goes in the answer instead
         keep = [l for l in res["lines"] if live.CHECK.search(l) or "selftest: done" in l]
-        out = text("\n".join(keep + [live.summary(res, a["part"])]))
+        out = text("\n".join(([res["view"]] if res.get("view") else []) + keep + [live.summary(res, a["part"])]))
         if res["verdict"] != "PASS":
             out["isError"] = True
         return out
@@ -200,6 +317,95 @@ def call(name, a):
         if not ok:
             out["isError"] = True
         return out
+    if name == "player":
+        if a.get("teleport"):
+            ok, how = live.fixture("onfoot", a["teleport"], PIPE, live.game_pid(), tempfile.gettempdir())
+            if not ok:
+                raise ToolError("the teleport didn't take: " + how)
+        at = value(ask("GET_ENTITY_COORDS me false"))
+        heading = value(ask("GET_ENTITY_HEADING me"))
+        car = value(ask("IS_PED_IN_ANY_VEHICLE me false false false"))
+        return text("at %s, heading %s, %s" % (at, heading, "in a vehicle" if car == "true" else "on foot"))
+    if name == "world":
+        if a.get("time"):
+            m = re.fullmatch(r"(\d{1,2}):(\d\d)", a["time"].strip())
+            if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+                raise ToolError("time is HH:MM, e.g. 21:30")
+            ask("SET_CLOCK_TIME %d %d 0 false" % (int(m.group(1)), int(m.group(2))))
+        types = weather_types()
+        if a.get("weather"):
+            w = types.get(a["weather"].upper(), a["weather"] if a["weather"] in types.values() else None)
+            if not w:
+                raise ToolError("no weather type %r; some: %s" % (a["weather"], ", ".join(sorted(types)[:12])))
+            ask('SET_WEATHER_TYPE "%s" true true true 0.0 true false' % w)
+        h, mi = value(ask("GET_CLOCK_HOURS")), value(ask("GET_CLOCK_MINUTES"))
+        now = value(ask("GET_PREV_WEATHER_TYPE_HASH_NAME"))
+        names = {joaat(b): b for b in types.values()}
+        try:
+            wname = names.get(int(now, 0) & 0xFFFFFFFF, now)
+        except ValueError:
+            wname = now
+        return text("clock %s:%s, weather %s" % (h, mi.zfill(2), wname))
+    if name == "stats":
+        frame = value(ask("GET_FRAME_TIME"))
+        try:
+            frame = "%.1f ms (%.0f fps)" % (float(frame) * 1000, 1 / float(frame)) if float(frame) > 0 else frame
+        except ValueError:
+            pass
+        out = ["frame: " + frame, "pools: " + "; ".join(ask("pools"))]
+        mem = game_memory(live.game_pid())
+        out.append("game memory: %.0f MB working set, %.0f MB private" % mem if mem else "game memory: no game process")
+        out += ["plugins: " + l for l in ask("perf")]
+        return text("\n".join(out))
+    if name == "log_stream":
+        path = log_path()
+        since = a.get("since")
+        if since is None:
+            return text("next: %d" % os.path.getsize(path))
+        lines, end = log_since(path, int(since))
+        t0 = time.time()
+        while not lines and time.time() - t0 < min(float(a.get("wait", 0)), 60):
+            time.sleep(0.25)
+            lines, end = log_since(path, int(since))
+        lines = [l for l in lines if a.get("contains", "") in l]
+        return text("\n".join(lines + ["next: %d" % end]))
+    if name == "pad":
+        steps = [s.strip() for s in a["steps"].split(",") if s.strip()]
+        for st in steps:  # all checked before any is pressed
+            w = st.split()
+            if not ((w[0].lower() == "wait" and len(w) == 2 and re.fullmatch(r"\d+(\.\d+)?", w[1])) or
+                    (w[0].upper() in PAD_BUTTONS and (len(w) == 1 or (len(w) == 2 and w[1].isdigit())))):
+                raise ToolError("not a step: %r (a button with an optional ms, or 'wait SECONDS')" % st)
+        for st in steps:
+            w = st.split()
+            if w[0].lower() == "wait":
+                time.sleep(min(float(w[1]), 60))
+            else:
+                ask("pad %s %s" % (w[0].upper(), w[1] if len(w) > 1 else "150"))
+        return text("pressed: " + ", ".join(steps))
+    if name == "wait_until":
+        timeout = min(float(a.get("timeout", 30)), 600)
+        if bool(a.get("log")) == bool(a.get("native")):
+            raise ToolError("give one of log or native")
+        if a.get("native") and "equals" not in a:
+            raise ToolError("native needs equals: the text its answer should hold")
+        t0, last = time.time(), ""
+        if a.get("log"):
+            path = log_path()
+            since = os.path.getsize(path)
+        while True:
+            if a.get("log"):
+                lines, since = log_since(path, since)
+                hit = [l for l in lines if a["log"] in l]
+                if hit:
+                    return text("after %.1f s: %s" % (time.time() - t0, hit[0]))
+            else:
+                last = value(ask(a["native"]))
+                if a["equals"] in last:
+                    return text("after %.1f s: %s" % (time.time() - t0, last))
+            if time.time() - t0 >= timeout:
+                raise ToolError("not within %g s%s" % (timeout, "; the last answer: " + last if last else ""))
+            time.sleep(0.25)
     raise ToolError("no tool " + name)
 
 
@@ -283,9 +489,31 @@ def selftest():
                 if line.startswith("NOPE"):
                     return j(False, ["no native NOPE"])
                 if line == "GET_ENTITY_COORDS me false":
-                    return j(True, ["$1 = (-5.43, -938.07, 193.52)"])
+                    return j(True, ["$1 = (%.2f, %.2f, %.2f)" % self.at])
+                if line.startswith("SET_ENTITY_COORDS me "):
+                    self.at = tuple(float(v) for v in line.split()[2:5])
                 if line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
                     return j(True, ["$2 = true"])
+                if line == "GET_ENTITY_HEADING me":
+                    return j(True, ["$3 = 90.00"])
+                if line == "IS_PED_IN_ANY_VEHICLE me false false false":
+                    return j(True, ["$4 = %s" % ("true" if self.n_car > 0 else "false")])
+                if line.startswith("SET_CLOCK_TIME "):
+                    self.clock = tuple(int(v) for v in line.split()[1:3])
+                if line in ("GET_CLOCK_HOURS", "GET_CLOCK_MINUTES"):
+                    return j(True, ["$5 = %d" % self.clock[line.endswith("MINUTES")]])
+                if line.startswith("SET_WEATHER_TYPE "):
+                    self.weather = joaat(line.split('"')[1])
+                if line == "GET_PREV_WEATHER_TYPE_HASH_NAME":
+                    return j(True, ["$6 = %d" % self.weather])
+                if line == "GET_FRAME_TIME":
+                    return j(True, ["$7 = 0.0200"])
+                if line == "pools":
+                    return j(True, ["peds 130/600, vehicles 306/700, objects 900/4000"])
+                if line == "perf":
+                    return j(True, ["ViceHookTest.asi 0.10 ms"])
+                if line.startswith("IS_PED_IN_ANY_VEHICLE"):
+                    self.n_car -= 1
                 if line == "reload":
                     threading.Thread(target=self.play, daemon=True).start()
                 elif line == "overlayshot":
@@ -293,6 +521,7 @@ def selftest():
                 return j(True, [line])
 
         game = Game(mods, name, ["selftest PASS [strict]: one", "selftest: done (part): 1 PASS, 0 FAIL"])
+        game.clock, game.weather, game.n_car, game.at = (12, 0), 0, 0, (-5.43, -938.07, 193.52)
         env = dict(os.environ, VICEHOOK_PIPE=name)
         p = subprocess.Popen([sys.executable, os.path.abspath(__file__)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              env=env, text=True, bufsize=1)
@@ -315,8 +544,9 @@ def selftest():
                r["result"]["serverInfo"]["name"] == "vicehook" and "tools" in r["result"]["capabilities"])
         rpc("notifications/initialized", notify=True)
         names = [t["name"] for t in rpc("tools/list")["result"]["tools"]]
-        expect("tools/list has the nine tools",
-               names == ["console", "native", "lua", "log", "menu", "picture", "reload", "run_part", "fixture"], repr(names))
+        expect("tools/list has the fifteen tools",
+               names == ["console", "native", "lua", "log", "menu", "picture", "reload", "run_part", "fixture", "player",
+                         "world", "stats", "log_stream", "pad", "wait_until"], repr(names))
 
         def tool(name_, args):
             return rpc("tools/call", {"name": name_, "arguments": args})["result"]
@@ -363,9 +593,48 @@ def selftest():
         r = tool("fixture", {"name": "onfoot", "place": "penthouse"})
         expect("fixture onfoot at the penthouse lets go, moves there and checks it", not r.get("isError") and
                "SET_ENTITY_COORDS me -5.90 -937.30 195.50 false false false false -1.0" in game.got and
-               "at -5.4 -938.1 193.5" in r["content"][0]["text"], r["content"][0]["text"])
+               "at -5.9 -937.3 195.5" in r["content"][0]["text"], r["content"][0]["text"])
         r = tool("fixture", {"name": "sofa"})
         expect("a fixture that doesn't exist is an error that lists them", r.get("isError") and "onfoot" in r["content"][0]["text"])
+        game.at = (-5.43, -938.07, 193.52)
+        r = tool("player", {})
+        expect("player says where the player is, the heading and on foot",
+               r["content"][0]["text"] == "at (-5.43, -938.07, 193.52), heading 90.00, on foot", r["content"][0]["text"])
+        r = tool("player", {"teleport": "keys"})
+        expect("player teleport goes through the onfoot fixture", not r.get("isError") and
+               any(l.startswith("SET_ENTITY_COORDS me -2328.35") for l in game.got), r["content"][0]["text"])
+        r = tool("world", {"time": "21:05", "weather": "sunny"})
+        expect("world sets the clock and the weather by name and reads them back",
+               r["content"][0]["text"] == "clock 21:05, weather AM_Sunny" and
+               'SET_WEATHER_TYPE "AM_Sunny" true true true 0.0 true false' in game.got, r["content"][0]["text"])
+        r = tool("world", {"weather": "hail2"})
+        expect("world refuses a weather type the game doesn't have", r.get("isError") and "hail2" in r["content"][0]["text"])
+        r = tool("stats", {})
+        t = r["content"][0]["text"]
+        expect("stats: frame time, pools and plugins", "frame: 20.0 ms (50 fps)" in t and "vehicles 306/700" in t and
+               "plugins: ViceHookTest.asi" in t, t)
+        r = tool("log_stream", {})
+        start = int(r["content"][0]["text"].split()[-1])
+        game.write("one new line")
+        game.write("selftest: two new lines")
+        r = tool("log_stream", {"since": start, "contains": "selftest"})
+        t = r["content"][0]["text"].splitlines()
+        expect("log_stream gives the new lines with the text, and where to go on from", len(t) == 2 and
+               t[0].endswith("selftest: two new lines") and int(t[1].split()[1]) > start, repr(t))
+        r = tool("log_stream", {"since": int(t[1].split()[1]), "wait": 0.5})
+        expect("log_stream with nothing new waits and says so", r["content"][0]["text"].startswith("next: "))
+        r = tool("pad", {"steps": "BACK, wait 0.1, LEFT 300"})
+        expect("pad presses the steps in order", game.got[-2:] == ["pad BACK 150", "pad LEFT 300"], repr(game.got[-2:]))
+        r = tool("pad", {"steps": "BACK, JUMP"})
+        expect("pad checks every step before pressing any", r.get("isError") and game.got[-1] == "pad LEFT 300")
+        threading.Timer(0.6, lambda: game.write("selftest: the car arrived")).start()
+        r = tool("wait_until", {"log": "car arrived", "timeout": 5})
+        expect("wait_until a log line returns when it comes", not r.get("isError") and
+               "car arrived" in r["content"][0]["text"], r["content"][0]["text"])
+        game.n_car = 0
+        r = tool("wait_until", {"native": "IS_PED_IN_ANY_VEHICLE me false false false", "equals": "true", "timeout": 0.6})
+        expect("wait_until a native gives up after the timeout with its last answer", r.get("isError") and
+               "the last answer: false" in r["content"][0]["text"], r["content"][0]["text"])
         expect("an unknown method is a JSON-RPC error", "error" in rpc("resources/list"))
         p.stdin.close()
         p.wait(10)

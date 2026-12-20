@@ -1,0 +1,29 @@
+L2 (Lua): vh.vehicle_plate and vh.vehicle_plate_set on W23, self-test part lua at 13c193c under larp, 2026-12-19
+
+A fresh boot on the second test PC (homePC l2pl-13c193c, rt.ps1 -NoMenu -Word lua), ViceHook built there from 13c193c
+(the same code as 73d53fa on main, which only has newer commits from other work under it). The mods folder was as in
+larp-20261218-l2-pics.txt. New in this run: the test mod makes a banshee 9 m ahead of the player with vh.spawn_vehicle,
+gives it KT7  42z with vh.vehicle_plate_set right after (lower case, as the docs say it is made upper), reads it back
+with vh.vehicle_plate, waits 4 s for the game to draw the plate, reads it again and sets it a second time. It also sets
+'AB-12', which is refused. Every check is strict. The drawn plate as a picture is W23's own part
+(larp-20261219-w23-plates.txt); nothing here changes how it looks.
+
+What the run shows: the text set right after the spawn is the plate's text (first read 'KT7  42Z', the blanks in the
+middle kept), it is still the same after the game has drawn the plate, and the second set returns false and changes
+nothing. vh.vehicle_plate_set gives that false back as a Lua false, the way the docs say.
+
+Three tries. l2pl-17111bf: the test mod stopped at its own line 241 (GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS takes the
+offset as one vector and the check gave it three numbers), so the plate check never ran. l2pl-35c217b: the plate check
+passed; the older bone check of the same mod failed. It compares the left elbow with and without the turn, and the
+player's own idle animation moves that elbow (it read 155 early and 92 after the last clear in the earlier runs) at some
+point in the first 50 frames or so after the tasks are cleared, so the same code read the +80 turn at 12 degrees in one
+run and at 75 in two others. The pose code and the Lua bone calls did not change. The check now turns nothing until the elbow has held within 3 degrees
+for 80 frames, and the part waits up to 60 s for the mod instead of 30. Here the elbow took 26 readings (260 frames) to
+hold, at 155.4. The animation moves it more than once, not just a single time to 92. Then -80 moved it 155.1 to 124.9
+and +80 moved it 155.3 to 75.4, and after the clear it was at 155.1, and at 155.3 thirty frames on.
+
+[06:14:48.497] selftest PASS [strict]: lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back (elbow still after 26 readings (true) at 155.4; set true true, no such bone false, not mine false, clear true; on screen true, 70 game frames; the left elbow given back>turned -80: 155.1>124.9, +80: 155.3>75.4; turned 75.4, given back 155.1, 30 frames on 155.3)
+[06:14:48.497] selftest PASS [strict]: lua: vh.vehicle_plate_set gives a new car its own text, and says false once the plate is drawn (a '-' false; set true, read 'KT7  42Z'; after 4 s 'KT7  42Z'; a second set false, still 'KT7  42Z')
+[06:14:51.725] selftest: done (part): 26 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev 13c193c; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Part lua: 26 PASS, 0 accepted, 0 FAIL; picture checks 15 of 15 (lua-draw, shotcheck). No crash, no GPU device loss.

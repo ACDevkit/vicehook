@@ -1,0 +1,48 @@
+L2 (Lua): vh.picture_dictionary, vh.map_sprite and the picture swaps on W12, self-test part lua at 3372f17 under larp, 2026-12-18
+
+A fresh boot on the second test PC (homePC l2pc-3372f17, rt.ps1 -NoMenu -Word lua), ViceHook built there from 3372f17. The
+mods folder was as in larp-20261218-l2-fonts.txt, with W12's loose dictionary vh_w12 (loose\w12\stream\vh_w12.ztd, two
+64 x 64 pictures: player_status_cash_bag a plain white square, player_status_danger a magenta disc) beside W15's. New in
+this run: the test mod loads vh_w12 with vh.picture_dictionary (and asks for one the game hasn't), makes a map sprite
+from player_status_cash_bag with vh.map_sprite, puts it on a marker with vh.marker_sprite and reads the sprite back from
+the game's blip with vh.marker_info, swaps the stock phone icon app_icon_default (by its name, hashed to its name64 key)
+with vh.ui_picture_swap and gives it back, and gives the map sprite back. No picture of the phone or the map: those are
+W12's own part (larp-20261218-w12.txt), which looked at them. Every check is strict.
+
+Two earlier tries (homePC l2pc-d9a2f41 and this commit's parent): the W12 check passed in the first, but the bone check
+of the same mod failed. It compared the left elbow after the last clear with its first reading, and the player's own
+animation had moved from 155 to 92 degrees by then. The check now reads each turn against the reading just before it
+(-80 then +80 degrees about Z, 10 frames apart) and the last clear against the last turn. Here: -80 moved the elbow 155.4
+to 124.6, +80 moved it 155.4 to 12.3, and after the last clear it was at 92.1 and at 91.8 thirty frames on (moved 80
+degrees off the turn and stayed). The elbow's resting angle changes over the run (155 early, 92 late) in the player's own
+animation; this run does not show whether a clear puts the bone back at the animation's exact pose, only that it stops
+the turn.
+
+Self-test lines:
+[22:19:48.555] selftest PASS [strict]: lua: ViceLua.asi is loaded and ViceMenu.asi is not (yes)
+[22:19:48.555] selftest PASS [strict]: lua: Kerosene.asi is loaded beside them (loaded)
+[22:20:03.046] selftest PASS [strict]: lua: the mod runs under ViceLua, frames come (frames 53)
+[22:20:03.046] selftest PASS [strict]: lua: vh.platform (windows)
+[22:20:03.046] selftest PASS [strict]: lua: vh.screen gives the game window's size (1264x681)
+[22:20:03.046] selftest PASS [strict]: lua: vh.missions lists the story's missions (266 missions)
+[22:20:03.046] selftest PASS [strict]: lua: vh.mem_string reads the game's image (3)
+[22:20:03.046] selftest PASS [strict]: lua: vh.native_id gives an id vh.native calls (7237831195744897655)
+[22:20:03.046] selftest PASS [strict]: lua: vh.font finds Arial in Windows (64)
+[22:20:03.046] selftest PASS [strict]: lua: vh.stream_files lists the loose clip dictionary vh_w7_dance, added (1 clip dictionaries: vh_w7_dance hash 101ED28F)
+[22:20:03.046] selftest PASS [strict]: lua: vh.text_label sets a label the game reads back, and gives it back (Settings / vh-luatest label)
+[22:20:03.046] selftest PASS [strict]: lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game) (1)
+[22:20:03.046] selftest PASS [strict]: lua: vh.pixels makes a picture (0)
+[22:20:03.046] selftest PASS [strict]: lua: vh.audio.play_at, move and playing (1)
+[22:20:03.046] selftest PASS [strict]: lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game (id 12802; style 0x85C4987B sprite 0x8A7166BC row 0xE2C1401B size 1.00)
+[22:20:03.046] selftest PASS [strict]: lua: vh.game_atlas is made, with its fonts, button icons and pricedown's V and H (2048x1548, em 32, 17 fonts, 38 icons; V 19x22, icon 65x66)
+[22:20:03.046] selftest PASS [strict]: lua: vh.game_atlas_sdf makes pricedown alone as a distance field, with its V and H, and vh.draw.image_part_sdf draws it (2048x281 texture 2, em 48, reach 6; V 39x44, H 36x52; the default atlas' V 19x22)
+[22:20:03.046] selftest PASS [strict]: lua: vh.game_atlas(font, size) makes pricedown alone at 180 px and every font at 64, each with places of its own size (180: 2048x1606 texture 3, V 94x116; 64: 2048x5128 texture 4, 38 icons, V 35x42, icon 129x130; default V 19x22)
+[22:20:03.046] selftest PASS [strict]: lua: vh.picture_dictionary loads vh_w12, vh.map_sprite takes on a marker, vh.ui_picture_swap and the restores answer (loaded true (nil), none: no such dictionary; sprite 1056920394 (nil), on marker true, the game holds 0x3EFF534A; ui swap true, restore true, sprite restore true)
+[22:20:03.046] selftest PASS [strict]: lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back (set true true, no such bone false, not mine false, clear true; on screen true, 70 game frames; the left elbow given back>turned -80: 155.4>124.6, +80: 155.4>12.3; turned 12.3, given back 92.1, 30 frames on 91.8)
+[22:20:03.046] selftest PASS [strict]: lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it (owned 1, locked 0; award id 720896; locked after 3 s 1)
+[22:20:03.046] selftest PASS [strict]: lua: vh.shop_item_add and remove change what the gun counter offers, and vh.shop_clear undoes them (91 pairs; new false>true>false, old true>false>true; add true remove true clear true)
+[22:20:03.046] selftest PASS [strict]: lua: vh.anim plays a clip on the player and sees it (nil, playing true)
+[22:20:03.046] selftest PASS [strict]: lua: the test mod answered under ViceLua (scripts\vh-luatest) (21 checks reported)
+[22:20:06.026] selftest PASS [strict]: lua: an edited mod reloads under ViceLua, vh.on_unload first (on_unload reload, then loads 2)
+
+shotcheck: 15 PASS, 0 FAIL (the overlay picture of larp-20261218-l2-fonts.txt, unchanged)

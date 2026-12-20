@@ -110,6 +110,8 @@ end)
 vise.timer.after(50, function() vise.log("timer") end)
 vise.events.on("t.ping", function(p) vise.log("ping " .. tostring(p.x)) end)
 vise.events.emit("t.ping", {x = 3})
+vise.events.on("t.bare", function(p) vise.log("bare " .. tostring(p)) end)
+vise.events.emit("t.bare")
 vise.storage.set("k", {a = 1})
 vise.log("storage " .. tostring(vise.storage.get("k").a) .. " " .. #vise.storage.keys())
 local me = vise.native.call("PLAYER::PLAYER_PED_ID", "->h")
@@ -188,6 +190,7 @@ int wmain(int argc, wchar_t** argv) {
           g.logged("wait at load false") && g.logged("page false not in ViceHook yet"));
     g.now += 16, h.frame();
     check("events: emitted at load, heard in the next frame", g.logged("ping 3"));
+    check("events: an emit with no payload is a null one: the script goes on, a listener gets nil", g.logged("bare nil"));
     check("loop: an endless tick handler turns its script off alone", g.logged("Luau script loop turned off") &&
           h.find("main")->on);
     g.now += 60, h.frame();

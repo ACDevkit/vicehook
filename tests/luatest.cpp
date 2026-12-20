@@ -1010,6 +1010,8 @@ local me = vh.native("PLAYER::PLAYER_PED_ID")
 vh.notify(string.format("items %s %s %s %s %s|%s", tostring(vh.item_count(me, 0x28B9713F)), tostring(vh.item_count(me, 0xE3C07CEB)),
   tostring(vh.item_count(me, 7)), tostring(vh.item_award(0xA7328FCC)), tostring(vh.item_award("no_such_award")),
   tostring(pcall(vh.item_count, me))))
+vh.notify(string.format("items hash %s %s %s %s", tostring(pcall(vh.item_count, me, 65.5)), tostring(pcall(vh.item_count, me, 0x100000001)),
+  tostring(pcall(vh.timecycle_var, 1.5)), tostring(pcall(vh.text_label_get, 0x100000000))))
 vh.notify("items key " .. vh.joaat("no_such_award"))
 )");
     {
@@ -1023,6 +1025,8 @@ vh.notify("items key " .. vh.joaat("no_such_award"))
         check("items: vh.item_count gives a count (nil when unreadable), vh.item_award the game's id (nil when refused), a missing item is an error",
               ig.noted("items 1 0 nil 85 nil|false"), ig.notes.empty() ? "" : ig.notes[0]);
         const std::vector<std::string> want = {"count 5 683241791", "count 5 3821042923", "count 5 7", "award 2805108684", "award " + key};
+        check("items: a fraction or a number over 32 bits is an error for an item, a time-cycle variable and a label, not a hash of its text",
+              ig.noted("items hash false false false false"));
         check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
     }
 
@@ -1169,6 +1173,275 @@ vh.notify(string.format("bone clear %s %s", tostring(vh.bone_rotation_clear(me, 
               bg.did == want, bg.did.empty() ? "none" : bg.did[0]);
     }
 
+    // ---- license plates (W23): the 8 characters come back as the game gave them (the blanks kept), a set is the game's
+    // yes or no (no once the plate is drawn) and the text goes through as given, an older ViceHook says so
+    struct PlateGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false, made = true, drawn = false;
+        int plateGet(Entity, std::string* t) override {
+            if (old) return -1;
+            if (made) *t = "AH3  76Y";
+            return made;
+        }
+        int plateSet(Entity, const std::string& t) override {
+            did.push_back(t);
+            return old ? -1 : !drawn && !t.empty() && t.size() <= 8;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\plate").c_str(), nullptr);
+    put(L"plate\\p\\main.lua", R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local p, why = vh.vehicle_plate(car)
+local a, awhy = vh.vehicle_plate_set(car, "kt7  42z")
+local b = vh.vehicle_plate_set(car, "A\0B")
+vh.notify(string.format("plate [%s] %s|%s %s|%s", tostring(p), tostring(why), tostring(a), tostring(awhy), tostring(b)))
+)");
+    {
+        PlateGame pg;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: vh.vehicle_plate gives the 8 characters with the blanks kept, vh.vehicle_plate_set says true and passes the "
+              "text on as given, text with a NUL in it is false without asking the game",
+              pg.noted("plate [AH3  76Y] nil|true nil|false") && pg.did == std::vector<std::string>{"kt7  42z"},
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PlateGame pg;
+        pg.made = false;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: a car with no plate object yet is nil and \"no plate yet\"", pg.noted("plate [nil] no plate yet|true nil|false"),
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PlateGame pg;
+        pg.drawn = true;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: a plate the game has drawn is a false from vh.vehicle_plate_set, not hidden",
+              pg.noted("plate [AH3  76Y] nil|false nil|false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PlateGame pg;
+        pg.old = true;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: a ViceHook without the calls gives nil and \"needs a newer ViceHook\"",
+              pg.noted("plate [nil] needs a newer ViceHook|nil needs a newer ViceHook|false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+
+    // ---- thumbnails (W19): the export's answer is the Lua answer: an id (0 is one), nil and "pending", nil and the export's
+    // reason, nil and "needs a newer ViceHook"; the size defaults to 256 and the range is the export's to check
+    struct ThumbGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false;
+        int thumb(const std::string& kind, const std::string& key, int size, std::string* why) override {
+            did.push_back(kind + " " + key + " " + std::to_string(size));
+            if (old) return -3;
+            if (kind == "ped") return *why = "no pictures of kind ped", -1;
+            return key == "4892be1f9e76de37" ? (size == 128 ? -2 : 0) : 7;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\thumb").c_str(), nullptr);
+    put(L"thumb\\t\\main.lua", R"(
+local a, aw = vh.thumb("vehicle", "4892be1f9e76de37", 128)
+local b, bw = vh.thumb("vehicle", "4892be1f9e76de37")
+local c, cw = vh.thumb("weapon", "01b42dd9", 64)
+local d, dw = vh.thumb("ped", "01b42dd9", 64)
+vh.thumb("vehicle", "4892be1f9e76de37", 4294967552)  -- 2^32 + 256: not 256
+vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(aw), tostring(b), tostring(bw), tostring(c), tostring(cw),
+  tostring(d), tostring(dw)))
+)");
+    {
+        ThumbGame tg;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\thumb");
+        const std::vector<std::string> want = {"vehicle 4892be1f9e76de37 128", "vehicle 4892be1f9e76de37 256", "weapon 01b42dd9 64", "ped 01b42dd9 64",
+                                               "vehicle 4892be1f9e76de37 -1"};  // a size over the int range goes on as -1, not wrapped
+        check("thumbs: vh.thumb gives the export's id (0 is one), nil and \"pending\" for -2, nil and the export's reason for -1; the size is 256 "
+              "when left out and goes on as given", tg.noted("thumb nil pending|0 nil|7 nil|nil no pictures of kind ped") && tg.did == want,
+              tg.notes.empty() ? "" : tg.notes[0]);
+    }
+    {
+        ThumbGame tg;
+        tg.old = true;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\thumb");
+        check("thumbs: a ViceHook without thumbGet gives nil and \"needs a newer ViceHook\"",
+              tg.noted("thumb nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook"),
+              tg.notes.empty() ? "" : tg.notes[0]);
+    }
+
+    // ---- the phone's screen (B14): show takes only a layer of the mod's own (a foreign one is nil and a reason, not an error),
+    // hide only the mod's own, a layer freed while it is the phone's screen is taken off first, a mod's close takes its layer off
+    // the phone before it frees the layer, and a ViceHook without the exports gives nil and "needs a newer ViceHook" (is_open false)
+    struct PhoneGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false, open = true;
+        int next = 4;
+        int layerBegin(int l) override { return l ? l : next++; }
+        void layerEnd() override {}
+        void layerFree(int l) override { did.push_back("free " + std::to_string(l)); }
+        int phoneShow(int l) override { did.push_back("show " + std::to_string(l)); return old ? -1 : 1; }
+        int phoneOpen() override { return old ? -1 : open; }
+    };
+    CreateDirectoryW((g_root + L"\\phone").c_str(), nullptr);
+    put(L"phone\\p\\main.lua", R"(
+local foreign, why = vh.phone.show(99)
+local a = vh.layer_begin()
+vh.layer_end()
+local shown, shownWhy = vh.phone.show(a)
+local isOpen = vh.phone.is_open()
+local size = vh.phone.screen()
+local hid, hid2 = vh.phone.hide(), vh.phone.hide()
+vh.phone.show(a)
+vh.layer_free(a)
+local b = vh.layer_begin()
+vh.layer_end()
+vh.phone.show(b)
+vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), tostring(why), tostring(shown), tostring(shownWhy), tostring(isOpen), size.w, size.h, tostring(hid), tostring(hid2)))
+)");
+    {
+        PhoneGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phone");
+        const std::vector<std::string> want = {"show 4", "show 0", "show 4", "show 0", "free 4", "show 5"};
+        check("phone: vh.phone.show takes a layer of the mod's own (a foreign one is nil and a reason), is_open and screen answer, hide is the mod's own, "
+              "a layer freed on the phone comes off first", pg.noted("phone nil that isn't one of this mod's layers (vh.layer_begin makes one)|true nil|true|512 1024|true false") && pg.did == want,
+              pg.notes.empty() ? "" : pg.notes[0]);
+        pg.did.clear();
+        ph.close();
+        const std::vector<std::string> wantClose = {"show 0", "free 5"};
+        check("phone: a mod's close takes its layer off the phone before it frees the layer", pg.did == wantClose, pg.did.empty() ? "none" : pg.did[0]);
+    }
+    {
+        PhoneGame pg;
+        pg.old = true;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phone");
+        check("phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\", is_open is false",
+              pg.noted("phone nil that isn't one of this mod's layers (vh.layer_begin makes one)|nil needs a newer ViceHook|false|512 1024|false false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+
+    // ---- reading the phone: vh.phone.home_apps and selected_app, the three outcomes apart
+    struct PhoneReadGame : FakeGame {
+        int mode = 1;  // 1 something seen, 0 nothing seen, -1 not in this ViceHook
+        int phoneHome(std::vector<uint32_t>* ids) override {
+            if (mode == 1) *ids = {0x11111111u, 0xA4FEB6F7u};
+            return mode;
+        }
+        int phoneFocused(uint32_t* id) override { return mode == 1 ? (*id = 0xA4FEB6F7u, 1) : mode; }
+    };
+    CreateDirectoryW((g_root + L"\\phoneread").c_str(), nullptr);
+    put(L"phoneread\\p\\main.lua", R"(
+local apps, why = vh.phone.home_apps()
+local sel, selWhy = vh.phone.selected_app()
+local list = {}
+if apps then for i, id in ipairs(apps) do list[i] = string.format("%X", id) end end
+vh.notify(string.format("phoneread %s %s|%s %s|%s", apps and ("#" .. #apps) or "nil", tostring(why), sel and string.format("%X", sel) or "nil", tostring(selWhy), table.concat(list, ",")))
+)");
+    for (int mode : {1, 0, -1}) {
+        PhoneReadGame pg;
+        pg.mode = mode;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phoneread");
+        const char* want = mode == 1   ? "phoneread #2 nil|A4FEB6F7 nil|11111111,A4FEB6F7"
+                           : mode == 0 ? "phoneread #0 nil|nil nil|"
+                                       : "phoneread nil needs a newer ViceHook|nil needs a newer ViceHook|";
+        check(mode == 1   ? "phone: vh.phone.home_apps gives the ids and selected_app the focused one"
+              : mode == 0 ? "phone: nothing seen yet is {} for home_apps and nil for selected_app, with no reason"
+                          : "phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" for both",
+              pg.noted(want), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+
+    // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives
+    // back only its own and only while it swapped last, no argument gives back all of its own, a close gives back the rest
+    struct PicGame : FakeGame {
+        std::vector<std::string> did;
+        int pictureDictionaryLoad(const std::string& d) override { return d == "gone" ? -1 : d == "slow" ? 0 : 1; }
+        int64_t mapSpriteAdd(const std::string& d, const std::string& t) override { return did.push_back("add " + d + " " + t), t == "white" ? 777 : 0; }
+        int mapSpriteSwap(uint32_t s, const std::string& d, const std::string& t) override {
+            return did.push_back("swap " + std::to_string(s) + " " + d + " " + t), 1;
+        }
+        void mapSpriteRestore(uint32_t s) override { did.push_back("restore " + std::to_string(s)); }
+        int uiPictureSwap(uint64_t k, const std::string& d, const std::string& t) override {
+            return did.push_back("ui " + std::to_string(k) + " " + d + " " + t), 1;
+        }
+        void uiPictureRestore(uint64_t k) override { did.push_back("uirestore " + std::to_string(k)); }
+    };
+    CreateDirectoryW((g_root + L"\\pics").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pics\\a").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pics\\b").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pics\\c").c_str(), nullptr);
+    put(L"pics\\a\\main.lua", R"(
+local d1, d2, w2 = vh.picture_dictionary("vh"), vh.picture_dictionary("slow")
+local d3, w3 = vh.picture_dictionary("gone")
+vh.notify(string.format("pic dict %s %s %s %s", tostring(d1), tostring(d2), tostring(d3), w3))
+local s = vh.map_sprite("vh", "white")
+local none, why = vh.map_sprite("vh", "nothing")
+vh.notify(string.format("pic add %s %s %s", tostring(s), tostring(none), why))
+vh.map_sprite_swap(1001, "vh", "white")
+vh.map_sprite_swap(1001, "vh", "white")
+vh.map_sprite_swap("blip_x", "vh", "white")
+vh.notify("pic hash " .. vh.joaat("blip_x"))
+vh.ui_picture_swap("app_icon_default", "vh", "magenta")
+vh.map_sprite_swap(3333, "vh", "white")
+vh.notify(string.format("pic errors %s %s %s %s", tostring(pcall(vh.map_sprite_swap, 1.5, "vh", "white")), tostring(pcall(vh.map_sprite_swap, 0, "vh", "white")),
+  tostring(pcall(vh.ui_picture_swap, 2.5, "vh", "white")), tostring(pcall(vh.map_sprite_restore, {}))))
+local done = false
+vh.on_frame(function()
+  if not done then done = true vh.notify("pic a restores 3333 " .. tostring(vh.map_sprite_restore(3333))) end
+end)
+)");
+    put(L"pics\\b\\main.lua", R"(
+vh.map_sprite_swap(3333, "vh", "white")
+vh.notify("pic b restores a's 1001 " .. tostring(vh.map_sprite_restore(1001)))
+vh.map_sprite_swap(2002, "vh", "white")
+vh.ui_picture_swap(77, "vh", "x")
+)");
+    put(L"pics\\c\\main.lua", R"(
+vh.map_sprite_swap(4001, "vh", "white")
+vh.map_sprite_swap(4002, "vh", "white")
+vh.ui_picture_swap(88, "vh", "x")
+vh.notify(string.format("pic c all %s %s", tostring(vh.map_sprite_restore()), tostring(vh.map_sprite_restore())))
+)");
+    {
+        PicGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\pics");
+        std::string h;
+        for (auto& n : pg.notes)
+            if (n.rfind("pic hash ", 0) == 0) h = n.substr(9);
+        check("pictures: a dictionary loads (true), still loading and gone give nil and the reason; a sprite is made, or nil and why",
+              pg.noted("pic dict true nil nil no such dictionary") && pg.noted("pic add 777 nil the dictionary isn't loaded yet, or has no such picture"),
+              pg.notes.empty() ? "" : pg.notes[0]);
+        check("pictures: a float or 0 for a sprite or key, and a table, are errors", pg.noted("pic errors false false false false"));
+        const std::string key = std::to_string(0x7F76BAFA77B67264ull);  // name64("app_icon_default"), the key W12's part swaps
+        const std::vector<std::string> want = {"add vh white", "add vh nothing", "swap 1001 vh white", "swap 1001 vh white", "swap " + h + " vh white",
+                                               "ui " + key + " vh magenta", "swap 3333 vh white", "swap 3333 vh white", "swap 2002 vh white",
+                                               "ui 77 vh x", "swap 4001 vh white", "swap 4002 vh white", "ui 88 vh x", "restore 4001", "restore 4002"};
+        check("pictures: what reaches the game (a name hashed, a UI picture's name as its name64, the same swap twice is sent twice)",
+              pg.did == want, [&] { std::string t; for (auto& x : pg.did) t += x + "; "; return t; }());
+        check("pictures: a mod's restore of a sprite it didn't swap, or that another mod swapped since, says false and leaves the game alone",
+              pg.noted("pic b restores a's 1001 false"));
+        pg.did.clear();
+        pg.now += 16, ph.frame();
+        check("pictures: restoring the sprite another mod took over since says false, and nothing reaches the game",
+              pg.noted("pic a restores 3333 false") && pg.did.empty());
+        check("pictures: a restore with no argument gives back all of the mod's own map sprites (then false), and not its UI pictures",
+              pg.noted("pic c all true false"));
+        pg.did.clear();
+        ph.close();
+        const std::vector<std::string> closing = {"restore 777", "restore 1001", "restore " + h, "uirestore " + key,
+                                                   "restore 3333", "restore 2002", "uirestore 77", "uirestore 88"};
+        check("pictures: a close gives back what each mod still holds, once each, the map sprites it added too",
+              pg.did == closing, [&] { std::string t; for (auto& x : pg.did) t += x + "; "; return t; }());
+    }
+
     // ---- shop lists (W4): read, add, remove; a mod undoes only the pairs it changed, and only while still as it left them
     struct ShopGame : FakeGame {
         std::vector<uint32_t> gun = {0x10, 0x200, 0x11, 0x200};  // the gun counter's stock pairs
@@ -1308,7 +1581,154 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             snprintf(b, sizeof(b), "sdf %d %g %g %g %g %g %g %08X %g", t, sx, sy, sw, sh, x, w, rgba, spread);
             parts.push_back(b);
         }
+        // B28: styles kept as given (their number their place); the draws noted
+        std::vector<VhTextStyle> styles;
+        int textStyle(const VhTextStyle& st) override { return styles.push_back(st), int(styles.size() - 1); }
+        // B32: entity tags; entity .a 99 doesn't exist
+        std::vector<std::pair<uint64_t, std::string>> tags;
+        int entityOwnerSet(Entity e, const std::string& owner) override {
+            if (e.a == 99) return 0;
+            const auto it = std::find_if(tags.begin(), tags.end(), [&](auto& t) { return t.first == e.a; });
+            if (owner.empty()) return it == tags.end() ? 0 : (tags.erase(it), 1);
+            if (it != tags.end()) it->second = owner;
+            else tags.push_back({e.a, owner});
+            return 1;
+        }
+        std::string entityOwnerGet(Entity e) override {
+            for (auto& t : tags)
+                if (t.first == e.a) return t.second;
+            return "";
+        }
+        std::vector<Entity> entitiesOwnedBy(const std::string& owner) override {
+            std::vector<Entity> out;
+            for (auto& t : tags)
+                if (owner.empty() || t.second == owner) out.push_back(Entity{t.first, 0});
+            return out;
+        }
+        // B30: input owners, the last pushed on top
+        std::vector<int> owners;
+        int nextOwner = 1;
+        int inputOwnerPush(const std::string& name, uint32_t block) override {
+            parts.push_back("owner " + name + " " + std::to_string(block));
+            return owners.push_back(nextOwner), nextOwner++;
+        }
+        bool inputOwnerPop(int id) override {
+            const auto it = std::find(owners.begin(), owners.end(), id);
+            if (it == owners.end()) return false;
+            owners.erase(it);
+            parts.push_back("pop " + std::to_string(id));
+            return true;
+        }
+        bool inputOwnerIsTop(int id) override { return !owners.empty() && owners.back() == id; }
+        // B29: layers numbered from 1; begin, end, draw and free noted
+        int nextLayer = 1, recording = 0;
+        int layerBegin(int l) override {
+            if (recording) return -1;
+            recording = l ? l : nextLayer++;
+            parts.push_back("begin " + std::to_string(recording));
+            return recording;
+        }
+        void layerEnd() override { parts.push_back("end " + std::to_string(recording)), recording = 0; }
+        void layerDraw(int l, float dx, float dy) override {
+            char b[80];
+            snprintf(b, sizeof(b), "layer %d %g %g", l, dx, dy);
+            parts.push_back(b);
+        }
+        void layerFree(int l) override { parts.push_back("free " + std::to_string(l)); }
+        void drawBlur(float x, float y, float w, float h, float s, uint32_t tint) override {
+            char b[100];
+            snprintf(b, sizeof(b), "blur %g %g %g %g %g %08X", x, y, w, h, s, tint);
+            parts.push_back(b);
+        }
+        bool drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float r, float line) override {
+            char b[120];
+            snprintf(b, sizeof(b), "grad %g %g %g %g %08X %08X %d %g %g", x, y, w, h, from, to, across, r, line);
+            parts.push_back(b);
+            return true;
+        }
+        bool clipBegin(float x, float y, float w, float h) override {
+            char b[80];
+            snprintf(b, sizeof(b), "clip %g %g %g %g", x, y, w, h);
+            parts.push_back(b);
+            return true;
+        }
+        void clipEnd() override { parts.push_back("clipend"); }
+        void drawTextStyled(const std::string& t, float x, float y, float w, float h, int style) override {
+            char b[160];
+            snprintf(b, sizeof(b), "styled %s %g %g %g %g %d", t.c_str(), x, y, w, h, style);
+            parts.push_back(b);
+        }
+        void drawGameText(const std::string& f, const std::string& t, float x, float y, float w, float h, int style) override {
+            char b[160];
+            snprintf(b, sizeof(b), "game %s %s %g %g %g %g %d", f.c_str(), t.c_str(), x, y, w, h, style);
+            parts.push_back(b);
+        }
     };
+    CreateDirectoryW((g_root + L"\\tags").c_str(), nullptr);
+    put(L"tags\\a\\main.lua", R"(
+local function ent(n) local b = vh.buffer(16) b:set_i64(0, n) return b:entity(0) end
+local car, ped, gone = ent(5), ent(6), ent(99)
+local s1, s2, s3 = vh.entity_owner(car, "Patrol"), vh.entity_owner(ped, "Garage"), vh.entity_owner(gone, "Patrol")
+vh.notify(string.format("tags %s %s %s %s %s %s", tostring(s1), tostring(s2), tostring(s3), tostring(vh.entity_owner(car)),
+  tostring(vh.entity_owner(gone)), tostring(pcall(vh.entity_owner, car, string.rep("x", 65)))))
+vh.notify(string.format("owned %d %d %d", #vh.entities_owned("Patrol"), #vh.entities_owned(), #vh.entities_owned("nobody")))
+vh.entity_owner(car, "")
+vh.notify("untagged " .. tostring(vh.entity_owner(car)) .. " " .. #vh.entities_owned())
+)");
+    CreateDirectoryW((g_root + L"\\owners").c_str(), nullptr);
+    put(L"owners\\a\\main.lua", R"(
+presses = 0
+owner = vh.input_owner("Window A", "keyboard,pad")
+vh.on_key(function(k, down) if down and k == "K" then presses = presses + 1 end end)
+vh.on_frame(function() vh.notify(string.format("a %d %s %s", presses, tostring(vh.key_down("K")), tostring(vh.input_is_top(owner)))) end)
+vh.on("owners.close", function() vh.notify("a closed " .. tostring(vh.input_owner_close(owner)) .. " " .. tostring(vh.input_owner_close(owner))) end)
+)");
+    put(L"owners\\b\\main.lua", R"(
+presses = 0
+vh.on("owners.open", function() owner = vh.input_owner("Window B") end)
+vh.on("owners.shut", function() vh.input_owner_close(owner) end)
+vh.on_key(function(k, down) if down and k == "K" then presses = presses + 1 end end)
+vh.on_frame(function() vh.notify(string.format("b %d %s", presses, tostring(vh.key_down("K")))) end)
+vh.notify(string.format("b errors %s %s", tostring(pcall(vh.input_owner, "x", "screen")), tostring(vh.input_owner_close(1))))
+)");
+    CreateDirectoryW((g_root + L"\\layers").c_str(), nullptr);
+    put(L"layers\\a\\main.lua", R"(
+local a = vh.layer_begin()
+vh.layer_end()
+local b = vh.layer_begin()
+vh.notify(string.format("layers %d %d %s %s %s", a, b, tostring(vh.layer_free(99)), tostring(pcall(vh.layer_begin, 99)), tostring(vh.layer_free(a))))
+error("stops while recording")
+)");
+    put(L"layers\\b\\main.lua", R"(
+local l = vh.layer_begin()
+vh.draw.rect(0, 0, 0.1, 0.1, 0xFFFFFFFF)
+vh.layer_end()
+vh.on_frame(function()
+  vh.draw.layer(l, 0.1, 0.2)
+  vh.draw.layer(42, 0, 0)
+  vh.draw.blur(0.1, 0.2, 0.3, 0.4, 0.01, 0x00000080)
+  vh.draw.blur(0.1, 0.2, 0.3, 0.4, 0.01)
+  vh.draw.gradient(0.1, 0.2, 0.3, 0.4, 0xFF0000FF, 0x0000FFFF, true, 0.01, 0.002)
+  vh.draw.gradient(0.1, 0.2, 0.3, 0.4, 0xFF0000FF, 0x0000FFFF)
+  vh.draw.clip()
+  vh.draw.clip(0.1, 0.1, 0.5, 0.5)
+  vh.draw.clip(0.2, 0.2, 0.1, 0.1)
+  vh.draw.clip()
+end)
+)");
+    CreateDirectoryW((g_root + L"\\textstyle").c_str(), nullptr);
+    put(L"textstyle\\a\\main.lua", R"(
+local a = vh.text_style{size = 0.05, color = 0xFFFFFFFF, gradient = 0xFF0000FF, outline = 0.004, outline_color = 0x000000FF,
+  shadow_x = 0.002, shadow_y = 0.003, shadow_blur = 0.001, shadow_color = 0x00000080, tracking = 0.1, kerning = false,
+  align = 1, fit = "shrink", line_spacing = 1.5, font = 2}
+local b = vh.text_style{}
+vh.notify(string.format("textstyle %d %d %s %s %s %s", a, b, tostring(pcall(vh.text_style, {colour = 1})),
+  tostring(pcall(vh.text_style, {fit = "squash"})), tostring(pcall(vh.text_style, {align = 3})), tostring(pcall(vh.text_style, {font = 9}))))
+vh.on_frame(function()
+  vh.draw.text_styled("Hello", 0.1, 0.2, 0.3, 0.4, a)
+  vh.draw.game_text("pricedown", "VICE", 0.5, 0.5, 0, 0, b)
+end)
+)");
     CreateDirectoryW((g_root + L"\\atlas").c_str(), nullptr);
     put(L"atlas\\a\\main.lua", R"(
 local a, why = vh.game_atlas()
@@ -1388,6 +1808,83 @@ end)
               sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
                                                    "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
               [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame tg;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\tags");
+        check("entity tags: vh.entity_owner tags and reads; nil for none, false for an entity that's gone, an owner over 64 bytes is an "
+              "error; vh.entities_owned by owner or all; \"\" takes a tag off",
+              tg.noted("tags true true false Patrol nil false") && tg.noted("owned 1 2 0") && tg.noted("untagged nil 1"),
+              [&] { std::string t; for (auto& x : tg.notes) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame og;
+        {
+            lh::Host oh(og);
+            oh.loadAll(g_root + L"\\owners");
+            auto press = [&] { oh.key('K', true, false), og.now += 16, oh.frame(), oh.key('K', false, false), og.now += 16, oh.frame(); };
+            press();
+            const bool alone = og.noted("a 1 false true") && og.noted("b 1 false") && og.noted("b errors false false");
+            oh.event("owners.open", "{}"), og.now += 16, oh.frame();
+            og.notes.clear();
+            oh.key('K', true, false), og.now += 16, oh.frame();
+            const bool under = og.noted("a 1 false false") && og.noted("b 2 true");
+            oh.key('K', false, false), og.now += 16, oh.frame();
+            oh.event("owners.shut", "{}"), og.now += 16, oh.frame();
+            og.notes.clear();
+            press();
+            const bool back = og.noted("a 2 false true") && og.noted("b 3 false");
+            check("input owners: with Window B over Window A, only B gets the press (on_key and key_down); a mod with no owner left "
+                  "gets it too; B closing hands input back to A; a bad block is an error, closing another's owner false",
+                  alone && under && back && og.parts.size() >= 3 && og.parts[0] == "owner Window A 3" && og.parts[1] == "owner Window B 0",
+                  [&] { std::string t; for (auto& x : og.notes) t += x + "; "; for (auto& x : og.parts) t += x + "; "; return t; }());
+            oh.event("owners.close", "{}"), og.now += 16, oh.frame();
+            check("input owners: vh.input_owner_close takes the mod's own out once", og.noted("a closed true false"));
+        }
+    }
+    {
+        AtlasGame lg;
+        {
+            lh::Host lhost(lg);
+            lhost.loadAll(g_root + L"\\layers");
+            lg.now += 16, lhost.frame();
+            check("layers: vh.layer_begin makes one, vh.layer_free only the mod's own, recording another's is an error",
+                  lg.noted("layers 1 2 false false true"), lg.notes.empty() ? "" : lg.notes[0]);
+            const auto has = [&](const char* p) { return std::find(lg.parts.begin(), lg.parts.end(), p) != lg.parts.end(); };
+            check("layers: a mod that fails while recording has its recording ended; vh.draw.layer of a layer not its own draws nothing; "
+                  "vh.draw.blur passes the rectangle, strength and tint (none: 0)",
+                  has("end 2") && has("layer 3 0.1 0.2") && !has("layer 42 0 0") && has("blur 0.1 0.2 0.3 0.4 0.01 00000080") &&
+                      has("blur 0.1 0.2 0.3 0.4 0.01 00000000"),
+                  [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
+            check("B36: vh.draw.gradient passes both colours, across, radius and line (none: 0); vh.draw.clip nests on clipBegin, "
+                  "a vh.draw.clip() with none open does nothing, and one left open is ended when the function returns",
+                  has("grad 0.1 0.2 0.3 0.4 FF0000FF 0000FFFF 1 0.01 0.002") && has("grad 0.1 0.2 0.3 0.4 FF0000FF 0000FFFF 0 0 0") &&
+                      has("clip 0.1 0.1 0.5 0.5") && has("clip 0.2 0.2 0.1 0.1") &&
+                      std::count(lg.parts.begin(), lg.parts.end(), "clipend") == 2,
+                  [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
+            lg.parts.clear();
+        }
+        check("layers: a mod's layers are freed when it closes", std::find(lg.parts.begin(), lg.parts.end(), "free 3") != lg.parts.end(),
+              [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame ts;
+        lh::Host th(ts);
+        th.loadAll(g_root + L"\\textstyle");
+        ts.now += 16, th.frame();
+        const VhTextStyle* a = ts.styles.empty() ? nullptr : &ts.styles[0];
+        check("text style: each field by its name; the defaults are white at 0.025; an unknown field, fit, align or font is an error",
+              ts.noted("textstyle 0 1 false false false false") && ts.styles.size() == 2 && a->size == sizeof(VhTextStyle) &&
+                  a->textSize == 0.05f && a->rgba == 0xFFFFFFFF && a->rgbaBottom == 0xFF0000FF && a->outline == 0.004f &&
+                  a->outlineRgba == 0x000000FF && a->shadowX == 0.002f && a->shadowY == 0.003f && a->shadowBlur == 0.001f &&
+                  a->shadowRgba == 0x00000080 && a->tracking == 0.1f && a->noKerning == 1 && a->align == 1 &&
+                  a->fit == VH_TEXT_SHRINK && a->lineSpacing == 1.5f && a->font == 2 && ts.styles[1].textSize == 0.025f &&
+                  ts.styles[1].rgba == 0xFFFFFFFF && ts.styles[1].noKerning == 0,
+              ts.notes.empty() ? "" : ts.notes[0]);
+        check("text style: vh.draw.text_styled and vh.draw.game_text pass the text, box and style through",
+              ts.parts == std::vector<std::string>{"styled Hello 0.1 0.2 0.3 0.4 0", "game pricedown VICE 0.5 0.5 0 0 1"},
+              [&] { std::string t; for (auto& x : ts.parts) t += x + "; "; return t; }());
     }
     {
         AtlasGame at;
@@ -1555,7 +2052,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

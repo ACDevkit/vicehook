@@ -294,6 +294,54 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneRotationClear)>("pedBoneRotationClear");
         if (fn) fn(ped, tag);
     }
+    int plateGet(Entity v, std::string* text) override {
+        static auto fn = hookProc<decltype(::vehiclePlateGet)>("vehiclePlateGet");
+        if (!fn) return -1;
+        char buf[16] = "";
+        if (!fn(v, buf, sizeof(buf))) return 0;
+        return *text = buf, 1;
+    }
+    int plateSet(Entity v, const std::string& text) override {
+        static auto fn = hookProc<decltype(::vehiclePlateSet)>("vehiclePlateSet");
+        return fn ? fn(v, text.c_str()) != FALSE : -1;
+    }
+    int phoneShow(int layer) override {
+        static auto fn = hookProc<decltype(::phoneScreenShow)>("phoneScreenShow");
+        return fn ? fn(layer) != FALSE : -1;
+    }
+    int phoneOpen() override {
+        static auto fn = hookProc<decltype(::phoneScreenOpen)>("phoneScreenOpen");
+        return fn ? fn() != FALSE : -1;
+    }
+    int phoneHome(std::vector<uint32_t>* ids) override {
+        static auto fn = hookProc<decltype(::phoneHomeApps)>("phoneHomeApps");
+        if (!fn) return -1;
+        ids->clear();
+        int n = fn(nullptr, 0);  // the count first; the list may grow between the two calls, so read again when it did
+        for (int tries = 0; tries < 3 && n > static_cast<int>(ids->size()); tries++) {
+            ids->resize(static_cast<size_t>(n));
+            n = fn(ids->data(), n);
+        }
+        ids->resize(n > 0 ? std::min(static_cast<size_t>(n), ids->size()) : 0);
+        return ids->empty() ? 0 : 1;  // an export that can't tell (a game build it doesn't know) says -1: nothing seen
+    }
+    int phoneFocused(uint32_t* id) override {
+        static auto fn = hookProc<decltype(::phoneFocusedApp)>("phoneFocusedApp");
+        if (!fn) return -1;
+        return (*id = fn()) != 0;
+    }
+    int thumb(const std::string& kind, const std::string& key, int size, std::string* why) override {
+        static auto get = hookProc<decltype(::thumbGet)>("thumbGet");
+        static auto error = hookProc<decltype(::thumbGetError)>("thumbGetError");
+        if (!get) return -3;
+        const int id = get(kind.c_str(), key.c_str(), size);
+        if (id == -1) {
+            char b[300] = "";
+            if (error) error(b, sizeof(b));
+            *why = b[0] ? b : "no picture";
+        }
+        return id;
+    }
     int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
         static auto fn = hookProc<decltype(::inputClaim)>("inputClaim");
         return fn && !keys.empty() ? fn(nullptr, owner.c_str(), keys.data(), static_cast<int>(keys.size()), label.c_str()) : 0;
@@ -381,6 +429,30 @@ struct HookGame : lh::Game {
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, o);
     }
     bool imageSize(int t, int* w, int* h) override { return getImageInfo(t, w, h, nullptr, nullptr) != FALSE; }
+    int pictureDictionaryLoad(const std::string& dictionary) override {
+        static auto fn = hookProc<decltype(::pictureDictionaryLoad)>("pictureDictionaryLoad");
+        return fn ? fn(dictionary.c_str()) : -2;
+    }
+    int64_t mapSpriteAdd(const std::string& dictionary, const std::string& texture) override {
+        static auto fn = hookProc<decltype(::mapSpriteAdd)>("mapSpriteAdd");
+        return fn ? static_cast<int64_t>(fn(dictionary.c_str(), texture.c_str())) : -1;
+    }
+    int mapSpriteSwap(uint32_t sprite, const std::string& dictionary, const std::string& texture) override {
+        static auto fn = hookProc<decltype(::mapSpriteSwap)>("mapSpriteSwap");
+        return fn ? fn(sprite, dictionary.c_str(), texture.c_str()) != FALSE : -1;
+    }
+    void mapSpriteRestore(uint32_t sprite) override {
+        static auto fn = hookProc<decltype(::mapSpriteRestore)>("mapSpriteRestore");
+        if (fn && sprite) fn(sprite);  // never 0: that is every sprite, other mods' too
+    }
+    int uiPictureSwap(uint64_t key, const std::string& dictionary, const std::string& texture) override {
+        static auto fn = hookProc<decltype(::uiPictureSwap)>("uiPictureSwap");
+        return fn ? fn(key, dictionary.c_str(), texture.c_str()) != FALSE : -1;
+    }
+    void uiPictureRestore(uint64_t key) override {
+        static auto fn = hookProc<decltype(::uiPictureRestore)>("uiPictureRestore");
+        if (fn && key) fn(key);
+    }
     int atlasAt(const std::string& font, float em, int* texture, int* w, int* h) override {
         static auto fn = hookProc<decltype(::gameAtlasAt)>("gameAtlasAt");
         return fn ? fn(font.c_str(), em, texture, w, h) : -1;
@@ -412,6 +484,84 @@ struct HookGame : lh::Game {
     void drawImagePartSdf(int t, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread) override {
         static auto fn = hookProc<decltype(::drawImagePartSdf)>("drawImagePartSdf");
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, rgba, spread);
+    }
+    int entityOwnerSet(Entity e, const std::string& owner) override {
+        static auto fn = hookProc<decltype(::entityOwnerSet)>("entityOwnerSet");
+        return fn ? (fn(e, owner.c_str()) ? 1 : 0) : -2;
+    }
+    std::string entityOwnerGet(Entity e) override {
+        static auto fn = hookProc<decltype(::entityOwnerGet)>("entityOwnerGet");
+        char b[80] = "";
+        return fn && fn(e, b, sizeof(b)) > 0 ? b : "";
+    }
+    std::vector<Entity> entitiesOwnedBy(const std::string& owner) override {
+        static auto fn = hookProc<decltype(::entitiesOwnedBy)>("entitiesOwnedBy");
+        std::vector<Entity> out(256);
+        const int n = fn ? fn(owner.c_str(), out.data(), static_cast<int>(out.size())) : 0;
+        out.resize(std::min(n, static_cast<int>(out.size())));
+        return out;
+    }
+    int inputOwnerPush(const std::string& name, uint32_t block) override {
+        static auto fn = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");
+        HMODULE self = nullptr;  // the host's own plugin: its keyboard handler is the one ViceHook holds back
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&hookProc<decltype(::inputOwnerPush)>), &self);
+        return fn ? fn(self, name.c_str(), block) : -2;
+    }
+    bool inputOwnerPop(int id) override {
+        static auto fn = hookProc<decltype(::inputOwnerPop)>("inputOwnerPop");
+        return fn && fn(id) != FALSE;
+    }
+    bool inputOwnerIsTop(int id) override {
+        static auto fn = hookProc<decltype(::inputOwnerIsTop)>("inputOwnerIsTop");
+        return !fn || fn(id) != FALSE;
+    }
+    int layerBegin(int layer) override {
+        static auto fn = hookProc<decltype(::layerBegin)>("layerBegin");
+        return fn ? fn(layer) : -2;
+    }
+    void layerEnd() override {
+        static auto fn = hookProc<decltype(::layerEnd)>("layerEnd");
+        if (fn) fn();
+    }
+    void layerDraw(int layer, float dx, float dy) override {
+        static auto fn = hookProc<decltype(::layerDraw)>("layerDraw");
+        if (fn) fn(layer, dx, dy);
+    }
+    void layerFree(int layer) override {
+        static auto fn = hookProc<decltype(::layerFree)>("layerFree");
+        if (fn) fn(layer);
+    }
+    bool drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
+                      float line) override {
+        static auto fn = hookProc<decltype(::drawGradient)>("drawGradient");
+        if (fn) fn(x, y, w, h, from, to, across, radius, line);
+        return fn != nullptr;
+    }
+    bool clipBegin(float x, float y, float w, float h) override {
+        static auto fn = hookProc<decltype(::clipBegin)>("clipBegin");
+        if (fn) fn(x, y, w, h);
+        return fn != nullptr;
+    }
+    void clipEnd() override {
+        static auto fn = hookProc<decltype(::clipEnd)>("clipEnd");
+        if (fn) fn();
+    }
+    void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) override {
+        static auto fn = hookProc<decltype(::drawBlur)>("drawBlur");
+        if (fn) fn(x, y, w, h, strength, tint);
+    }
+    int textStyle(const VhTextStyle& st) override {
+        static auto fn = hookProc<decltype(::textStyleCreate)>("textStyleCreate");
+        return fn ? fn(&st) : -2;
+    }
+    void drawTextStyled(const std::string& text, float x, float y, float w, float h, int style) override {
+        static auto fn = hookProc<decltype(::drawTextStyled)>("drawTextStyled");
+        if (fn) fn(text.c_str(), x, y, w, h, style);
+    }
+    void drawGameText(const std::string& font, const std::string& text, float x, float y, float w, float h, int style) override {
+        static auto fn = hookProc<decltype(::drawGameText)>("drawGameText");
+        if (fn) fn(font.c_str(), text.c_str(), x, y, w, h, style);
     }
     bool atlasAtIcon(float em, const std::string& name, VhAtlasPlace* out) override {
         static auto fn = hookProc<decltype(::gameAtlasAtIcon)>("gameAtlasAtIcon");

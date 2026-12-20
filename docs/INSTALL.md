@@ -161,6 +161,35 @@ darner's and larp's mods folders under `AppData/Local`, and the mods folder besi
 to `ViceHook-backup` first, and a file turned off (`.off` or `.disabled`) stays off. It only copies the two files:
 mod packages and the other options need install.bat.
 
+## Mac (WinMac, preview)
+
+Untested on a Mac: we don't have one. This section is what should work, from WinMac's own docs. If you try it,
+please open a **Compatibility report** issue with your `ViceHook.log`.
+
+[WinMac](https://github.com/sahib453/WinMac) runs the game on Apple Silicon Macs under CrossOver Wine and Rosetta 2.
+It loads mods from the `mods` folder beside its `winmac.exe` when `WINMAC_MODS=1` is set, and it already knows
+ViceHook.
+
+1. Set up WinMac as its README says and start the game once.
+2. Unzip the ViceHook release and open Terminal in that folder.
+3. Run `sh install.sh --dry-run` to see which folders it found, then `sh install.sh`. It looks for WinMac's folder in
+   your home folder, `Downloads`, `Desktop` and `Applications`. If yours is somewhere else, add
+   `--winmac <WinMac's folder>`. It copies the files into `mods` beside each `winmac.exe` under WinMac's `target`
+   folder.
+4. Start the game with `WINMAC_MODS=1` set, for example
+   `WINMAC_MODS=1 ./tools/macos/play-main-mac.sh <the game's exe>` from WinMac's folder. We haven't checked how to
+   set it when you start from WinMac.app.
+5. `ViceHook.log` is in that `mods` folder. Its `WinMac` line says which GPU mode WinMac is in and how the overlay is
+   drawn.
+
+WinMac has two GPU modes, and the overlay depends on the mode:
+
+- `WINMAC_GPU=metal`, WinMac's default: the game draws with Metal, so there's no D3D12 for the overlay. ViceHook
+  draws through WinMac's overlay calls (`winmac_overlay_*`) when WinMac has them. The WinMac-flash fork has them;
+  WinMac itself doesn't yet. Without them there's no overlay, but everything else works, and the log says so.
+- `WINMAC_GPU=d3d12` (Apple's D3DMetal): the game draws through D3D12 as on Windows. The overlay uses its own
+  window, or the game's frame with `[overlay] in_frame=1` in ViceHook.ini.
+
 ## Other layers
 
 ViceHook works with every Xbox compatibility layer. That's VIctory and its forks, darner, and larp and its forks.
@@ -214,6 +243,8 @@ reload_key=Insert
 perf_log=1
 [overlay]
 in_frame=1
+[updates]
+check=1
 ```
 
 `console_key` opens the native console. `reload_key` reloads the plugins. The keys above are the defaults. They
@@ -229,6 +260,9 @@ If the same key is on both lines, the console keeps it.
 A comment is a whole line that starts with `;`. Save the file as plain text. Windows PowerShell's `-Encoding UTF8`
 writes a UTF-8 BOM. Windows reads that BOM as part of the first line. That hides the section on that line unless a
 comment line comes first, like in the example. `ViceHook.log` warns about a BOM.
+
+`check=1` turns the update check on and `check=0` turns it off; with no line, a menu asks you. See Update check in
+docs/PLUGINS.md for what it sends (one request to GitHub's releases API, nothing else).
 
 `perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s. It covers keys and pads, plugins, and
 the end of the frame.

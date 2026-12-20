@@ -40,6 +40,15 @@ the part asks of a run script, as the boot-per-run script does:
                                            comes round again, then B and B back to the game. Each step is told by
                                            the picture (map_screen) and tried up to 3 times. No picture: the reason
                                            in MODS/shots/NAME.none instead of NAME.done
+    selftest: legendpic NAME [tab=K]       the map's index lists, to read (not checked): with no tab, each tab's own
+                                           list opened (RIGHT) and pictured, NAME-tab1 on, then LEFT, DOWN, RIGHT to
+                                           the next, up to 8 or until the first comes round. With tab=K, tab K's list
+                                           a page at a time: NAME-tabK-p1, DOWN x10, p2, ... up to 4 pages or until a
+                                           page doesn't change. Then B back to the game. NAME.done, or NAME.none why
+    selftest: legendpic NAME walk          each tab's list walked past its end: DOWN x15 with a picture after every
+                                           3rd press, then LEFT, DOWN, RIGHT to the next tab, until the first comes
+                                           round (up to 8). Then B to the map and LB, RB, LT, RT one at a time with a
+                                           picture after each, and B back to the game. NAME-walk-01 on, in that order
 
 and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py compares the pictures with their
 specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
@@ -73,6 +82,7 @@ ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
 ASK_PAUSEMAP = re.compile(r"selftest: pausemappic (\S+)\s*$")
+ASK_LEGEND = re.compile(r"selftest: legendpic (\S+)(?: tab=(\d+)| (walk))?\s*$")
 ASK_FIXTURE = re.compile(r"selftest: fixture (\S+)(?: (\S+))?\s*$")
 # Named places for fixtures: x, y, z of the ground. penthouse is where the test save starts (on a stool); keys is the
 # Keys billboard's old spot, W10's road.
@@ -308,6 +318,116 @@ def pausemap_pictures(pid, shots, name, pipe=PIPE, shoot=None):
     return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
 
 
+def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None, walk=False):
+    """The map's index lists, pictured to be read: every tab's list (NAME-tab1.png on), tab TAB's list a page at a
+    time (NAME-tabK-p1.png on), or with WALK each tab's list past its end and then the map's shoulder buttons
+    (NAME-walk-01.png on). Then back to the game. Says how it went."""
+    shoot = shoot or window_picture
+    wait = lambda s: time.sleep(s * PAD_SETTLE)  # noqa: E731
+    probe = os.path.join(shots, name + ".probe.png")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from shotcheck import read_png, region
+    panel = [0, 0, .3, 1]
+
+    def pad(button, settle=1.5):
+        pipe_send("pad %s 200" % button, name=pipe)
+        wait(settle)
+
+    def press(button, want, tries=3):
+        for _ in range(tries):
+            pad(button, 2.5)
+            if shoot(pid, probe) and map_screen(probe) == want:
+                return True
+        return False
+
+    def same(a, b):  # the index panel within 1% of its pixels
+        return sum(1 for x, y in zip(a, b) if max(abs(x[i] - y[i]) for i in range(3)) > 30) / max(len(b), 1) < .01
+
+    def picture(png):
+        return region(read_png(png), panel) if shoot(pid, png) else None
+    said = []
+    try:
+        pipe_send("pad CONNECT", name=pipe)
+        if not press("BACK", "map"):
+            return "the map didn't open after 3 BACK presses"
+        pad("LEFT", 1)  # the index's column of tabs
+        if not press("RIGHT", "index"):
+            return "the map's index didn't open after 3 RIGHT presses"
+        if walk:  # each list past its end, then the shoulder buttons on the map: what's further down or behind them
+            pics = []
+
+            def snap():
+                pics.append(os.path.join(shots, "%s-walk-%02d.png" % (name, len(pics) + 1)))
+                return shoot(pid, pics[-1])
+            first, n = None, 0
+            for k in range(1, 9):
+                top = picture(probe)  # the list as it opens, to tell when the first tab comes round
+                if top is None or (first is not None and same(first, top)):
+                    break
+                first, n = first or top, k
+                for d in range(1, 16):
+                    pad("DOWN", 1 if d % 3 == 0 else .3)
+                    if d % 3 == 0:
+                        snap()
+                pad("LEFT"), pad("DOWN"), pad("RIGHT")
+            said.append("%d tab%s walked" % (n, "" if n == 1 else "s"))
+            pad("B", 2)  # out of the index, onto the map
+            if not (shoot(pid, probe) and map_screen(probe) == "map"):
+                said.append("not on the map after B")
+            for b in ("LB", "RB", "LT", "RT"):
+                a = pipe_send("pad %s 200" % b, name=pipe)
+                if "what is" in a:
+                    said.append("%s: this ViceHook has no such pad button" % b)
+                    continue
+                wait(2)
+                snap()
+            said[0] += ", %d pictures" % len(pics)
+        elif not tab:  # each tab's list: LEFT to the tabs, DOWN to the next, RIGHT into its list
+            first, n = None, 0
+            for k in range(1, 9):
+                png = os.path.join(shots, "%s-tab%d.png" % (name, k))
+                now = picture(png)
+                if now is None:
+                    break
+                if first is not None and same(first, now):
+                    os.remove(png)  # round again
+                    break
+                first, n = first or now, k
+                if k < 8:
+                    pad("LEFT"), pad("DOWN"), pad("RIGHT")
+            said.append("%d index tab%s pictured" % (n, "" if n == 1 else "s"))
+        else:
+            pad("LEFT")
+            for _ in range(tab - 1):
+                pad("DOWN")
+            pad("RIGHT")
+            last, n = None, 0
+            for page in range(1, 5):
+                png = os.path.join(shots, "%s-tab%d-p%d.png" % (name, tab, page))
+                now = picture(png)
+                if now is None:
+                    break
+                if last is not None and same(last, now):
+                    os.remove(png)  # the list's end
+                    break
+                last, n = now, page
+                if page < 4:
+                    for _ in range(10):
+                        pad("DOWN", .3)
+                    wait(1)
+            said.append("tab %d: %d page%s pictured" % (tab, n, "" if n == 1 else "s"))
+    finally:
+        for _ in range(6):  # B out of the list, the index and the map
+            if shoot(pid, probe) and map_screen(probe) not in ("index", "map", "pause"):
+                break
+            pad("B", 2)
+        else:
+            said.append("still not back in the game after 6 B presses")
+        if os.path.exists(probe):
+            os.remove(probe)
+    return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
+
+
 def game_pid():
     for exe in ("larp.exe", "victory.exe"):
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe, "/FO", "CSV", "/NH"], capture_output=True,
@@ -481,25 +601,51 @@ def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
             spot = PLACES[spot] if spot in PLACES else tuple(float(v) for v in spot.split(","))[:3]
         except ValueError:
             return False, "the place %r is neither a name (%s) nor x,y,z" % (place, ", ".join(PLACES))
-    # Let go first, or the player stays on the penthouse stool (G14 try 1); each line is tried, a missing one noted
-    for ln in ("CLEAR_PED_TASKS_IMMEDIATELY me false false", "DETACH_ENTITY me true true", "NEW_LOAD_SCENE_STOP", "CLEAR_FOCUS",
-               "CLEAR_ROOM_FOR_ENTITY me", "FREEZE_ENTITY_POSITION me false"):
-        try:
-            g.line(ln)
-        except RuntimeError as e:
-            did.append("(%s)" % e)
+    def let_go():  # each line is tried, a missing one noted once
+        for ln in ("CLEAR_PED_TASKS_IMMEDIATELY me false false", "DETACH_ENTITY me true true", "NEW_LOAD_SCENE_STOP",
+                   "CLEAR_FOCUS", "CLEAR_ROOM_FOR_ENTITY me", "FREEZE_ENTITY_POSITION me false"):
+            try:
+                g.line(ln)
+            except RuntimeError as e:
+                if "(%s)" % e not in did:
+                    did.append("(%s)" % e)
+    # Out of a vehicle the game's own way before any clear-tasks: clearing a seated driver's tasks was followed once by a
+    # GPU wait that never ended and the title's 30 s watchdog (2026-12-19 09:44). Get out, else warp out (flag 16).
+    if g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
+        for flags in (0, 16):
+            g.line("TASK_LEAVE_ANY_VEHICLE me 0 %d" % flags)
+            for _ in range(12):
+                wait(0.5)
+                if not g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
+                    break
+            else:
+                continue
+            did.append("out of the vehicle" + (" (warped)" if flags else ""))
+            break
+    let_go()
     if not spot and g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
         spot = tuple(g.vector("GET_ENTITY_COORDS me false"))  # a teleport takes the player out of a vehicle
     if spot:
+        # Let go and move, up to 5 times: right after a load the penthouse stool can hold the player through the first
+        # move or two (G14 on the second PC: "5409 m from the place" after one; its own code needed 2 of 5)
         x, y, z = spot
-        g.line("SET_ENTITY_COORDS me %.2f %.2f %.2f false false false false -1.0" % (x, y, z + 1.5))
-        for _ in range(20):  # the world around the spot loaded, up to 10 s
-            g.line("REQUEST_COLLISION_AT_COORD %.2f %.2f %.2f" % (x, y, z))
-            if g.truth("HAS_COLLISION_LOADED_AROUND_ENTITY me"):
+        for n in range(1, 6):
+            if n > 1:
+                wait(1.5)
+                let_go()
+            g.line("SET_ENTITY_COORDS me %.2f %.2f %.2f false false false false -1.0" % (x, y, z + 1.5))
+            for _ in range(20):  # the world around the spot loaded, up to 10 s
+                g.line("REQUEST_COLLISION_AT_COORD %.2f %.2f %.2f" % (x, y, z))
+                if g.truth("HAS_COLLISION_LOADED_AROUND_ENTITY me"):
+                    break
+                wait(0.5)
+            else:
+                did.append("collision not loaded after 10 s")
+            at = g.vector("GET_ENTITY_COORDS me false")
+            if sum((a - b) ** 2 for a, b in zip(at, spot)) ** 0.5 <= 50:
                 break
-            wait(0.5)
-        else:
-            did.append("collision not loaded after 10 s")
+        if n > 1:
+            did.append("there on move %d" % n)
     wait(1)
     if name == "car":
         g.line("SET_PED_INTO_VEHICLE me %s -1" % g.ref("spawn vehicle " + CAR))
@@ -517,6 +663,18 @@ def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
             fails.append("%.0f m from the place" % far)
     did.append("at %.1f %.1f %.1f" % tuple(at))
     return not fails, "; ".join(fails + did)
+
+
+IDLE_WAIT = 1.5  # seconds for the HUD to come back after the pad press (the selftest makes it short)
+
+
+def hud_up(pipe):
+    """The game's idle camera hides the HUD, minimap and all, once the player has stood still a while, and
+    IS_CINEMATIC_IDLE_CAM_RENDERING says false while it does (seen 2026-12-19, letterboxed and not): a pad press through
+    the pipe ends it before every window or frame picture, as fixedpic does. ViceMenu has no use for LB. Says so."""
+    pipe_send("pad LB 100", timeout=5, name=pipe)
+    time.sleep(IDLE_WAIT)
+    return "LB pressed; "
 
 
 def take_picture(kind, png, mods, pid, pipe):
@@ -540,8 +698,8 @@ def take_picture(kind, png, mods, pid, pipe):
 def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
              specs=SPECS):
     """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
-    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds,
-    out."""
+    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE, RELOAD FAILED or PADS HELD), passes, fails, lines, asks,
+    seconds, out, view."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
     shots = os.path.join(out, "shots")
@@ -560,14 +718,24 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
     with open(word, "w") as f:
         f.write(part)
     try:
+        # Whether pads reach the game, said at each part's start. Held (another program covers the game, or it's
+        # minimized): the part fails now with what is in the way, not after its pad presses time out. A ViceHook
+        # older than the view line answers with an error: only said.
+        m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
+        res["view"] = m.group(1) if m else ""
+        say("part %s: %s" % (part, res["view"] or "view: not known (a ViceHook without the view line)"))
+        if res["view"].startswith("view: held"):
+            res["verdict"] = "PADS HELD"
+            res["asks"].append(res["view"])
+            return res
         ans = pipe_send("reload", name=pipe)
         if '"ok":true' not in ans:
             res["verdict"] = "RELOAD FAILED"
             res["asks"].append("reload -> " + ans)
             return res
-        loaded = done = ended = False
+        loaded = done = ended = held = False
         log = open(os.path.join(out, "log.txt"), "w", encoding="utf-8")
-        while not done and not ended and time.time() - t0 < minutes * 60:
+        while not done and not ended and not held and time.time() - t0 < minutes * 60:
             time.sleep(0.1)
             if not alive(pid):
                 ended = True  # the lines it wrote last are still read below
@@ -577,13 +745,21 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                     loaded = True
                 if not loaded:  # the last part's unload handler check comes before the reload
                     continue
+                if "pads wait until it's in view" in line:  # covered during the part: what by, and the part ends
+                    m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
+                    res["view"] = m.group(1) if m else "view: held"
+                    res["asks"].append("during the part: " + res["view"])
+                    say("part %s: during the part: %s" % (part, res["view"]))
+                    held = True
+                    break
                 if "selftest" in line:
                     res["lines"].append(line)
                 m = ASK_PICTURE.search(line)
                 if m:
                     name, kind = m.groups()
                     png = os.path.join(shots, name + ".png")
-                    res["asks"].append("picture %s %s -> %s" % (name, kind, take_picture(kind, png, mods, pid, pipe)))
+                    first = hud_up(pipe) if kind != "overlay" else ""
+                    res["asks"].append("picture %s %s -> %s%s" % (name, kind, first, take_picture(kind, png, mods, pid, pipe)))
                     if os.path.exists(png):  # only a picture that came is answered: the check then fails by itself
                         open(os.path.join(asks_dir, name + ".done"), "w").close()
                     else:
@@ -644,6 +820,21 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                         with open(os.path.join(asks_dir, name + ".none"), "w") as f:
                             f.write(a)
                     continue
+                m = ASK_LEGEND.search(line)
+                if m:
+                    name, tab, walk = m.group(1), int(m.group(2) or 0), bool(m.group(3))
+                    try:
+                        a = legend_pictures(pid or game_pid(), shots, name, tab, pipe, walk=walk)
+                    except (RuntimeError, OSError) as e:
+                        a = "failed: %s" % e
+                    res["asks"].append("legendpic %s%s -> %s" % (name, " tab=%d" % tab if tab else " walk" if walk else "", a))
+                    first = name + "-walk-01.png" if walk else "%s-tab%d%s.png" % (name, tab or 1, "-p1" if tab else "")
+                    if os.path.exists(os.path.join(shots, first)):
+                        open(os.path.join(asks_dir, name + ".done"), "w").close()
+                    else:
+                        with open(os.path.join(asks_dir, name + ".none"), "w") as f:
+                            f.write(a)
+                    continue
                 m = ASK_PRESS.search(line)
                 if m:
                     a = pipe_send("key " + m.group(2), name=pipe)
@@ -681,7 +872,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 f.write("\n".join(shot + [""]))
         res["passes"] = sum(1 for l in res["lines"] if CHECK.search(l) and "PASS" in CHECK.search(l).group(0))
         res["fails"] = sum(1 for l in res["lines"] if CHECK.search(l) and "FAIL" in CHECK.search(l).group(0))
-        res["verdict"] = ("GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
+        res["verdict"] = ("PADS HELD" if held else "GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
                           "FAIL" if res["fails"] else "PASS")
         res["ended"] = ended
         return res
@@ -718,8 +909,9 @@ class FakeGame:
 
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
+        self.view = "view: the game is in front (pads reach it)"
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
-        self.checking = "not open"
+        self.checking, self.sticky, self.stuck_in = "not open", 0, False
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -750,6 +942,9 @@ class FakeGame:
                     time.sleep(0.05)
 
     def answer(self, line):
+        if line == "view":  # asked at every part's start: kept out of got, which tests compare whole
+            v = self.view if isinstance(self.view, str) else self.view.pop(0) if len(self.view) > 1 else self.view[0]
+            return '{"ok":true,"lines":["%s"]}' % v
         self.got.append(line)
         if line == "reload":
             threading.Thread(target=self.play, daemon=True).start()
@@ -758,7 +953,10 @@ class FakeGame:
         elif line == "GET_ENTITY_COORDS me false":
             return '{"ok":true,"lines":["$1 = (%.2f, %.2f, %.2f)"]}' % self.at
         elif line.startswith("SET_ENTITY_COORDS me "):
-            self.at, self.driving = tuple(float(v) for v in line.split()[2:5]), False
+            if self.sticky:  # the stool holds the player through a move
+                self.sticky -= 1
+            else:
+                self.at, self.driving = tuple(float(v) for v in line.split()[2:5]), False
         elif line == "CLEAR_PED_TASKS_IMMEDIATELY me false false" and not self.stubborn:
             self.seated = False
         elif line == "IS_PED_USING_ANY_SCENARIO me false":
@@ -767,6 +965,8 @@ class FakeGame:
             return '{"ok":true,"lines":["$5 = %s"]}' % ("true" if self.driving else "false")
         elif line == "money":
             return '{"ok":true,"lines":["wallet $50, stash $0, checking %s, savings $0"]}' % self.checking
+        elif line.startswith("TASK_LEAVE_ANY_VEHICLE me 0 ") and (line.endswith(" 16") or not self.stuck_in):
+            self.driving = False  # a warp (16) always takes the player out
         elif line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
             return '{"ok":true,"lines":["$6 = true"]}'
         elif line.startswith("spawn vehicle "):
@@ -864,6 +1064,14 @@ def selftest():
         expect("a picture that fails its spec fails the part", res["verdict"] == "FAIL" and res["fails"] == 1 and
                os.path.exists(os.path.join(tmp, "r7", "shotcheck.txt")), summary(res, "dark"))
 
+        # a window or frame picture: a pad press first, as the game's idle camera may be hiding the HUD
+        globals()["IDLE_WAIT"] = 0
+        game.script = [("picture", "idle1 frame"), "selftest: done (part): 0 PASS, 0 FAIL"]
+        game.got = []
+        res = run_part(mods, "idle", plugin="MyTest", out=os.path.join(tmp, "r7b"), minutes=0.2, pipe=name, specs="")
+        expect("picture: a pad press before a frame picture (the idle camera), none before an overlay one",
+               game.got == ["reload", "pad LB 100", "frameshot"], repr(game.got))
+
         # fixedpic: one camera for before and after, a pad press before each, the camera gone at the end
         FixedCamera.FIRST_WAIT = 0
         game.script = [("fixedpic", "cam-before overlay 0.1"), "selftest PASS [strict]: changed",
@@ -880,25 +1088,30 @@ def selftest():
         expect("fixedpic: both pictures checked, the part passes", res["verdict"] == "PASS" and res["passes"] == 3,
                summary(res, "cam"))
 
-        # pausemappic: a stand-in screen that follows the pad presses the pipe got (game, map, the index on tab 0 or 1)
-        def screen_now(got):
-            st, tab, column = "game", 0, False
+        # pausemappic: a stand-in screen that follows the pad presses the pipe got (game, map, the index on tab 0 or 1,
+        # in the column of tabs or in the tab's list, which is 3 pages of 10 rows and scrolls with DOWN)
+        def screen_now(got, scrolled=False):
+            st, tab, column, row = "game", 0, False, 0
             for l in got:
                 b = l.split()[1] if l.startswith("pad ") else ""
                 if st == "game" and b == "BACK":
                     st = "map"
                 elif st == "map" and b == "RIGHT":
-                    st, tab, column = "index", 0, False
+                    st, tab, column, row = "index", 0, False, 0
                 elif st == "index" and b == "LEFT":
                     column = True
+                elif st == "index" and b == "RIGHT" and column:
+                    column = False
                 elif st == "index" and b == "DOWN" and column:
-                    tab = (tab + 1) % 2
+                    tab, row = (tab + 1) % 2, 0
+                elif st == "index" and b == "DOWN":
+                    row = min(row + 1, 29)
                 elif b == "B":
                     st = {"index": "map", "map": "game"}.get(st, st)
-            return st, tab
+            return (st, tab, row // 10) if scrolled else (st, tab)
 
         def fake_shoot(pid, png):
-            st, tab = screen_now(game.got)
+            st, tab, page = screen_now(game.got, True)
             w, h = 64, 36
             px = bytearray()
             for y in range(h):
@@ -910,6 +1123,8 @@ def selftest():
                             c = (0x1C, 0x1C, 0x2C)
                         if st == "index" and x < 20:
                             c = (0x1C, 0x20, 0x2C) if not (y < 10 and x < 8 + 8 * tab) else (250, 250, 250)
+                            if 12 + 4 * page <= y < 14 + 4 * page:
+                                c = (250, 250, 250)
                     px += bytes(c) + b"\xff"
             write_png(png, w, h, bytes(px))
             return True
@@ -924,6 +1139,32 @@ def selftest():
                    pics == ["pm-01.png", "pm-02.png", "pm-map.png"] and screen_now(game.got)[0] == "game" and
                    any(a.startswith("pausemappic pm -> map and 2 index tabs pictured, back in the game") for a in res["asks"]),
                    "%s; %s; %r" % (pics, res["asks"], game.got))
+            game.script = [("legendpic", "lg"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            res = run_part(mods, "lg", plugin="MyTest", out=os.path.join(tmp, "r9b"), minutes=0.5, pipe=name, specs="")
+            pics = sorted(f for f in os.listdir(os.path.join(tmp, "r9b", "shots")) if f.endswith(".png"))
+            expect("legendpic: each tab's list pictured until the first comes round, then back in the game",
+                   pics == ["lg-tab1.png", "lg-tab2.png"] and screen_now(game.got)[0] == "game" and
+                   any(a.startswith("legendpic lg -> 2 index tabs pictured, back in the game") for a in res["asks"]),
+                   "%s; %s" % (pics, res["asks"]))
+            game.script = [("legendpic", "lg tab=2"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            res = run_part(mods, "lgt", plugin="MyTest", out=os.path.join(tmp, "r9c"), minutes=0.5, pipe=name, specs="")
+            pics = sorted(f for f in os.listdir(os.path.join(tmp, "r9c", "shots")) if f.endswith(".png"))
+            expect("legendpic tab=2: tab 2's list a page at a time until it stops changing, then back in the game",
+                   pics == ["lg-tab2-p1.png", "lg-tab2-p2.png", "lg-tab2-p3.png"] and screen_now(game.got)[0] == "game" and
+                   any(a.startswith("legendpic lg tab=2 -> tab 2: 3 pages pictured, back in the game") for a in res["asks"]),
+                   "%s; %s" % (pics, res["asks"]))
+            game.script = [("legendpic", "lw walk"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            res = run_part(mods, "lw", plugin="MyTest", out=os.path.join(tmp, "r9d"), minutes=0.5, pipe=name, specs="")
+            pics = sorted(f for f in os.listdir(os.path.join(tmp, "r9d", "shots")) if f.endswith(".png"))
+            shoulders = [l.split()[1] for l in game.got if l.split()[1:2] in (["LB"], ["RB"], ["LT"], ["RT"])]
+            expect("legendpic walk: 5 pictures down each of 2 tabs, then LB, RB, LT, RT on the map, then back in the game",
+                   pics == ["lw-walk-%02d.png" % i for i in range(1, 15)] and shoulders == ["LB", "RB", "LT", "RT"] and
+                   screen_now(game.got)[0] == "game" and
+                   any(a.startswith("legendpic lw walk -> 2 tabs walked, 14 pictures, back in the game") for a in res["asks"]),
+                   "%s; %s; %s" % (pics, shoulders, res["asks"]))
             game.script = [("pausemappic", "stuck"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             game.got = []
             globals()["window_picture"] = lambda pid, png: False  # no window to picture
@@ -937,20 +1178,30 @@ def selftest():
         # fixtures: a player seated on a stool lets go and stands at the place; a car; a scenario that won't let go
         globals()["FIXTURE_WAIT"] = 0.0
         try:
-            game.seated, game.got = True, []
+            game.seated, game.got, game.sticky = True, [], 2
             game.script = [("fixture", "onfoot keys"), ("fixture", "car"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             res = run_part(mods, "fx", plugin="MyTest", out=os.path.join(tmp, "r11"), minutes=0.5, pipe=name, specs="")
             first = [l for l in game.got if l.startswith(("CLEAR_PED_TASKS_IMMEDIATELY", "SET_ENTITY_COORDS"))]
             expect("fixture onfoot keys: let go of the stool first, then stood 1.5 m over the keys spot, checked",
                    first[:2] == ["CLEAR_PED_TASKS_IMMEDIATELY me false false", "SET_ENTITY_COORDS me -2328.35 -5819.51 2.74 false false false false -1.0"]
-                   and any(a.startswith("fixture onfoot keys -> at -2328.") for a in res["asks"]), "%r; %s" % (first, res["asks"]))
+                   and any(a.startswith("fixture onfoot keys -> there on move 3; at -2328.") for a in res["asks"]),
+                   "%r; %s" % (first, res["asks"]))
             expect("fixture car: a spawned car's driver seat, checked",
                    "SET_PED_INTO_VEHICLE me $7 -1" in game.got and any(a.startswith("fixture car -> at") for a in res["asks"]),
                    "; ".join(res["asks"]))
             game.script = [("fixture", "onfoot"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]  # out of that car
+            game.got = []
             res = run_part(mods, "fx3", plugin="MyTest", out=os.path.join(tmp, "r13"), minutes=0.5, pipe=name, specs="")
-            expect("fixture onfoot after car: out of the car by a teleport on the spot", not game.driving and
-                   any(a.startswith("fixture onfoot -> at") for a in res["asks"]), "; ".join(res["asks"]))
+            order = [l for l in game.got if l.startswith(("TASK_LEAVE_ANY_VEHICLE", "CLEAR_PED_TASKS_IMMEDIATELY"))]
+            expect("fixture onfoot after car: out of the car the game's way first, before any clear-tasks",
+                   not game.driving and order[:2] == ["TASK_LEAVE_ANY_VEHICLE me 0 0", "CLEAR_PED_TASKS_IMMEDIATELY me false false"]
+                   and any("out of the vehicle" in a for a in res["asks"]), "%r; %s" % (order[:3], res["asks"]))
+            game.driving, game.stuck_in, game.got = True, True, []
+            res = run_part(mods, "fx4", plugin="MyTest", out=os.path.join(tmp, "r14"), minutes=0.5, pipe=name, specs="")
+            expect("fixture onfoot from a car that won't let the player out: warped out (flag 16)", not game.driving and
+                   "TASK_LEAVE_ANY_VEHICLE me 0 16" in game.got and any("(warped)" in a for a in res["asks"]),
+                   "; ".join(res["asks"]))
+            game.stuck_in = False
             ok1, said1 = fixture("checking", pipe=name)
             game.checking = "$2300"
             ok2, said2 = fixture("checking", pipe=name)
@@ -996,6 +1247,23 @@ def selftest():
         expect("a game that ends before the done line says so", res["verdict"] == "GAME ENDED", summary(res, "five"))
         child.wait()
 
+        game.view, game.got = "view: held: WindowsTerminal.exe covers the game (pads wait until it's in view)", []
+        t1 = time.time()
+        res = run_part(mods, "held", plugin="MyTest", out=os.path.join(tmp, "r11"), minutes=0.5, pipe=name)
+        expect("pads held: the part fails at once with what covers the game, and no reload is sent",
+               res["verdict"] == "PADS HELD" and "WindowsTerminal.exe" in res["view"] and "reload" not in game.got and
+               time.time() - t1 < 5, summary(res, "held") + "; " + res["view"])
+        game.view = "view: the game is in front (pads reach it)"
+        game.script = ["focus: another program covers the game or it's minimized: pads wait until it's in view",
+                       "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+        game.got = []
+        game.view = ["view: the game is in front (pads reach it)",
+                     "view: held: Teams.exe covers the game (pads wait until it's in view)"]
+        res = run_part(mods, "midway", plugin="MyTest", out=os.path.join(tmp, "r12"), minutes=0.5, pipe=name)
+        expect("pads held during a part: it fails there with what covers the game",
+               res["verdict"] == "PADS HELD" and any("during the part: view: held: Teams.exe" in a for a in res["asks"]),
+               summary(res, "midway") + "; " + "; ".join(res["asks"]))
+        game.view = "view: the game is in front (pads reach it)"
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
         game.stop = True

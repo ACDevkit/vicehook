@@ -10,6 +10,7 @@
 #include <setupapi.h>
 
 #include <atomic>
+#include <algorithm>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -36,6 +37,18 @@ void readPad(int slot, std::wstring path, hidpad::Model model) {
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                            FILE_FLAG_OVERLAPPED, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
+        const DWORD err = GetLastError();
+        static std::mutex said;
+        static std::vector<std::wstring> paths;  // once per pad: the scan tries it again every few seconds
+        bool first = false;
+        {
+            std::lock_guard<std::mutex> l(said);
+            if (std::find(paths.begin(), paths.end(), path) == paths.end()) paths.push_back(path), first = true;
+        }
+        if (first)
+            vhLog("input: a PlayStation pad (%s) was found but couldn't be opened for reading (error %lu%s): ViceHook can't "
+                  "see its buttons", model == hidpad::kDualSense ? "DualSense" : "DualShock 4", static_cast<unsigned long>(err),
+                  err == ERROR_SHARING_VIOLATION ? ", another program holds it alone" : "");
         std::lock_guard<std::mutex> lock(g_lock);
         g_pads[slot] = Pad{};
         return;

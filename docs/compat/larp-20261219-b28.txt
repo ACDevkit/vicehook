@@ -1,0 +1,28 @@
+larp (H:\GTA6\layers\larp build), 2026-12-19, rt.ps1 -NoMenu -Word textstyle on ViceHook dev 3a1ae44 with the B28 changes (branch b28), ViceLua.asi beside it and scripts\vh-textstyle (tests/luamods) in the mods folder. Row B28: styled text.
+Results: b28-larp-nomenu-textstyle-20261219-014233-run1 (one boot, all checks and picture regions passed). The boot before it, try 1, drew the same but its gradient ran over the line box, so the letters' tops weren't white; the gradient now runs over the letters' own ink, and the third-line region was narrowed to the one word on that line.
+
+== ViceHook.log
+[01:42:34.289] ViceHook 0.20.0 (dev 3a1ae44-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[01:42:35.906] plugin ViceHookTest.asi loaded
+[01:42:36.007] plugin ViceLua.asi loaded
+[01:43:21.636] selftest PASS [strict]: B28: four styles made, the same values give the same style, pricedown's atlas is ready (styles 0 1 2 3, again 0; pricedown atlas state 1)
+[01:43:21.701] selftest PASS [strict]: B28 lua: vh.text_style makes a style, the same one for the same fields (4 4 nil)
+[01:43:21.701] selftest PASS [strict]: B28 lua: an unknown field is an error ()
+[01:43:21.701] selftest PASS [strict]: B28: the Lua mod made its styles and draws (ready 1, 2 checks)
+[01:43:23.034] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev 3a1ae44-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck (tests/shots/textstyle-drawn.json against the overlay picture)
+shot PASS textstyle-drawn: VICEHOOK: white at the top of its letters (8.5% within 45 of #FFFFFF)
+shot PASS textstyle-drawn: VICEHOOK: orange at the bottom of its letters (8.4% within 50 of #FF8020)
+shot PASS textstyle-drawn: VICEHOOK: a black outline (12.8% within 20 of #000000)
+shot PASS textstyle-drawn: VICEHOOK: a magenta shadow (5.9% within 70 of #FF20C0)
+shot PASS textstyle-drawn: the paragraph's first line, green (14.2% within 50 of #40FF60)
+shot PASS textstyle-drawn: the paragraph wrapped: its third line, the word lines. (9.1% within 50 of #40FF60)
+shot PASS textstyle-drawn: the shrunk line, yellow in its box (6.7% within 50 of #FFE020)
+shot PASS textstyle-drawn: no yellow below its box (0.0% within 50 of #FFE020)
+shot PASS textstyle-drawn: VICE CITY in pricedown: pink at the top (30.2% within 50 of #FF40A0)
+shot PASS textstyle-drawn: VICE CITY: purple lower down (15.8% within 55 of #8040FF)
+shot PASS textstyle-drawn: VICE CITY: a white outline (5.2% within 40 of #FFFFFF)
+shot PASS textstyle-drawn: Lua: red text (6.2% within 50 of #FF3030)
+shot PASS textstyle-drawn: Lua: its blue outline (4.8% within 50 of #3060FF)
+shot PASS textstyle-drawn: Lua: LUA in green pricedown, ending at the right (5.6% within 50 of #30FF60)

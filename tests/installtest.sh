@@ -1,6 +1,6 @@
 #!/bin/sh
-# installer/install.sh against made-up Wine and Proton prefixes in a temporary home, never your own. Run on Linux
-# (or in WSL) from the repo's root:  sh tests/installtest.sh
+# installer/install.sh against made-up Wine and Proton prefixes and a WinMac folder in a temporary home, never your
+# own. Run on Linux, macOS (CI runs both) or WSL from the repo's root:  sh tests/installtest.sh
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d)
@@ -16,7 +16,7 @@ H="$t/home"
 check() {  # check <what> <condition as a shell test string>
     if eval "$2"; then echo "pass $1"; else echo "FAIL $1"; fails=$((fails + 1)); echo "$out" | sed 's/^/    /'; fi
 }
-run() { out=$(env -u WINEPREFIX -u VICTORY_HOME sh "$repo/installer/install.sh" --bin "$bin" --home "$H" "$@" 2>&1); code=$?; }
+run() { out=$(env -u WINEPREFIX -u VICTORY_HOME -u WINMAC_DIR sh "$repo/installer/install.sh" --bin "$bin" --home "$H" "$@" 2>&1); code=$?; }
 
 steam="$H/.steam/steam/steamapps/compatdata/3240220/pfx/drive_c/users/steamuser/AppData/Local"
 mkdir -p "$steam/victory"                                                     # VIctory ran here once
@@ -29,6 +29,8 @@ mkdir -p "$bottles/mods" && : > "$bottles/vodka.exe"                          # 
 umu="$H/Games/umu/umu-default/drive_c/users/steamuser/AppData/Local/victory"
 mkdir -p "$umu"                                                               # VIctory under umu
 mkdir -p "$H/Games/empty/drive_c/users/me/AppData/Local"                      # a prefix with no layer
+winmac="$H/Downloads/WinMac-v0.1.11/target/x86_64-pc-windows-gnu/release"
+mkdir -p "$winmac" && : > "$winmac/winmac.exe"                                 # WinMac on a Mac, unzipped in Downloads
 other="$t/elsewhere/pfx"
 mkdir -p "$other/drive_c/users/me/AppData/Local/victory" "$H/.config/lutris/games"
 printf 'game:\n  exe: x.exe\n  prefix: %s\n' "$other" > "$H/.config/lutris/games/gta.yml"  # a Lutris prefix outside ~/Games
@@ -42,6 +44,7 @@ check 'Heroic: larp mods folder beside larp.exe' '[ -f "$heroic/mods/ViceMenu.as
 check 'Bottles: VODKA mods folder beside vodka.exe' '[ -f "$bottles/mods/ViceHook.dll" ]'
 check 'umu: VIctory mods folder' '[ -f "$umu/mods/ViceHook.dll" ]'
 check 'a Lutris prefix named in its game file' '[ -f "$other/drive_c/users/me/AppData/Local/victory/mods/ViceHook.dll" ]'
+check 'WinMac: mods folder made beside winmac.exe, with the WINMAC_MODS=1 note' '[ -f "$winmac/mods/ViceHook.dll" ] && echo "$out" | grep -q "WINMAC_MODS=1"'
 check 'a prefix with no layer is left alone' '[ -z "$(find "$H/Games/empty" -name "*.dll")" ]'
 check 'exit 0' '[ $code -eq 0 ]'
 run

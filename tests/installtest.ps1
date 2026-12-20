@@ -596,6 +596,18 @@ Assert-Run '-Toggle: ViceMenu.asi turned off' 0 '^  ViceMenu\.asi +turned off \(
     ((Test-Path "$r\$vm.off") -and -not (Test-Path "$r\$vm"))
 Invoke-Install $r @('-Doctor')
 Assert-Run '-Doctor: a turned-off ViceMenu.asi is said, not a problem' 0 '^  ok +ViceMenu\.asi +turned off$'
+# B33: a plugin's manifest. One asks for an export ViceHook hasn't, a newer ViceHook and a tool that isn't there; one
+# asks only for what is there; a manifest with no .asi beside it is skipped.
+Put $dummy "$r\$mods\Needs.asi"
+[IO.File]::WriteAllText("$r\$mods\Needs.manifest.ini", "[plugin]`r`nmin_vicehook = 99.0.0`r`nexports = scriptRegister, noSuchExport`r`ntools = no-such-tool.exe`r`n")
+Put $dummy "$r\$mods\Fine.asi"
+[IO.File]::WriteAllText("$r\$mods\Fine.manifest.ini", "[plugin]`r`nmin_vicehook = 0.1.0`r`nexports = scriptRegister`r`n")
+[IO.File]::WriteAllText("$r\$mods\Alone.manifest.ini", "[plugin]`r`nexports = noSuchExport`r`n")
+Invoke-Install $r @('-Doctor')
+Assert-Run '-Doctor: a plugin whose manifest needs a missing export, a newer ViceHook and a missing tool is a problem, with each reason' 1 `
+    "^  PROBLEM Needs\.asi +won't load: it needs ViceHook 99\.0\.0 or newer \(this is [0-9.]+\); it needs the export noSuchExport, which this ViceHook doesn't have; it needs no-such-tool\.exe, which isn't here" `
+    ((@($script:out -match '^  ok +Fine\.asi +has what its manifest needs$').Count -eq 1) -and -not ($script:out -match 'Alone'))
+Remove-Item -LiteralPath "$r\$mods\Needs.asi", "$r\$mods\Needs.manifest.ini", "$r\$mods\Fine.asi", "$r\$mods\Fine.manifest.ini", "$r\$mods\Alone.manifest.ini"
 Invoke-Install $r @('-Toggle', 'ViceMenu.asi')
 Assert-Run '-Toggle: and back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
 Invoke-Install $r @('-Toggle', '..\x.asi')

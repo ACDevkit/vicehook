@@ -324,7 +324,6 @@ Vehicle repaired	Véhicule réparé
 Vehicles	Véhicules
 Very low	Très faible
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d ne peut pas lancer ce ViceMenu : voir ViceHook.log
-ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d est sorti (ici c'est %d.%d.%d) : github.com/0x000NULL/vicehook/releases
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d chargé : %s (ou RB + d-pad droite) ouvre ViceMenu
 ViceMenu	ViceMenu
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini : %d valeurs non comprises, laissées par défaut
@@ -340,7 +339,7 @@ Wind speed	Vitesse du vent
 Window tint	Teinte des vitres
 World	Monde
 Yes	Oui
-Yes: at each start, ViceMenu asks GitHub	Oui : à chaque démarrage, ViceMenu interroge GitHub
+Yes: at each start, ViceHook asks GitHub	Oui : à chaque démarrage, ViceHook interroge GitHub
 You are already your own character	Tu es déjà ton propre personnage
 You are now %s	Tu es maintenant %s
 You are your own character again	Tu redeviens ton propre personnage
@@ -733,3 +732,17 @@ No plugin or Lua mod has claimed a key	Aucun plugin ni mod Lua n'a réservé de 
 ViceHook and this runner	ViceHook et ce runner
 Other runners and VISE mods	Autres runners et mods VISE
 This ViceHook is older than the list of keys in use	Ce ViceHook est plus ancien que la liste des touches utilisées
+%s %s is out (this is %s)	%s %s est sorti (celui-ci est %s)
+%s %s is the latest	%s %s est le plus récent
+%s: no answer from GitHub	%s : pas de réponse de GitHub
+Asking GitHub for updates	Interrogation de GitHub pour les mises à jour
+Asking GitHub...	Interrogation de GitHub...
+Check now	Chercher maintenant
+Misc turns it on	Divers l'active
+Not now: a check ran under a minute ago	Pas maintenant : la dernière recherche date de moins d'une minute
+The update check is off: nothing goes online	La recherche de mise à jour est désactivée : rien ne se connecte
+This ViceHook has no update check	Ce ViceHook n'a pas de recherche de mise à jour
+Updates	Mises à jour
+Warn when a save starts with mods on	Prévenir quand une sauvegarde commence avec des mods actifs
+Saving with mods on: %s. The save may not load without them.	Sauvegarde avec des mods actifs : %s. La sauvegarde risque de ne pas se charger sans eux.
+and %d more	et %d autres

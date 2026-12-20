@@ -39,6 +39,11 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`.
 
+To test a plugin without the game, run it in vhsim, the plugin simulator ([sdk/sim](../sdk/sim/README.md), `SDK/sim` in
+the release zip). It loads the plugin against a stand-in ViceHook.dll, runs its scripts, picks menu items and presses
+keys, gives natives the values you set, and writes down each native the plugin calls. The template builds it and runs
+its own test in it on every push.
+
 Since 0.9.1, a plugin can export `void ViceHookOnLoad()` (`extern "C"`). ViceHook calls it right after loading the
 plugin. It's for work that `DllMain` isn't allowed to do, like starting a process. Don't call natives in it.
 `main.h` says which thread it runs on.
@@ -65,6 +70,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.9.0 |
 | `keyToText(vk, buf, n)` | the UTF-8 text a key press types with the Shift, Ctrl and Alt keys held now (what the console inserts), 0 for a key that types nothing; any thread; since 0.10.0 |
 | `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.9.0 |
+| `supportBundle(outPath, cap)` | zips what a bug report needs into `ViceHook-support-<date>-<time>.zip` next to `ViceHook.dll` and gives its path: `info.txt` (versions, layer, runner, plugins, resolved patterns), `mods.txt` (each file under the mods folder with size, date and file version), the logs, the crash report if there is one, and the settings files. The Windows user's profile folder is written as `%USERPROFILE%` in them. Nothing is sent. The console's `bundle` does the same; newer than 0.20.0 |
 | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
@@ -102,6 +108,11 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `textLabelSet(label, text)`, `textLabelClear(label)`, `textLabelGet(label, out, cap)` | the text the game shows for a text label (its 32-bit hash), the game's own labels too: set it, change it while it shows, give the game's text back; read what the game would show now. Up to 256 labels, 511 bytes each; a plugin's go when it reloads; any thread; newer than 0.15.0 |
 | `mapMarkerSprite(id, sprite)`, `mapMarkerColour(id, colour)`, `mapMarkerScale(id, scale)`, `mapMarkerInfo(id, &info)` | a marker's icon, colour and size, and what the game holds for it (style, sprite, filter row, size); the filter row comes with the style; since 0.14.0. The colour is a `VH_MARKER_COLOUR_*` (red, green, light blue, yellow, gold, orange, purple, pink, white, grey) and works newer than 0.16.0 |
 | `worldGetAll(kind, out, cap)` | every ped, vehicle, object or pickup the game has now (`VH_WORLD_*`), from the game's own entity pools and pickup list, as handles natives take; returns how many (call with `cap` 0 to count). Script thread only; since 0.14.0 |
+| `poolCapacity(kind, &used, &max)` | how full the ped, vehicle or object pool is, by the pool's own count. A full pool isn't the limit a script meets first: what a script makes it owns, and on build 1.0.2.1 `spawnVehicle` stopped at 98 cars and `spawnPed` at 120 peds (the ped pool had about 370 of 600 slots free), until each was let go with `SET_VEHICLE_AS_NO_LONGER_NEEDED` or `SET_PED_AS_NO_LONGER_NEEDED` (then 180 cars, the pool at about 655 of 700, and 300 peds without a stop); any thread; newer than 0.20.0 |
+| `scriptSpawnCount(kind, &count, &limit)` | how many peds, vehicles or objects the calling script owns (the mission entities it made) and the limit the game stops it at: 120 peds, 98 vehicles, and 0 for objects (no stop was seen at 200). The player's own ped is not counted. Every plugin runs in the one game script thread ViceHook is in (thread 7 in the test run), so the count is all plugins' spawns together. `spawnVehicle` and `spawnPed` refuse at the limit at once and write the count to ViceHook.log, where before they waited about 18 s and failed. Letting one go (`SET_VEHICLE_AS_NO_LONGER_NEEDED`, `SET_PED_AS_NO_LONGER_NEEDED`) or deleting it takes it off the count. Script thread only; newer than 0.20.0 |
+| `scriptSpawnCounts(out, cap)` | every game script thread that owns a mission entity, as `VhScriptSpawns`: its thread id, its script's name hash, and how many vehicles, peds and objects it owns (the game's own scripts too). Returns how many threads (a cap of 0 only counts), or -1 off a script thread. Script thread only; newer than 0.20.0 |
+| `vehiclePlateGet(vehicle, out, cap)`, `vehiclePlateSet(vehicle, text)` | read the text on a car's license plate and give a car its own. The text is 8 characters; the game's own plates read like `AH3  76Y`, the two blanks in the middle sitting under the plate's logo, and `out` needs room for 9. `vehiclePlateSet` takes 1 to 8 of A to Z, 0 to 9 and space (lower case is made upper, short text is padded with spaces on the right), and only works until the game draws the plate, about a second after the car is made: call it right after `spawnVehicle` returns. For a plate that is drawn already it returns FALSE and the plate stays as it was. The style of the plate is not settable. How it works: [research/plates.md](research/plates.md). Script thread; newer than 0.20.0 |
+| `updatesState()`, `updatesAnswer(yes)`, `updatesCheck()`, `updatesStatus(&requests)`, `updatesList(out, cap)` | the opt-in update check (see Update check above): the answer in `ViceHook.ini`, a pass over GitHub's releases for ViceHook and the plugins whose manifest names a repo, the number of requests made (0 with the check off), and what was found as `VhUpdate` rows (name, current and latest version, release file, full SHA-256, release page). Nothing is downloaded. Any thread; newer than 0.20.0 |
 | `giveItem(ped, item, count)` | give a ped `count` of an inventory item by the joaat of its name, as `giveWeapon` gives a weapon; TRUE only when the ped got it, a weapon it hadn't had or more of the item (FALSE when the game turned the give down or the item didn't reach the ped; through 0.19.0 those were TRUE too); script fiber only; since 0.14.0 |
 | `itemCount(ped, item)` | how many of an inventory item a ped has, by the joaat of its item id (not its text label's); a clothing piece the player owns (in the wardrobe) counts 1 or more; -1 when it can't be read; script thread; newer than 0.18.0 |
 | `itemAwardGrant(award)` | grants an award (joaat of its name) into the player's inventory the way the game's scripts do: its items come in, its unlocks open, and they stay with the save. Clothing comes this way (one award gives a set of pieces). Its transaction id, or 0 when the game's checks refuse it; script fiber only; newer than 0.18.0 |
@@ -110,6 +121,12 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `scriptFunctionCall(program, offset, args, argc, ret, retc)` | call a function of a program the script ViceHook runs in imports (`program` is its hash), at a code offset; FALSE for a program it doesn't import; build 1.0.2.1, script thread only; newer than 0.18.0 |
 | `scriptNativeAs(thread, native, args, argc, ret, retc)` | run a native as another running script, so the natives that read "this script" (its statics, its id, what it owns) answer for that one; FALSE for a thread that isn't running; build 1.0.2.1, script thread only; newer than 0.18.0 |
 | `streamFiles(type, out, cap)` | the loose streamed files the game registered through vicerpf's mod loader (0.2.2 or newer): name, the game's hashes, streaming index, and whether each replaced a game file or was added; `type` `VH_STREAM_CLIP_DICTIONARY` (67) lists the custom clip dictionaries, 0 every type; -1 without that loader; any thread; newer than 0.18.0 |
+| `vehicleHandlingSet(vehicle, field, value)`, `vehicleHandlingGet(vehicle, field, &value)`, `vehicleHandlingReset(vehicle)` | one car's handling, not its model's. `VH_HANDLING_MASS` is the car's mass in kg (1565 for a banshee): a heavier car pulls away slower and is pushed around less, and the other cars of its model keep theirs. The game puts its own mass back while a car drives, so ViceHook writes the set mass again each frame. The other fields are the values of the game's `vehiclehandling.zmt`, by their hash there (the file names them by hash only), and setting one gives the car its own copy of its model's handling. The game reads that copy only for its speed estimate and its AI driving tasks, not for how the car drives: `VH_HANDLING_TOP_SPEED` (74.35 m/s for a banshee) changes `GET_VEHICLE_ESTIMATED_MAX_SPEED` and the speed an AI task given after it aims for, but doesn't cap the car. `VH_HANDLING_SPEED_CAP` does: it's the car's own top speed in m/s (150 on every car read so far), held each frame like the mass, and a car capped at 8 drives no faster than 8 m/s. `vehicleHandlingReset` puts a car (or every one, given a null vehicle) back on its own values, and so does a plugin reload. FALSE for a field ViceHook doesn't know, a mass of 1 kg or less or a speed cap of 0 or less. Script thread; newer than 0.21.1 (`VH_HANDLING_SPEED_CAP`: newer than 0.23.0) |
+| `catalogGet(kind, out, cap)`, `catalogGetError(out, cap)` | the game's catalogues as JSON: weapons, vehicles, peds, clothing, kits, vehicle parts, paints and shop items, one object each with a `key` that stays the same across runs (8 hex digits for an item or part, 16 for a model), its text `label`, and its `name` in the language the game shows now (`slot` too for parts and paints). vicerpf 0.7.0 or newer reads them from your own game files the first time, a few seconds, and they are kept per game build in `%LOCALAPPDATA%\ViceHook\cache\catalog`; 0 until then. Any thread; newer than 0.20.0 |
+| `vehicleModFits(vehicle, part)`, `vehiclePartValue(part, field, &out)` | whether a part (an id from `getVehicleParts`, or one from `catalogGet`) suits a car, and what a wheel step is worth. `vehicleModFits` is 1 when the car's own model names the part in its metadata or no model names it (a tyre, a paint), 0 when only other models name it (a roof siren on a banshee; a car can also wear parts that many models name and its own list doesn't, which read 0 too, so 0 means "not in this model's list", not "can't be put on"), and -1 when it can't tell (not a vehicle, a part the catalogue doesn't have, the catalogue not made yet: the first call starts it). A wheel step counts as named, so a rim step fits only the models that offer it. `addVehiclePart` doesn't check this, and `removeVehiclePart` takes off a part `addVehiclePart` put on. `vehiclePartValue` gives a wheel step's value by field: `VH_PART_RIM_SIZE` (the rim's share of the wheel, about 0.5 to 0.9), `VH_PART_WHEEL_SIZE` and `VH_PART_WHEEL_WIDTH` (changes from the car's own size, mostly -0.2 to 0.3, a few up to 1.2; a bigger number is a bigger wheel: in game the 1.2 wheel size step made a banshee's wheels about 2.8 times as wide as stock, so the unit is not metres of radius), and the camber, spacing and offset fields; FALSE when the part has no such value. The numbers are the game's data as it is. Both read the catalogues vicerpf 0.7.0 or newer makes, as `catalogGet` does. `vehicleModFits` on the script thread, `vehiclePartValue` any thread; newer than 0.20.0 |
+| `phoneHomeApps(out, cap)`, `phoneFocusedApp()` | reads the phone's home screen. `phoneHomeApps` copies the ids of the game's own tiles (the joaat of names such as `"camera"`; tiles added with `phoneAppAdd` are left out) into `out`, at most `cap`, and returns how many there are, so call it with `cap` 0 to count. 0 until the phone has been opened, -1 when this game build's phone isn't known or it isn't the script thread. `phoneFocusedApp` is the id of the tile that last had focus on the home screen (it stays on it while the phone is in an app), 0 for none. The first call of either starts the looking (script thread): it puts two watchers on the game's UI natives, which stay until the plugins reload; each look costs a few reads of the game's memory. Once it has, the event `phone_select` with `{"focused":id,"item":n,"home":bool}` comes each time the player chooses an item of the phone. Newer than 0.25.0. |
+| `phoneScreenShow(layer)`, `phoneScreenOpen()` | draws a layer you recorded (`layerBegin` and `layerEnd`) on the in-game phone's own screen, over what the game draws there while the phone is open. The screen is 512 x 1024 pixels: `x` and `y` run 0 to 1 across and down it. A colour that isn't opaque lets the game's screen show through. One layer at a time, the last one wins. `phoneScreenShow(0)` gives the game's screen back; it returns FALSE for a layer that isn't there or when the phone can't be drawn on here (ViceHook.log says why). `phoneScreenOpen()` is TRUE while the phone is open, and the first call starts the looking. Newer than 0.23.0. |
+| `thumbGet(kind, key, size)`, `thumbGetError(out, cap)` | a small square picture of a vehicle or a weapon for a menu or a shop: `kind` is `"vehicle"` or `"weapon"` and `key` the one `catalogGet` gives, `size` 16 to 1024 pixels. vicerpf writes the model from your own game files and ViceHook draws it, three-quarter from the front on a clear background, once; the picture is kept per game build in `%LOCALAPPDATA%\ViceHook\cache\thumbs`. Returns a texture for `drawImage` (0 or more), -2 while it's made (the first call starts it, a few seconds: call again on a later frame), or -1 for another kind, a bad key or a failure, and `thumbGetError` gives the last reason. Peds and clothing come later. Needs a vicerpf newer than 0.7.0 (`catalog glb`). Any thread; newer than 0.21.1 |
 | `pictureDictionaryLoad(dictionary)`, `mapSpriteAdd(dictionary, texture)`, `mapSpriteSwap(sprite, dictionary, texture)`, `mapSpriteRestore(sprite)`, `uiPictureSwap(key, dictionary, texture)`, `uiPictureRestore(key)` | a mod's own pictures where the game shows its own: a map sprite of the mod's for `mapMarkerSprite`, one of the game's sprites (and so its `~BLIP_...~` text icon) answered with a mod's picture, and a picture of the game's UI store (a stock phone icon, a radio tile, by its name64 key) answered with one. The pictures are textures of a texture dictionary the mod streams as a loose file through vicerpf's mod loader (`loose\<mod>\stream\<dictionary>.ztd` in the mods folder, made with `vicerpf mod pack --loose`); `pictureDictionaryLoad` asks the game for it and it stays loaded. A picture already on screen changes when its screen is made again. All undone on reload; script thread; newer than 0.19.0 |
 | `gameAtlas(&texture, &w, &h, &em)`, `gameAtlasGlyph(font, code, &place)`, `gameAtlasIcon(name, &place)`, `gameAtlasFont(i, ...)`, `gameAtlasIconName(i, ...)`, `gameAtlasError(out, cap)` | the game's font glyphs (17 fonts: pricedown, futura_book, the gta_art_deco ones ...) and its 38 pad button icons (`Main_Button_<n>`) in one picture, with each one's place. They're drawn by ViceHook from the outlines in the player's own `gfxfontlib_efigs.gfx` and `input_icons.gfx`, which vicerpf copies out, so it needs vicerpf.exe and the game's folder as the vicerpf mods do. The first call starts it (0 until it's ready, a few seconds). Glyphs are white, 32 px to the em; a glyph's place has its pen point and advance; any thread; newer than 0.18.0 |
 | `gameAtlasAt(font, em, &texture, &w, &h)`, `gameAtlasAtGlyph(atlasFont, em, font, code, &place)`, `gameAtlasAtIcon(em, name, &place)`, `gameAtlasAtError(font, em, out, cap)` | the same at another size, for big text that has to stay sharp: every font and the icons at `em` pixels to the em (8 to 512), or one font alone (`font` by name), e.g. pricedown alone at 180 px. Each is made once, the first time it is asked for, and kept; its places are in its own picture at its size; any thread; newer than 0.19.0 |
@@ -117,10 +134,12 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `drawImagePart(texture, sx, sy, sw, sh, x, y, w, h, opacity)` | part of a picture: the rectangle `sx, sy, sw, sh` in its pixels, drawn as `drawImage` draws a whole one; for drawing from `gameAtlas`; any thread; newer than 0.18.0 |
 | `pedBoneRotationSet(ped, boneTag, x, y, z)`, `pedBoneRotationClear(ped, boneTag)` | a ped's bone turned on top of its animation every frame (degrees about the bone's own axes, X then Y then Z), and the bones under it follow; it stays until cleared or the plugins reload. `boneTag` is the game's bone tag as `GET_PED_BONE_INDEX` takes it: SKEL_HEAD is 21030, SKEL_R_FOREARM 0xD3AB (`main.h` says how to work one out). Up to 64 bones; script thread; newer than 0.19.0 |
 | `outfitSave(ped)`, `outfitApply(ped, outfit)`, `outfitRelease(outfit)`, `spawnPedOutfit(model, pos, heading, outfit, &ped)` | save what a ped wears, put it on any ped (the player too), and make a ped in it. `outfitApply` waits for the game to load the outfit (a few frames); `getHookFeature("outfitApply")` is 0 on a build where ViceHook can't find the game's outfit loader. Script fiber only; since 0.14.0 |
+| `pedsDressed(out, cap)` | the peds the game dressed itself during the last frame: as it makes them or streams them in, or as its own scripts change them. A ped `outfitApply` dresses isn't counted for 3 s after, as the game finishes that dressing a little later. Call it from a `ped_dressed` handler, or every frame: it only holds the last frame's peds. Returns how many (and fills `out`, at most `cap`), or -1 when this game build can't tell. The first call starts watching, so it gives 0 until the next frame; from then on ViceHook also raises the event `ped_dressed` with `{"count":N}` each frame that has some. Use it with `outfitSave` and `outfitApply` to keep a look on a ped the game redresses: `outfitSave` keeps every piece a ped wears, including pieces no catalogue names, and `outfitApply` of it gives the same pieces back. Script thread; newer than 0.21.1 |
 | `timecycleVarGet(var, &value)`, `timecycleVarSet(var, value)`, `timecycleVarClear(var)` | one time-cycle variable by the joaat of its name (`postfx_exposure`, `light_dir_mult`, as in GTA V's timecycle files): this frame's value, or held at a value every frame over the weather and modifiers until cleared (0 clears all) or the plugins reload; newer than 0.17.0 |
 | `timecycleSet(modifier, strength)`, `timecycleClear()` | the game's time-cycle modifier (the look of a place or an effect, by the joaat of its name) at a strength, over the weather; since 0.14.0 |
 | `moneyGet(which)`, `moneyAdd(which, amount)` | read the wallet, Jason's stash, BuckMe checking or Family Savings (`VH_MONEY_*`), -1 when it can't be read; pay money into the wallet the way the game pays it in, or take it out (a negative amount), or deposit it into the stash or BuckMe checking (once the save has the account), each a transaction of the game's own (Family Savings, and taking out of the stash or the bank, are not done yet); build 1.0.2.1; since 0.14.0 |
 | `presentRegister(fn, ctx)`, `presentUnregister(id)`, `presentSeen()` | draw with Direct3D 12 in the game's own frame: `fn(info, ctx)` runs once a frame, before the picture goes out, with an open command list whose render target is the back buffer (`VhPresent`: swap chain, queue, device, list, back buffer, its RTV, size, format). Record into the list and return; ViceHook runs it. A callback that faults is removed. 0 when the swap chain can't be hooked; `presentSeen` says whether frames went through the hook in the last 2 s. Called on the thread that presents; register from any thread; since 0.14.0 |
+| `captureScreen(path, overlay)`, `captureScreenState(id)` | save the game's frame as a PNG: `path` is UTF-8, absolute or relative to ViceHook's folder, ends in `.png`, in a folder that exists. It takes the frame the game presents next and returns a request id, or 0 when refused (no hooked swap chain, a bad path, 8 waiting). `overlay` FALSE gives the game's picture alone, before the overlay and present callbacks draw; TRUE has them in it. `captureScreenState` says 0 waiting, 1 written, -1 failed (or no frame in 10 s). Any thread; newer than 0.20.0 |
 | `audioPlay(path, volume, loop)`, `audioPlayAt(path, pos, range, volume, loop)`, `audioStop(id)`, `audioVolume(id, volume)`, `audioPlaying(id)`, `audioState(id, &samples, &volume)`, `audioError(buf, n)`, `audioMove(id, pos)` | play a sound file (WAV, MP3, and what else Windows reads: AAC, FLAC, WMA) through Windows, not the game's mixer. `audioPlayAt` plays it at a place in the world, heard from the game camera: full volume there, falling in a straight line to silence `range` metres away. An id, or 0 and `audioError` says why (no such file, no sound in this Windows). A reload stops every sound. `audioMove` moves a sound from `audioPlayAt` to a new place (since next). Any thread; since 0.14.0 |
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
@@ -172,6 +191,57 @@ or why it's unavailable. Lua has the same as `vh.game_field`, `vh.game_field_set
 
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
+## A plugin's manifest
+
+Put `MyPlugin.manifest.ini` beside `MyPlugin.asi` to say what your plugin needs. A player with an older ViceHook, or
+without a tool you run, is then told what's missing instead of the plugin failing in some odd way.
+
+```ini
+[plugin]
+min_vicehook = 0.21.0
+exports = textStyleCreate, layerDraw
+tools = vicerpf.exe
+```
+
+`min_vicehook` is the oldest ViceHook it runs on, `exports` the ViceHook exports it calls, and `tools` the programs it
+runs. A tool is found where ViceHook finds vicerpf.exe, in the mods folder, beside ViceHook.dll or on PATH. When
+something is missing, ViceHook doesn't load the plugin. ViceHook.log and a notification name the plugin and each
+reason, and `getPluginInfo` gives it the error `VH_PLUGIN_NEEDS` (`getPluginNeeds` has the text). `install.bat -Doctor`
+checks the same and lists the plugin as a problem.
+
+## Update check
+
+Off until you say yes. With it off, ViceHook makes no request of any kind. The answer is `check` under `[updates]` in
+`ViceHook.ini` (docs/INSTALL.md): `1` is yes, `0` is no, and no line means you haven't been asked. A menu asks once
+(ViceMenu asks the first time you open it) and calls `updatesAnswer` with your answer. The `updates yes` and
+`updates no` console lines do the same. An answer ViceMenu saved before (`checkUpdates` in `ViceMenu.ini`) is taken over once.
+
+With yes, about 15 seconds after the game starts, and when a menu calls `updatesCheck` (at most once a minute),
+ViceHook asks GitHub for the latest release of ViceHook and of each plugin that names one:
+
+```
+GET https://api.github.com/repos/OWNER/REPO/releases/latest
+User-Agent: ViceHook
+```
+
+That is all that is sent: the request and the user agent, over https, to api.github.com. Nothing is downloaded and
+nothing is installed. The answer gives the release's tag and its files' SHA-256, so you can check a file you download
+yourself. A newer ViceHook, or newer plugins, show as one notification. `updatesList` gives a menu what was found
+(ViceHook first, then each plugin; the full SHA-256 and the release page), and `updates` in the console prints it.
+If GitHub doesn't answer, there is one line in `ViceHook.log` and nothing else.
+
+A plugin takes part when its manifest says where its releases are:
+
+```ini
+[plugin]
+version = 1.2.0
+github = owner/repo
+asset = MyPlugin-
+```
+
+`version` is the version of this file, `github` the repo (`owner/repo`), and `asset` the start of the release file's
+name (the first file that starts so, not a `.sha256`). A plugin without `version` and `github` is not checked.
+
 ## When a plugin crashes
 
 Since 0.12.0 a fault in a plugin's code stops only that piece: a script that faults ends, a keyboard handler, event
@@ -182,7 +252,7 @@ subscriptions, menu pages and hooks go. ViceHook.log and a notification name it,
 
 When the game itself dies of a crash nothing caught, ViceHook writes `ViceHook-crash.txt` beside `ViceHook.dll`: the
 exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), the plugins that were loaded and the
-last 16 natives plugins called, with which plugin called each. It stays on your PC; ViceHook sends nothing anywhere.
+last 16 natives plugins called, with which plugin called each. It stays on your PC. ViceHook sends no crash report anywhere; the only thing it ever sends is the update check above, and that is off unless you turn it on.
 The layer's own crash handling runs after it.
 
 ## VISE plugins
@@ -268,7 +338,7 @@ default: break;  // VH_RPFMOD_QUEUED or VH_RPFMOD_RUNNING: a rebuild can take mi
   `rpfmod install PATH`, `rpfmod uninstall NAME` and `rpfmod job N` do the same by hand.
 
 Where vicerpf.exe comes from: the release zip carries vicerpf and its loader in `vicerpf\`, and install.bat copies
-them to `%LOCALAPPDATA%\ViceHook\vicerpf`. ViceHook looks there, then in `vicerpf\` beside ViceHook.dll, then on PATH.
+them to `%LOCALAPPDATA%\ViceHook\vicerpf`. ViceHook looks there, in `vicerpf\` beside ViceHook.dll and on PATH; when it finds more than one copy it asks each for its version and uses the newest, and says which one in ViceHook.log.
 `ViceHook.ini` can name both places:
 
 ```ini
@@ -287,7 +357,31 @@ Limits:
 - A rebuild can write many GB. vicerpf rebuilds every archive a mod touches, from every installed mod.
 - New models aren't there yet. vicerpf can't import a model, so a mod can replace textures but not add a new prop.
 - Not run in the game yet in 0.13.0: the exports were tested against a stand-in vicerpf.exe (`tests/rpfmodtest.cpp`)
-  and the real vicerpf 0.4.0 outside the game.
+  and the real vicerpf 0.4.0 outside the game. The release zip bundles vicerpf 0.7.0 now.
+
+## Texture swaps
+
+Newer than 0.24.0. A plugin can change a texture of the game's texture stores (`data\ttdb\...\*.ttpf`) while the
+game runs, with no rebuild and no restart. The game reads a store texture's pieces from disk when it streams the
+texture in. ViceHook hooks those reads and hands the game the plugin's bytes in place of the file's.
+
+```cpp
+// the banshee's tail lights, magenta: KEY is the texture's 64-bit name, the PNG its own width and height
+int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x758e5f199a59e7bfull, "C:\\mods\\lights.png");
+// later
+textureSwapRemove(id);
+```
+
+- `textureReplace(store, key, png)` runs vicerpf's `texture encode` (vicerpf newer than 0.6.0), which takes a second
+  or more. Call it at load or from a thread of your own, not every frame. It returns an id, or 0 (ViceHook.log says
+  why). `vicerpf refs <game> <model>` lists a model's textures and the store each one is in.
+- `textureSwapAdd(store, offset, storedSize, size, bytes)` is the same for one piece whose bytes you made yourself.
+- `textureSwapReads(id)` says how often the game has read a swap, and -1 once it's gone.
+- A swap shows from the next time the game streams that texture in: a model not loaded yet, or one that loads again.
+  A texture already in memory keeps its look until the game drops it (about a minute away from it, on larp).
+- Removing a swap, or reloading the plugin that made it, gives the game the file's bytes again from the next read.
+- A store texture is often shared by many models. Most vehicle textures are, so a swap shows on every model that
+  uses it. A model's own textures inside its model file are not in a store, and these calls don't reach them.
 
 ## The interface list and the conformance plugin
 

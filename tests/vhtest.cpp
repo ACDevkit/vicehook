@@ -17,11 +17,19 @@
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
-// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "crash" vh-crash.asi crashing the game for its crash report,
-// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
+// with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
+// ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
+// scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
+// entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
+// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
+// own (B13), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
+#include <wincodec.h>
+#pragma comment(lib, "windowscodecs.lib")
 
 #include <algorithm>
 #include <atomic>
@@ -101,6 +109,15 @@ std::string narrow(const std::wstring& w) {
     return s;
 }
 // An export the ViceHook.dll beside the game lacks (an older one): its check fails instead of the plugin's load.
+// Waits a frame at a time until COND holds or MS pass, in place of a fixed sleep before a check: true when it held.
+template <class F>
+bool waitUntil(F cond, DWORD ms) {
+    for (const ULONGLONG end = GetTickCount64() + ms;; WAIT(0)) {
+        if (cond()) return true;
+        if (GetTickCount64() >= end) return false;
+    }
+}
+
 bool lacks(const char* name) {
     HMODULE host = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -347,17 +364,24 @@ void selftestMarker() {
     const SpawnModel* sm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     Entity ped = sm ? spawnModel(SPAWN_PED, *sm) : Entity{};
     int onPed = ped.valid() ? mapMarkerAddForEntity(ped, VH_MARKER_FRIENDLY) : 0;
-    WAIT(500);
+    const ULONGLONG t0 = GetTickCount64();  // up to 3 s for the game to put it on the ped, checked each frame
+    waitUntil([&] { return onPed && dist(HUD::GET_BLIP_COORDS(onPed), ENTITY::GET_ENTITY_COORDS(ped, FALSE)) < 5; }, 3000);
     got = HUD::GET_BLIP_COORDS(onPed);
     const Vector3 pedAt = ped.valid() ? ENTITY::GET_ENTITY_COORDS(ped, FALSE) : Vector3{};
-    snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped", ped.valid(), onPed, dist(got, pedAt));
+    snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped after %llu ms", ped.valid(), onPed, dist(got, pedAt),
+             GetTickCount64() - t0);
     check("marker: mapMarkerAddForEntity gives one that is where the ped is", onPed && dist(got, pedAt) < 5, d);
     if (ped.valid()) {  // ViceHook moves it each frame: move the ped 30 m and look again
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, vec(pedAt.x + 30, pedAt.y, pedAt.z), FALSE, FALSE, FALSE, 0.f);
-        WAIT(500);
+        const ULONGLONG t1 = GetTickCount64();
+        waitUntil([&] {
+            const Vector3 now = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+            return dist(now, pedAt) > 20 && dist(HUD::GET_BLIP_COORDS(onPed), now) < 5;
+        }, 3000);
         const Vector3 movedTo = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
         got = HUD::GET_BLIP_COORDS(onPed);
-        snprintf(d, sizeof(d), "ped moved %.1f m, the marker is %.1f m from it", dist(movedTo, pedAt), dist(got, movedTo));
+        snprintf(d, sizeof(d), "ped moved %.1f m, the marker is %.1f m from it after %llu ms", dist(movedTo, pedAt),
+                 dist(got, movedTo), GetTickCount64() - t1);
         check("marker: the ped's marker follows it", onPed && dist(movedTo, pedAt) > 20 && dist(got, movedTo) < 5, d);
     }
     int east = mapMarkerAdd(at(60, 0), VH_MARKER_OBJECTIVE), west = mapMarkerAdd(at(-60, 0), VH_MARKER_SAFEHOUSE);
@@ -822,6 +846,28 @@ void selftestHelpers() {
 // through the control pipe: PrintWindow pictures of larp's window come back black) must show both. Off: the swap
 // chain isn't hooked, and the frame has no magenta box (the overlay is in its own window).
 int g_frameCalls;
+// A PNG read back with Windows' imaging: its size, and the pixel at (X, Y) as 0xAARRGGBB; false when it can't be read
+bool pngPixel(const std::wstring& path, int x, int y, uint32_t* argb, int* w, int* h) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // a different mode already set is fine
+    IWICImagingFactory* f = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* fr = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    bool ok = false;
+    UINT pw = 0, ph = 0;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+        SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(&pw, &ph)) && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
+        SUCCEEDED(conv->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+        x >= 0 && y >= 0 && x < static_cast<int>(pw) && y < static_cast<int>(ph)) {
+        const WICRect r{x, y, 1, 1};
+        ok = SUCCEEDED(conv->CopyPixels(&r, 4, 4, reinterpret_cast<BYTE*>(argb)));
+    }
+    for (IUnknown* u : {static_cast<IUnknown*>(conv), static_cast<IUnknown*>(fr), static_cast<IUnknown*>(dec), static_cast<IUnknown*>(f)})
+        if (u) u->Release();
+    *w = static_cast<int>(pw), *h = static_cast<int>(ph);
+    return ok;
+}
 void frameCyan(const VhPresent* p, void*) {
     g_frameCalls++;
     const float cyan[4] = {0, 1, 1, 1};
@@ -851,6 +897,31 @@ void selftestFrame() {
     snprintf(b, sizeof(b), "id %d, %d calls in 1 s", id, g_frameCalls);
     check("presentRegister: its callback runs each frame", id > 0 && g_frameCalls >= 10, b);
     shot("frame-in", "frame", magenta);
+    // B31: captureScreen. With the overlay the saved frame has the callback's cyan corner and the magenta box; without it
+    // it has neither (the game's own picture alone). Both are asked while the box is drawn every frame.
+    {
+        const std::wstring dir = besideMe(L"shots\\");
+        const std::string game = narrow(dir + L"capture-game.png"), full = narrow(dir + L"capture-overlay.png");
+        DeleteFileW((dir + L"capture-game.png").c_str()), DeleteFileW((dir + L"capture-overlay.png").c_str());
+        const int idGame = captureScreen(game.c_str(), FALSE), idFull = captureScreen(full.c_str(), TRUE);
+        int sGame = 0, sFull = 0;
+        for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end && (!sGame || !sFull);) {
+            magenta();
+            sGame = captureScreenState(idGame), sFull = captureScreenState(idFull);
+        }
+        uint32_t gCorner = 0, gMid = 0, fCorner = 0, fMid = 0;
+        int gw = 0, gh = 0, fw = 0, fh = 0, dw = 0, dh = 0;
+        const bool readOk = pngPixel(dir + L"capture-game.png", 5, 5, &gCorner, &gw, &gh) && pngPixel(dir + L"capture-game.png", gw / 2, gh / 2, &gMid, &dw, &dh) &&
+                            pngPixel(dir + L"capture-overlay.png", 5, 5, &fCorner, &fw, &fh) && pngPixel(dir + L"capture-overlay.png", fw / 2, fh / 2, &fMid, &dw, &dh);
+        const auto rgb = [](uint32_t v) { return v & 0xFFFFFF; };
+        snprintf(b, sizeof(b), "ids %d %d, states %d %d, %dx%d and %dx%d; corner: game %06X, with overlay %06X; middle: game %06X, with overlay %06X",
+                 idGame, idFull, sGame, sFull, gw, gh, fw, fh, rgb(gCorner), rgb(fCorner), rgb(gMid), rgb(fMid));
+        check("B31: captureScreen saves the game's frame alone, or with the overlay and the callbacks drawn in it",
+              idGame > 0 && idFull > 0 && sGame == 1 && sFull == 1 && readOk && gw > 0 && gw == fw && gh == fh && rgb(fCorner) == 0x00FFFF &&
+                  rgb(fMid) == 0xFF00FF && rgb(gCorner) != 0x00FFFF && rgb(gMid) != 0xFF00FF, b);
+        check("B31: captureScreen refuses a path that isn't a .png in a folder that exists", captureScreen("C:\\no-such-folder\\x.png", FALSE) == 0 &&
+              captureScreen((dir.size() ? narrow(dir + L"x.txt") : std::string("x.txt")).c_str(), FALSE) == 0 && captureScreen("", FALSE) == 0, "");
+    }
     const bool gone = presentUnregister(id) != FALSE;
     WAIT(200);
     const int after = g_frameCalls;
@@ -1146,6 +1217,17 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestPools();
+void selftestPlates();
+void selftestPhoneScreen();
+void selftestTexSwap();
+void selftestTexSwapBack();
+void selftestPhoneRead();
+void selftestUpdatesReal();
+void selftestScriptCounts();
+void selftestVehMods();
+void selftestUpdates();
+void selftestBundle();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1158,14 +1240,27 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestCatalog();
+void selftestDressed();
+void selftestThumbs();
+void selftestHandling();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestDrive();
+void selftestDetourDrill();
+void selftestRadio();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
+void selftestTextStyle();
+void selftestLayers();
+void selftestShapes();
+void selftestFramegen();
+void selftestOwners();
+void selftestEntityOwner();
+void selftestManifest();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1211,7 +1306,7 @@ void selftestLua() {
                        nullptr);
     size_t at = 0;
     eventEmit("vhlua.start", "{}");
-    const bool ready = luaEvent("vhlua.ready", &at, 30000);
+    const bool ready = luaEvent("vhlua.ready", &at, 150000);
     int checks = 0;
     for (auto& [name, text] : g_luaEvents) {
         if (name != "vhlua.check") continue;
@@ -1380,13 +1475,13 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
-                                  {"fields", selftestFields}, {"drive", selftestDrive},
-                                  {"keys", selftestKeys}};
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"handling", selftestHandling},
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1403,20 +1498,23 @@ void selftest() {
     selftestDone();
 }
 
+
 // ---- part "drive": G14, driving styles and pilot task arguments (docs/DRIVING.md). A car with a driver on a road near
 // the W10 spot, one driving style per step, each read back from the game: wander with the scripts' most common style,
-// reverse (0x400) against forward, top speed with and without 0x4000, distance with and without 0x100000, then a heli
-// given mission 4 to a point at a height. The numbers go to the log as INFO lines for the docs table.
+// reverse (0x400) against forward, top speed with and without 0x4000, distance with and without 0x100000,
+// time stopped at traffic lights in a wander with and without 0x80, a car with a driver and a standing ped in the
+// way (0x1, 0x2, 0x4), GPS (0x4000000), then a heli, a plane and a boat each given
+// mission 4. The player is stood at the road by tools/live.py's onfoot fixture. The numbers go to the log as INFO
+// lines for the docs table.
 namespace drive {
 constexpr uint64_t kCar = 0x4892BE1F9E76DE37ull, kHeli = 0x7261F9EAA39B720Eull;  // banshee, maverick
+constexpr uint64_t kPlane = 0xA44599A225B944EEull, kBoat = 0xCA0D7CD291657C2Aull;  // duster, dinghy
 constexpr uint64_t kDriver = 0x05FE32FB3876D61Dull;
 Vector3 g_node;
-float g_heading;
+float g_heading;   // as SET_ENTITY_HEADING takes it
+float g_dx, g_dy;  // the road's direction on the ground, a unit vector
 float flat(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
-Vector3 ahead(float m) {
-    const float r = g_heading * 3.14159265f / 180.f;  // heading 0 is north (+y), turning left
-    return vec(g_node.x - sinf(r) * m, g_node.y + cosf(r) * m, g_node.z);
-}
+Vector3 ahead(float m) { return vec(g_node.x + g_dx * m, g_node.y + g_dy * m, g_node.z); }
 // The car back on the node, still, facing the road.
 void place(Entity car) {
     ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, vec(g_node.x, g_node.y, g_node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
@@ -1441,18 +1539,270 @@ Run watch(Entity car, int ms) {
     r.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
     return r;
 }
+// How far along the road from the node, ahead positive.
+float along(Vector3 at) { return (at.x - g_node.x) * g_dx + (at.y - g_node.y) * g_dy; }
+// tools/live.py sets the fixture up through the pipe: NAME.done when it took, NAME.none with why not.
+bool fixture(const char* ask, const wchar_t* name, std::string* why) {
+    logLine((std::string("selftest: fixture ") + ask).c_str());
+    const std::wstring done = besideMe(L"shots\\") + name + L".done", none = besideMe(L"shots\\") + name + L".none";
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end; WAIT(250)) {
+        if (DeleteFileW(done.c_str())) return true;
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            bool read = false;
+            *why = readFileText(none, &read);
+            DeleteFileW(none.c_str());
+            return false;
+        }
+    }
+    *why = "no answer within 60 s";
+    return false;
+}
+// How far to the side of the road line, right positive.
+float side(Vector3 at) { return (at.x - g_node.x) * g_dy - (at.y - g_node.y) * g_dx; }
+// The road node nearest a point, so a drive target is on the road (try 6's straight-line targets weren't, and the car
+// didn't move).
+Vector3 road(Vector3 spot) {
+    alignas(16) Vector3 n{};
+    alignas(16) float h[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, spot, reinterpret_cast<Any>(&n), reinterpret_cast<Any>(h), 1, 3.0f, FALSE)) return spot;
+    return n;
+}
+// Drive to the road 70 m ahead at 10 m/s with something in the way on the road 30 m ahead, watched for 15 s: how far
+// the car went and how fast, the closest it came, whether it got past, how far it went to the side, how long it stood
+// still near the thing, and whether it touched it (moved it, hurt it, or came within 2 m).
+struct Blocked { float moved, top, gap, wide, still; bool passed, touched; };
+Blocked blocked(Entity driver, Entity car, Entity thing, int style) {
+    place(car);
+    const Vector3 spot = road(ahead(30.f)), goal = road(ahead(70.f));
+    ENTITY::FREEZE_ENTITY_POSITION(thing, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(thing, vec(spot.x, spot.y, spot.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+    ENTITY::SET_ENTITY_HEADING(thing, g_heading);
+    pump(1500);
+    ENTITY::FREEZE_ENTITY_POSITION(thing, TRUE);
+    const Vector3 was = ENTITY::GET_ENTITY_COORDS(thing, FALSE), from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    const int health = ENTITY::GET_ENTITY_HEALTH(thing);
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, goal, 10.f, 0, 0, style, 4.f, -1.f);
+    Blocked b{0.f, 0.f, 1e9f, 0.f, 0.f, false, false};
+    for (int t = 0; t < 15000; t += 250) {
+        pump(250);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE), it = ENTITY::GET_ENTITY_COORDS(thing, FALSE);
+        const float gap = flat(at, it);
+        b.gap = std::min(b.gap, gap), b.wide = std::max(b.wide, fabsf(side(at)));
+        b.top = std::max(b.top, ENTITY::GET_ENTITY_SPEED(car));
+        if (gap < 15.f && ENTITY::GET_ENTITY_SPEED(car) < 0.5f) b.still += 0.25f;
+        if (along(at) > along(was) + 3.f) b.passed = true;
+    }
+    b.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    b.touched = flat(was, ENTITY::GET_ENTITY_COORDS(thing, FALSE)) > 0.5f || ENTITY::GET_ENTITY_HEALTH(thing) < health || b.gap < 2.f;
+    ENTITY::FREEZE_ENTITY_POSITION(thing, FALSE);
+    return b;
+}
+int describe(char* d, size_t n, const char* what, const Blocked& b) {
+    return snprintf(d, n, "%s: moved %.1f m (top %.1f), closest %.1f m, past %d, side %.1f m, still %.1f s, touched %d", what,
+                    b.moved, b.top, b.gap, b.passed, b.wide, b.still, b.touched);
+}
+// A wander of ms milliseconds: how long the game said the car was stopped at traffic lights, how long it stood still,
+// how far it went, and where it first stopped at a light (seen false if never) with the way it was going.
+struct Lights { float atLights, still, moved; bool seen; Vector3 light, dir; };
+Lights lights(Entity driver, Entity car, int style, int ms) {
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, style, FALSE);
+    const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    Lights l{0, 0, 0, false, {}, {}};
+    for (int t = 0; t < ms; t += 250) {
+        pump(250);
+        if (VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(car)) {
+            l.atLights += 0.25f;
+            if (!l.seen) {
+                const float h = ENTITY::GET_ENTITY_HEADING(car);
+                l.seen = true, l.light = ENTITY::GET_ENTITY_COORDS(car, FALSE), l.dir = vec(-sinf(h), cosf(h), 0.f);
+            }
+        }
+        if (ENTITY::GET_ENTITY_SPEED(car) < 0.5f) l.still += 0.25f;
+    }
+    l.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    return l;
+}
+// A drive through a known light to the road 40 m past it, watched for ms: time stopped at lights anywhere, time still
+// within 25 m of the light and anywhere, the closest it came to the goal and where it was every 7 s (try 7's runs with
+// 0x80 never got there, so this says where they went instead).
+struct Through { float atLights, still, stillAny, nearest, left; bool past; char trace[160]; };
+Through through(Entity driver, Entity car, int style, Vector3 light, Vector3 dir, int ms) {
+    place(car);
+    const Vector3 goal = road(vec(light.x + dir.x * 40.f, light.y + dir.y * 40.f, light.z));
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, goal, 12.f, 0, 0, style, 4.f, -1.f);
+    Through r{0, 0, 0, 1e9f, 0, false, {}};
+    int n = 0;
+    for (int t = 0; t < ms; t += 250) {
+        pump(250);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        const bool still = ENTITY::GET_ENTITY_SPEED(car) < 0.5f;
+        if (VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(car)) r.atLights += 0.25f;
+        if (still) r.stillAny += 0.25f;
+        if (still && flat(at, light) < 25.f) r.still += 0.25f;
+        r.nearest = std::min(r.nearest, flat(at, goal));
+        if (flat(at, goal) < 10.f) r.past = true;
+        if ((t + 250) % 7000 == 0 && n < (int)sizeof(r.trace) - 24)
+            n += snprintf(r.trace + n, sizeof(r.trace) - n, " %.0f/%.0f", flat(at, light), flat(at, goal));
+    }
+    r.left = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), goal);
+    return r;
+}
+// A boat task from start, watched for ms: how far it went, its top speed, the closest it came to the target, what was
+// left at the end, and what was left every 10 s.
+// The player is held 25 m above the boat throughout: try 8's boat, 200 m from the player, didn't move even when pushed.
+struct Sail { float moved, top, nearest, left; char trace[80]; };
+void hover(Entity who, Entity boat) {
+    const Vector3 b = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(who, vec(b.x, b.y, b.z + 25.f), FALSE, FALSE, FALSE, 0.f);
+}
+Sail sail(Entity boat, Vector3 start, Vector3 target, int ms, Entity who) {
+    Sail s{0, 0, 1e9f, 0, {}};
+    int n = 0;
+    for (int t = 0; t < ms; t += 250) {
+        pump(250);
+        hover(who, boat);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+        s.top = std::max(s.top, ENTITY::GET_ENTITY_SPEED(boat)), s.nearest = std::min(s.nearest, flat(at, target));
+        if ((t + 250) % 10000 == 0 && n < (int)sizeof(s.trace) - 12)
+            n += snprintf(s.trace + n, sizeof(s.trace) - n, " %.0f", flat(at, target));
+    }
+    const Vector3 end = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+    s.moved = flat(end, start), s.left = flat(end, target);
+    return s;
+}
 }  // namespace drive
+
+// ---- part "handling": W21, one vehicle's handling. At the drive part's road (the same fixture and road node), two
+// banshees with a driver each: the top speed set on car A only (8 m/s) reads back on A and not on B, and the game's own
+// estimate follows on A only; car A's mass set to 4 times reads back on A only, and driven by AI from standing for 10 s
+// A covers clearly less road than B, its mass still held after the drive (the game resets it while driving, ViceHook
+// writes it again). Then vehicleHandlingReset gives A its model's values back.
+void selftestHandling() {
+    using namespace drive;
+    if (lacks("vehicleHandlingSet")) return check("W21: vehicleHandlingSet", false, "this ViceHook.dll has no vehicleHandlingSet");
+    char d[600];
+    Ped p = me();
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f", ready ? "took" : why.c_str(), at.x, at.y, at.z);
+    stInfo("handling: setup", d);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node),
+                                        reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    if (!found || flat(at, spot) >= 50.f) return check("W21: the road spot", false, d);
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    Entity car[2]{}, driver[2]{};
+    for (int i = 0; i < 2; i++) {
+        spawnVehicle(kCar, vec(node.x - 8.f * i, node.y, node.z + 0.5f), g_heading, &car[i]);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f * i, node.z + 0.5f), 0.f, &driver[i]);
+        if (car[i].valid() && driver[i].valid()) {
+            PED::SET_PED_INTO_VEHICLE(driver[i], car[i], -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(driver[i], TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+        }
+    }
+    pump(1000);
+    float a0 = -1, b0 = -1, a1 = -1, b1 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a0), vehicleHandlingGet(car[1], VH_HANDLING_TOP_SPEED, &b0);
+    const float estA0 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[0]), estB0 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[1]);
+    const BOOL set = vehicleHandlingSet(car[0], VH_HANDLING_TOP_SPEED, 8.f);
+    const BOOL unknown = vehicleHandlingSet(car[0], 0x12345678, 1.f);
+    vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a1), vehicleHandlingGet(car[1], VH_HANDLING_TOP_SPEED, &b1);
+    const float estA1 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[0]), estB1 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[1]);
+    snprintf(d, sizeof(d), "top speed A %.2f B %.2f; set A to 8: %d (an unknown field: %d); now A %.2f B %.2f; the game's estimate A %.2f -> %.2f, B %.2f -> %.2f",
+             a0, b0, set, unknown, a1, b1, estA0, estA1, estB0, estB1);
+    check("W21: the top speed set on one banshee reads back on it, the other keeps the model's, and the game's estimate follows",
+          set && !unknown && fabsf(a0 - 74.35f) < 0.05f && fabsf(b0 - a0) < 0.001f && fabsf(a1 - 8.f) < 0.001f && fabsf(b1 - b0) < 0.001f &&
+              estA1 < estA0 * 0.2f && fabsf(estB1 - estB0) < 0.01f,
+          d);
+    // the mass, in each car's own physics: 4 times on A (research w21dbg-f1765dc: held, A covered 82.8 m in 10 s
+    // against B's 100.1)
+    float ma0 = -1, mb0 = -1, ma1 = -1, mb1 = -1, ma2 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma0), vehicleHandlingGet(car[1], VH_HANDLING_MASS, &mb0);
+    const BOOL heavy = vehicleHandlingSet(car[0], VH_HANDLING_MASS, ma0 * 4.f), zero = vehicleHandlingSet(car[0], VH_HANDLING_MASS, 0.f);
+    vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma1), vehicleHandlingGet(car[1], VH_HANDLING_MASS, &mb1);
+    snprintf(d, sizeof(d), "mass A %.1f B %.1f; A times 4: %d (a mass of 0: %d); now A %.1f B %.1f", ma0, mb0, heavy, zero, ma1, mb1);
+    check("W21: the mass set on one banshee reads back on it and the other keeps its own",
+          heavy && !zero && fabsf(ma0 - 1565.f) < 1.f && fabsf(mb0 - ma0) < 0.01f && fabsf(ma1 - ma0 * 4.f) < 0.5f && fabsf(mb1 - mb0) < 0.01f, d);
+    // driven by AI along the road from standing, one at a time from the node, 10 s each
+    float moved[2] = {}, top[2] = {};
+    for (int i = 0; i < 2; i++) {
+        if (!car[i].valid() || !driver[i].valid()) continue;
+        place(car[i]);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver[i], car[i], ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        const Run r = watch(car[i], 10000);
+        moved[i] = r.moved, top[i] = r.top;
+        if (i == 0) vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma2);
+        TASK::CLEAR_PED_TASKS(driver[i], FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car[i], vec(node.x - 30.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+        pump(500);
+    }
+    snprintf(d, sizeof(d), "driven by AI for 10 s from standing: A (mass %.0f) moved %.1f m, top %.1f m/s; B (mass %.0f) moved %.1f m, top %.1f m/s; A's mass after the drive %.1f",
+             ma1, moved[0], top[0], mb1, moved[1], top[1], ma2);
+    check("W21: driven by AI, the heavier banshee covers clearly less road than the other, and its mass is still held after the drive",
+          moved[1] > 30.f && moved[0] < moved[1] * 0.9f && fabsf(ma2 - ma0 * 4.f) < 0.5f, d);
+    vehicleHandlingReset(car[0]);
+    float a2 = -1, ma3 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a2), vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma3);
+    snprintf(d, sizeof(d), "A after vehicleHandlingReset: top speed %.2f, mass %.1f", a2, ma3);
+    check("W21: vehicleHandlingReset gives the car its model's values back", fabsf(a2 - a0) < 0.001f && fabsf(ma3 - ma0) < 0.01f, d);
+    // the speed cap, in the same physics: 8 m/s on A (research w21dbg-67fe8e4: held, A drove at 8.00 at most against
+    // B's 14.8), both driven again, then reset
+    float ca0 = -1, cb0 = -1, ca1 = -1, cb1 = -1, ca2 = -1, ca3 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca0), vehicleHandlingGet(car[1], VH_HANDLING_SPEED_CAP, &cb0);
+    const BOOL capped = vehicleHandlingSet(car[0], VH_HANDLING_SPEED_CAP, 8.f), capZero = vehicleHandlingSet(car[0], VH_HANDLING_SPEED_CAP, 0.f);
+    vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca1), vehicleHandlingGet(car[1], VH_HANDLING_SPEED_CAP, &cb1);
+    for (int i = 0; i < 2; i++) {
+        if (!car[i].valid() || !driver[i].valid()) continue;
+        place(car[i]);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver[i], car[i], ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        const Run r = watch(car[i], 10000);
+        moved[i] = r.moved, top[i] = r.top;
+        if (i == 0) vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca2);
+        TASK::CLEAR_PED_TASKS(driver[i], FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car[i], vec(node.x - 30.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+        pump(500);
+    }
+    vehicleHandlingReset(car[0]);
+    vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca3);
+    snprintf(d, sizeof(d), "speed cap A %.1f B %.1f; A to 8: %d (a cap of 0: %d); now A %.1f B %.1f; driven 10 s: A top %.2f m/s, moved %.1f m, B top %.2f, moved %.1f; A's cap after the drive %.1f, after vehicleHandlingReset %.1f",
+             ca0, cb0, capped, capZero, ca1, cb1, top[0], moved[0], top[1], moved[1], ca2, ca3);
+    check("W21: the speed cap set on one banshee holds it to 8 m/s while the other drives faster, and reset gives the cap back",
+          capped && !capZero && ca0 > 8.f && fabsf(cb0 - ca0) < 0.01f && fabsf(ca1 - 8.f) < 0.001f && fabsf(cb1 - cb0) < 0.01f &&
+              top[0] > 4.f && top[0] < 8.3f && top[1] > 10.f && fabsf(ca2 - 8.f) < 0.001f && fabsf(ca3 - ca0) < 0.01f,
+          d);
+    for (int i = 0; i < 2; i++) {
+        if (driver[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver[i]));
+        if (car[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[i]));
+    }
+}
 
 void selftestDrive() {
     using namespace drive;
-    char d[400];
+    // "drive" runs every step; "drive lights boat" (any of 0x400, 0x4000, 0x100000, lights, blocked, gps, heli, plane, boat)
+    // runs the setup and the first wander, then only those.
+    bool read = false;
+    const std::string word = readFileText(besideMe(kWordFile), &read);
+    std::string only = word.find("drive") == std::string::npos ? "" : word.substr(word.find("drive") + 5);
+    only.erase(0, only.find_first_not_of(" \t\r\n"));
+    auto want = [&](const char* step) { return only.empty() || (" " + only + " ").find(std::string(" ") + step + " ") != std::string::npos; };
+    char d[4000];  // INFO lines are built with snprintf at an offset, so keep it well over their length
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
-    // The save sits the player on the penthouse stool, and a move made too soon after loading can leave it there,
-    // so the player is let go and moved again until it is really at the spot.
+    // Right after loading, the penthouse stool doesn't let go (tries 1 and 3), so wait first. If the fixture still
+    // leaves the player there, let go and move again ourselves, as try 2 did.
     pump(5000);
-    int tries = 0;
-    for (; tries < 5 && flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; tries++) {
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    int moves = 0;
+    for (; moves < 5 && flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; moves++) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
         if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
         STREAMING::NEW_LOAD_SCENE_STOP();
@@ -1464,18 +1814,23 @@ void selftestDrive() {
         STREAMING::REQUEST_COLLISION_AT_COORD(spot);
         pump(2000);
     }
+    if (moves)
+        for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+    pump(moves ? 3000 : 0);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    snprintf(d, sizeof(d), "at %.1f %.1f %.1f after %d moves, %.1f m from the spot", at.x, at.y, at.z, tries, flat(at, spot));
+    snprintf(d, sizeof(d), "fixture onfoot %s, then %d moves of our own; at %.1f %.1f %.1f, %.1f m from the spot",
+             ready ? "took" : why.c_str(), moves, at.x, at.y, at.z, flat(at, spot));
+    stInfo("drive: setup", d);
     check("drive: the player is at the road spot", flat(at, spot) < 50.f, d);
     if (flat(at, spot) >= 50.f) return;
-    for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
-    pump(3000);  // settled on the ground
     // The nearest road node and its heading. Out values as the game writes them: a vector of two cells, then a float.
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
     const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE),
                                         reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
-    g_node = node, g_heading = heading[0];
+    // A first guess at the road's direction, the heading taken as radians (try 4 showed degrees was wrong); the
+    // first wander below measures it.
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
     snprintf(d, sizeof(d), "found %d at %.1f %.1f %.1f heading %.1f, %.1f m from the player", found, node.x, node.y, node.z,
              heading[0], flat(node, ENTITY::GET_ENTITY_COORDS(p, FALSE)));
     check("drive: a road node near the player", found && flat(node, ENTITY::GET_ENTITY_COORDS(p, FALSE)) < 200.f, d);
@@ -1502,61 +1857,285 @@ void selftestDrive() {
     Run base = watch(car, 8000);
     snprintf(d, sizeof(d), "moved %.1f m, top %.1f m/s", base.moved, base.top);
     check("drive: wander with 0x104087 drives", base.moved > 15.f && base.top > 3.f, d);
+    {
+        // The road's direction is where that wander went; the heading for placing the car is the car's own.
+        const Vector3 end = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        const float len = flat(end, node);
+        if (len > 10.f) g_dx = (end.x - node.x) / len, g_dy = (end.y - node.y) / len, g_heading = ENTITY::GET_ENTITY_HEADING(car);
+        snprintf(d, sizeof(d), "road direction %.2f %.2f from the wander, car heading %.3f; the node's heading was %.3f", g_dx, g_dy,
+                 g_heading, heading[0]);
+        stInfo("drive: road direction", d);
+    }
 
     // 0x400: to a point 40 m ahead, with and without it. Backwards shows as a negative forward speed.
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0x400, 4.f, -1.f);
-    Run rev = watch(car, 6000);
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0, 4.f, -1.f);
-    Run fwd = watch(car, 6000);
-    snprintf(d, sizeof(d), "with 0x400: forward speed from %.1f to %.1f m/s, moved %.1f m; without: %.1f to %.1f, moved %.1f m",
-             rev.backMin, rev.fwdMax, rev.moved, fwd.backMin, fwd.fwdMax, fwd.moved);
-    stInfo("drive: 0x400", d);
-    check("drive: 0x400 drives backwards (and without it, forwards)", rev.backMin < -1.f && fwd.fwdMax > 1.f, d);
+    if (want("0x400")) {
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0x400, 4.f, -1.f);
+        Run rev = watch(car, 6000);
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0, 4.f, -1.f);
+        Run fwd = watch(car, 6000);
+        snprintf(d, sizeof(d), "with 0x400: forward speed from %.1f to %.1f m/s, moved %.1f m; without: %.1f to %.1f, moved %.1f m",
+                 rev.backMin, rev.fwdMax, rev.moved, fwd.backMin, fwd.fwdMax, fwd.moved);
+        stInfo("drive: 0x400", d);
+        check("drive: 0x400 drives backwards (and without it, forwards)", rev.backMin < -1.f && fwd.fwdMax > 1.f, d);
+    }
 
-    // 0x4000: wander at 40 m/s, with and without it.
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x104083, FALSE);
-    Run with14 = watch(car, 10000);
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x100083, FALSE);
-    Run without14 = watch(car, 10000);
-    snprintf(d, sizeof(d), "top speed with 0x4000 %.1f m/s (moved %.1f m), without %.1f m/s (moved %.1f m)", with14.top,
-             with14.moved, without14.top, without14.moved);
-    stInfo("drive: 0x4000", d);
+    // 0x4000: wander at 40 m/s, with and without it. The 0x100000 step reads the "with" run too.
+    Run with14{};
+    if (want("0x4000")) {
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x104083, FALSE);
+        with14 = watch(car, 10000);
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x100083, FALSE);
+        Run without14 = watch(car, 10000);
+        snprintf(d, sizeof(d), "top speed with 0x4000 %.1f m/s (moved %.1f m), without %.1f m/s (moved %.1f m)", with14.top,
+                 with14.moved, without14.top, without14.moved);
+        stInfo("drive: 0x4000", d);
+    }
 
     // 0x100000: in 280 of 400 script styles. Wander with and without it.
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, 0x4083, FALSE);
-    Run no20 = watch(car, 8000);
-    snprintf(d, sizeof(d), "wander 0x104083: moved %.1f m, top %.1f m/s; 0x4083: moved %.1f m, top %.1f m/s", with14.moved,
-             with14.top, no20.moved, no20.top);
-    stInfo("drive: 0x100000", d);
+    if (want("0x100000")) {
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, 0x4083, FALSE);
+        Run no20 = watch(car, 8000);
+        snprintf(d, sizeof(d), "wander 0x104083: moved %.1f m, top %.1f m/s; 0x4083: moved %.1f m, top %.1f m/s", with14.moved,
+                 with14.top, no20.moved, no20.top);
+        stInfo("drive: 0x100000", d);
+    }
+
+    // 0x80: two wanders of 30 s, with and without it, to find a light (the game's own stopped-at-lights check). Then
+    // four drives through that light, with and without 0x80 in turn, so each meets the light in more than one phase.
+    if (want("lights")) {
+        {
+            const Lights with = lights(driver, car, 0x104087, 30000), without = lights(driver, car, 0x104007, 30000);
+            int n = snprintf(d, sizeof(d), "30 s wanders: 0x104087 at lights %.1f s (still %.1f s, moved %.0f m); 0x104007 %.1f s "
+                             "(still %.1f s, moved %.0f m)", with.atLights, with.still, with.moved, without.atLights, without.still,
+                             without.moved);
+            // The light the wanders found, and when the part runs chosen steps only, also the two lights tries 7 and 8
+            // found (try 9's wanders found none). Each gets drives with and without 0x80 in turn.
+            struct Light { Vector3 at, dir; };
+            std::vector<Light> found;
+            const Lights& lit = with.seen ? with : without;
+            if (lit.seen && flat(lit.light, node) < 250.f) found.push_back({lit.light, lit.dir});
+            if (!only.empty())
+                for (Vector3 known : {vec(-2397.f, -5867.f, node.z), vec(-2191.f, -5767.f, node.z)}) {
+                    const float len = flat(known, node);
+                    if (len > 10.f && len < 250.f)
+                        found.push_back({known, vec((known.x - node.x) / len, (known.y - node.y) / len, 0.f)});
+                }
+            if (found.empty()) snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
+            for (const Light& l : found) {
+                n += snprintf(d + n, sizeof(d) - n, "; a light at %.0f %.0f, %.0f m from the road spot:", l.at.x, l.at.y,
+                              flat(l.at, node));
+                for (int i = 0; i < (only.empty() ? 4 : 6) && n < (int)sizeof(d) - 300; i++) {
+                    const int style = i % 2 ? 0x104007 : 0x104087;
+                    const Through r = through(driver, car, style, l.at, l.dir, 35000);
+                    n += snprintf(d + n, sizeof(d) - n, " %s: at lights %.1f s, still near it %.1f s, still anywhere %.1f s, "
+                                  "closest to the goal %.0f m, %.0f m left, light/goal every 7 s%s;",
+                                  style == 0x104087 ? "with" : "without", r.atLights, r.still, r.stillAny, r.nearest, r.left, r.trace);
+                }
+            }
+            stInfo("drive: 0x80", d);
+        }
+    }
+
+    // Something in the way 30 m ahead on a drive to 70 m: a car with a driver, frozen in place, then a standing ped.
+    if (want("blocked")) {
+        Entity parked{}, sitter{}, walker{};
+        spawnVehicle(kCar, ahead(30.f), g_heading, &parked);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f, node.z + 0.5f), 0.f, &sitter);
+        if (parked.valid() && sitter.valid()) {
+            PED::SET_PED_INTO_VEHICLE(sitter, parked, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(sitter, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(parked, TRUE, TRUE, FALSE);
+            const Blocked stop = blocked(driver, car, parked, 0x1), swerve = blocked(driver, car, parked, 0x4),
+                          none = blocked(driver, car, parked, 0);
+            int n = snprintf(d, sizeof(d), "a car with a driver 30 m ahead; ");
+            n += describe(d + n, sizeof(d) - n, "0x1", stop);
+            n += describe(d + n, sizeof(d) - n, "; 0x4", swerve);
+            describe(d + n, sizeof(d) - n, "; 0", none);
+            stInfo("drive: 0x1 and 0x4", d);
+            check("drive: the car drives toward the road 70 m ahead (no flags)", none.moved > 5.f, d);
+        } else {
+            check("drive: a car with a driver in the way", false, "spawn gave none");
+        }
+        for (Entity e : {sitter, parked})
+            if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+        spawnPed(kDriver, ahead(30.f), 0.f, &walker);
+        if (walker.valid()) {
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(walker, TRUE);
+            TASK::TASK_STAND_STILL(walker, -1);
+            const Blocked stop = blocked(driver, car, walker, 0x2), none = blocked(driver, car, walker, 0);
+            int n = snprintf(d, sizeof(d), "a ped standing 30 m ahead; ");
+            n += describe(d + n, sizeof(d) - n, "0x2", stop);
+            describe(d + n, sizeof(d) - n, "; 0", none);
+            stInfo("drive: 0x2", d);
+            ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&walker));
+        } else {
+            check("drive: a ped in the road", false, "spawnPed gave none");
+        }
+    }
+
+    // 0x4000000 (GPS): to a point 150 m ahead and 80 m to the side, with and without it.
+    if (want("gps")) {
+        {
+            const Vector3 down = ahead(150.f), side = vec(down.x + g_dy * 80.f, down.y - g_dx * 80.f, down.z);
+            place(car);
+            TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x4104087, 6.f, -1.f);
+            Run gps = watch(car, 15000);
+            const float gpsLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
+            place(car);
+            TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x104087, 6.f, -1.f);
+            Run plain = watch(car, 15000);
+            const float plainLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
+            snprintf(d, sizeof(d), "to a point %.0f m away off the road: with 0x4000000 moved %.1f m, %.1f m left; without %.1f m, %.1f m left",
+                     flat(g_node, side), gps.moved, gpsLeft, plain.moved, plainLeft);
+            stInfo("drive: 0x4000000", d);
+        }
+    }
 
     // A heli: mission 4 to a point 200 m ahead at height 40; the two vectors GTA V doesn't have are left at 0.
     Entity heli{}, pilot{};
-    const Vector3 up = vec(node.x, node.y, node.z + 50.f), target = ahead(200.f);
-    spawnVehicle(kHeli, up, g_heading, &heli);
-    spawnPed(kDriver, vec(node.x + 4.f, node.y, node.z + 0.5f), 0.f, &pilot);
-    if (heli.valid() && pilot.valid()) {
-        PED::SET_PED_INTO_VEHICLE(pilot, heli, -1);
-        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(pilot, TRUE);
-        VEHICLE::SET_VEHICLE_ENGINE_ON(heli, TRUE, TRUE, FALSE);
-        TASK::TASK_HELI_MISSION(pilot, heli, Entity{}, Entity{}, vec(target.x, target.y, target.z + 40.f), 4, 15.f, 5.f, -1.f,
-                                40, -1.f, 0, vec(0, 0, 0), vec(0, 0, 0));
-        const float start = flat(up, target);
-        pump(20000);
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(heli, FALSE);
-        const float high = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(heli, TRUE), left = flat(at, target);
-        snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", high, left, start);
-        stInfo("drive: heli mission 4", d);
-        check("drive: a heli given mission 4 flies toward its target and stays up", high > 10.f && left < start * 0.6f, d);
-    } else {
-        snprintf(d, sizeof(d), "heli %d, pilot %d", heli.valid(), pilot.valid());
-        check("drive: a heli and a pilot", false, d);
+    if (want("heli")) {
+        const Vector3 up = vec(node.x, node.y, node.z + 50.f), target = ahead(200.f);
+        spawnVehicle(kHeli, up, g_heading, &heli);
+        spawnPed(kDriver, vec(node.x + 4.f, node.y, node.z + 0.5f), 0.f, &pilot);
+        if (heli.valid() && pilot.valid()) {
+            PED::SET_PED_INTO_VEHICLE(pilot, heli, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(pilot, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(heli, TRUE, TRUE, FALSE);
+            TASK::TASK_HELI_MISSION(pilot, heli, Entity{}, Entity{}, vec(target.x, target.y, target.z + 40.f), 4, 15.f, 5.f, -1.f,
+                                    40, -1.f, 0, vec(0, 0, 0), vec(0, 0, 0));
+            const float start = flat(up, target);
+            pump(20000);
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(heli, FALSE);
+            const float high = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(heli, TRUE), left = flat(at, target);
+            snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", high, left, start);
+            stInfo("drive: heli mission 4", d);
+            check("drive: a heli given mission 4 flies toward its target and stays up", high > 10.f && left < start * 0.6f, d);
+        } else {
+            snprintf(d, sizeof(d), "heli %d, pilot %d", heli.valid(), pilot.valid());
+            check("drive: a heli and a pilot", false, d);
+        }
     }
-    for (Entity e : {driver, car, pilot, heli})
+
+    // A plane: mission 4 to a point 1,500 m ahead at height 100, started 150 m up at 40 m/s.
+    Entity plane{}, flyer{};
+    if (want("plane")) {
+        const Vector3 high = vec(node.x, node.y, node.z + 150.f), runway = ahead(1500.f);
+        spawnVehicle(kPlane, high, g_heading, &plane);
+        spawnPed(kDriver, vec(node.x + 5.f, node.y, node.z + 0.5f), 0.f, &flyer);
+        if (plane.valid() && flyer.valid()) {
+            PED::SET_PED_INTO_VEHICLE(flyer, plane, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(flyer, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(plane, TRUE, TRUE, FALSE);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(plane, 40.f, FALSE);
+            TASK::TASK_PLANE_MISSION(flyer, plane, Entity{}, Entity{}, vec(runway.x, runway.y, runway.z + 100.f), 4, 40.f, 50.f, -1.f,
+                                     100, vec(0, 0, 0), vec(0, 0, 0));
+            const float start = flat(high, runway);
+            pump(20000);
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(plane, FALSE);
+            const float up = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(plane, TRUE), left = flat(at, runway);
+            snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", up, left, start);
+            stInfo("drive: plane mission 4", d);
+            check("drive: a plane given mission 4 flies toward its target and stays up", up > 30.f && left < start - 300.f, d);
+        } else {
+            snprintf(d, sizeof(d), "plane %d, pilot %d", plane.valid(), flyer.valid());
+            check("drive: a plane and a pilot", false, d);
+        }
+    }
+
+    // A boat. Try 5's boat sat still in water 140 m from the road, maybe a pool or a canal, maybe anchored for being
+    // far from the player. So: open water (water every 15 m out to 150 m, and 30 m to each side of the start), the
+    // anchor off, and the player aboard as a passenger so the water around it streams in. Mission 4 to the water 150 m
+    // out, then the plain drive task, then a push as the control that the boat can move at all.
+    Entity boat{}, skipper{};
+    if (want("boat")) {
+        Vector3 sea{}, out{};
+        bool wet = false;
+        auto water = [](float x, float y, float* h) { return WATER::GET_WATER_HEIGHT(vec(x, y, 50.f), reinterpret_cast<Any>(h)) != 0; };
+        for (int ring = 100; ring <= 1500 && !wet; ring += 100)
+            for (int k = 0; k < 24 && !wet; k++) {
+                const float t = k * 3.14159265f / 12.f, cx = cosf(t), cy = sinf(t);
+                const float ax = node.x + cx * ring, ay = node.y + cy * ring;
+                float h = 0.f, h0 = 0.f;
+                bool open = water(ax, ay, &h0) && water(ax - cy * 30.f, ay + cx * 30.f, &h) && water(ax + cy * 30.f, ay - cx * 30.f, &h);
+                for (int m = 15; open && m <= 150; m += 15) open = water(ax + cx * m, ay + cy * m, &h);
+                if (open) sea = vec(ax, ay, h0), out = vec(ax + cx * 150.f, ay + cy * 150.f, h), wet = true;
+            }
+        if (!wet) {
+            check("drive: open water for a boat within 1,500 m", false, "GET_WATER_HEIGHT found none 150 m long");
+        } else {
+            spawnVehicle(kBoat, vec(sea.x, sea.y, sea.z + 1.f), 0.f, &boat);
+            spawnPed(kDriver, vec(sea.x, sea.y, sea.z + 2.f), 0.f, &skipper);
+            if (boat.valid() && skipper.valid()) {
+                ENTITY::SET_ENTITY_HEADING(boat, atan2f(-(out.x - sea.x), out.y - sea.y));
+                // The player is held above the boat (tries 6 to 8: the player and the skipper never both kept a seat).
+                ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
+                ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE);
+                hover(p, boat);
+                for (int i = 0; i < 3 && VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) != skipper; i++)
+                    PED::SET_PED_INTO_VEHICLE(skipper, boat, -1), pump(500);
+                PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(skipper, TRUE);
+                VEHICLE::SET_BOAT_ANCHOR(boat, FALSE);
+                VEHICLE::SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(boat, 9999.f);
+                VEHICLE::SET_VEHICLE_ENGINE_ON(boat, TRUE, TRUE, FALSE);
+                STREAMING::REQUEST_COLLISION_AT_COORD(sea);
+                pump(3000);
+                const bool aboard = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) == skipper;
+                const Vector3 start = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+                // As the scripts call it: mission 4, radius 20, flags 7, and a last vector (the scripts' calls are 15 cells, one
+            // vector more than GTA V's; tries 5 to 9 left it out), for 40 s. Try 7's boat moved under it at 8.4 m/s but
+                // ended further away, so the closest it came and the distance every 10 s say whether it was turning to go.
+                const float from = flat(start, out);
+                vh::invoke<void>(0xED8319C0EA379FECull, skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 7, vec(0, 0, 0));
+                const Sail m4 = sail(boat, start, out, 40000, p);
+                snprintf(d, sizeof(d), "open water at %.0f %.0f, %.0f m from the road; skipper aboard %d, player held above: in 40 s "
+                         "moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left at the end (every 10 s:%s), in water %d",
+                         sea.x, sea.y, flat(sea, node), aboard, m4.moved, m4.top, m4.nearest, from, m4.left, m4.trace,
+                         ENTITY::IS_ENTITY_IN_WATER(boat));
+                stInfo("drive: boat mission 4", d);
+                check("drive: a boat given mission 4 heads to its target", m4.nearest < from - 50.f, d);
+                // Mission 4 again with flags 0, for 30 s.
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
+                pump(1000);
+                vh::invoke<void>(0xED8319C0EA379FECull, skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 0, vec(0, 0, 0));
+                const Sail m0 = sail(boat, start, out, 30000, p);
+                snprintf(d, sizeof(d), "mission 4 with flags 0: in 30 s moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left "
+                         "(every 10 s:%s)", m0.moved, m0.top, m0.nearest, from, m0.left, m0.trace);
+                stInfo("drive: boat mission 4, flags 0", d);
+                // The plain drive task from the same start.
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
+                pump(1000);
+                TASK::TASK_VEHICLE_DRIVE_TO_COORD(skipper, boat, out, 10.f, 0, 0, 0x104087, 20.f, -1.f);
+                const Sail plain = sail(boat, start, out, 20000, p);
+                // The control: no task, a push of 8 m/s.
+                TASK::CLEAR_PED_TASKS(skipper, FALSE, FALSE);
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+                pump(1000);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 8.f, FALSE);
+                const Sail push = sail(boat, start, out, 3000, p);
+                snprintf(d, sizeof(d), "the plain drive task: moved %.1f m in 20 s (top %.1f m/s); a push of 8 m/s with no task: "
+                         "moved %.1f m in 3 s", plain.moved, plain.top, push.moved);
+                stInfo("drive: boat drive to coord", d);
+            } else {
+                snprintf(d, sizeof(d), "boat %d, skipper %d", boat.valid(), skipper.valid());
+                check("drive: a boat and a skipper", false, d);
+            }
+            // The player back on the road.
+            ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+            ENTITY::SET_ENTITY_INVINCIBLE(p, FALSE);
+            TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+            pump(1500);
+        }
+    }
+
+    for (Entity e : {driver, car, pilot, heli, flyer, plane, skipper, boat})
         if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
 }
 
@@ -2210,6 +2789,768 @@ void selftestScripts() {
     check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
 }
 
+// ---- part "pools": B27, room left in the pools. poolCapacity reads each pool (pickups have none), and the peds' used
+// count follows ten spawns and their deletes once it has held still. (A script's spawns stop at 98 cars and 120 peds, well
+// before a pool is full; that is in docs/PLUGINS.md, not checked here.)
+void selftestPools() {
+    char d[600];
+    int used[3] = {}, max[3] = {};
+    BOOL read[3];
+    for (int k = 0; k < 3; k++) read[k] = poolCapacity(k, &used[k], &max[k]);
+    int pu = -1, pm = -1;
+    const BOOL pick = poolCapacity(VH_WORLD_PICKUPS, &pu, &pm);
+    snprintf(d, sizeof(d), "peds %d of %d (%d), vehicles %d of %d (%d), objects %d of %d (%d); pickups %d", used[0], max[0], read[0],
+             used[1], max[1], read[1], used[2], max[2], read[2], pick);
+    check("B27: poolCapacity reads the ped, vehicle and object pools, and not pickups",
+          read[0] && read[1] && read[2] && !pick && max[0] > 0 && max[1] > 0 && max[2] > 0 && used[0] <= max[0] && used[1] <= max[1] &&
+              used[2] <= max[2], d);
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    if (!amb) return check("B27: a ped to spawn", false, "not in the model list");
+    int u = 0, m = 0, steady = 0, last = -1;
+    for (int i = 0; i < 300 && steady < 20; i++) {  // the game's own population moves the count: wait for two steady seconds
+        WAIT(100);
+        poolCapacity(VH_WORLD_PEDS, &u, &m);
+        steady = std::abs(u - last) <= 1 ? steady + 1 : 0;
+        last = u;
+    }
+    const int u0 = u;
+    std::vector<Ped> peds;
+    for (int i = 0; i < 10; i++) {
+        Ped p{};
+        if (spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 1.5f, 6, 0)), 0.f, &p) && p.valid()) peds.push_back(p);
+    }
+    int u1 = 0;
+    poolCapacity(VH_WORLD_PEDS, &u1, &m);
+    const int spawned = static_cast<int>(peds.size());
+    for (Ped& p : peds) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+    WAIT(1500);
+    int u2 = 0;
+    poolCapacity(VH_WORLD_PEDS, &u2, &m);
+    snprintf(d, sizeof(d), "peds %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 20, spawned, u1, u2, m);
+    check("B27: the peds' used count follows ten spawns and their deletes",
+          steady >= 20 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
+}
+
+// ---- parts "texswap" and "texswapback": W27, a store texture from a PNG while the game runs. texswap goes 5 km away
+// for 60 s so the banshee's textures leave memory, replaces its tail-light texture (758e5f199a59e7bf, 512 x 256) with a
+// magenta PNG, comes back and makes a banshee: the game reads the swap's pieces (textureSwapReads) and the picture
+// texswap-on shows magenta lights. It leaves the swap in place and writes its id to texswap.id. texswapback runs after
+// the run script reloads the plugins: the swap went with the reload, and after 60 s away the next banshee's lights are
+// the game's own again (picture texswap-back). The pictures are read by hand.
+constexpr uint64_t kTailLights = 0x758e5f199a59e7bfull;
+const Vector3 kRoad = vec(-2328.3f, -5819.5f, 2.7f), kFar = vec(-5.4f, -938.1f, 193.5f);
+bool writePngSolid(const std::wstring& path, int w, int h, uint8_t r, uint8_t g, uint8_t b) {  // stored deflate
+    std::vector<uint8_t> raw;
+    for (int y = 0; y < h; y++) {
+        raw.push_back(0);
+        for (int x = 0; x < w; x++) raw.push_back(r), raw.push_back(g), raw.push_back(b);
+    }
+    std::vector<uint8_t> z{0x78, 0x01};
+    for (size_t at = 0; at < raw.size();) {
+        const size_t n = std::min<size_t>(65535, raw.size() - at);
+        z.push_back(at + n == raw.size() ? 1 : 0);
+        z.push_back(n & 255), z.push_back(n >> 8), z.push_back(~n & 255), z.push_back((~n >> 8) & 255);
+        z.insert(z.end(), raw.begin() + at, raw.begin() + at + n);
+        at += n;
+    }
+    uint32_t a = 1, b2 = 0;
+    for (uint8_t c : raw) a = (a + c) % 65521, b2 = (b2 + a) % 65521;
+    for (int s = 24; s >= 0; s -= 8) z.push_back(static_cast<uint8_t>(((b2 << 16) | a) >> s));
+    auto crc = [](const std::vector<uint8_t>& d) {
+        uint32_t c = 0xFFFFFFFF;
+        for (uint8_t x : d) {
+            c ^= x;
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
+        }
+        return ~c;
+    };
+    std::vector<uint8_t> png{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    auto chunk = [&](const char* type, const std::vector<uint8_t>& data) {
+        for (int s = 24; s >= 0; s -= 8) png.push_back(static_cast<uint8_t>(data.size() >> s));
+        std::vector<uint8_t> td(type, type + 4);
+        td.insert(td.end(), data.begin(), data.end());
+        png.insert(png.end(), td.begin(), td.end());
+        const uint32_t c = crc(td);
+        for (int s = 24; s >= 0; s -= 8) png.push_back(static_cast<uint8_t>(c >> s));
+    };
+    std::vector<uint8_t> ihdr;
+    for (int v : {w, h})
+        for (int s = 24; s >= 0; s -= 8) ihdr.push_back(static_cast<uint8_t>(v >> s));
+    ihdr.insert(ihdr.end(), {8, 2, 0, 0, 0});
+    chunk("IHDR", ihdr), chunk("IDAT", z), chunk("IEND", {});
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    const bool ok = fwrite(png.data(), 1, png.size(), f) == png.size();
+    fclose(f);
+    return ok;
+}
+// 60 s far away (the banshee's textures leave memory), then back at the road with a banshee in front, the player in it
+Vehicle texswapCar() {
+    TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
+    WAIT(1500);
+    ENTITY::SET_ENTITY_COORDS(me(), kFar, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(60000);
+    ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(8000);
+    const SpawnModel* car = findModel("banshee");
+    Vehicle v{};
+    if (car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid()) {
+        WAIT(3000);
+    }
+    return v;
+}
+void selftestTexSwap() {
+    char d[300];
+    check("W27: textureReplace and textureSwapReads are known", getHookFeature("textureReplace") != 0 && getHookFeature("textureSwapReads") != 0, "");
+    const std::wstring png = besideMe(L"texswap-magenta.png");
+    check("W27: a magenta PNG of the texture's size (512 x 256)", writePngSolid(png, 512, 256, 255, 0, 255), "");
+    TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
+    WAIT(1500);
+    ENTITY::SET_ENTITY_COORDS(me(), kFar, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(60000);  // away before the swap, so the texture is read again when we come back
+    const ULONGLONG t0 = GetTickCount64();
+    const int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", kTailLights, narrow(png).c_str());
+    snprintf(d, sizeof(d), "id %d, %llu ms (vicerpf texture encode)", id, GetTickCount64() - t0);
+    check("W27: textureReplace swaps the banshee's tail-light texture", id > 0 && textureSwapReads(id) == 0, d);
+    if (id <= 0) return;
+    if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d", id), fclose(f);
+    ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(8000);
+    const SpawnModel* car = findModel("banshee");
+    Vehicle v{};
+    const bool made = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid();
+    waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
+    snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
+    check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);
+    if (made) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);  // the camera behind the car: its tail lights
+    shot("texswap-on");
+}
+void selftestTexSwapBack() {
+    char d[200];
+    bool ok = false;
+    const int id = atoi(readFileText(besideMe(L"texswap.id"), &ok).c_str());
+    snprintf(d, sizeof(d), "id %d from texswap.id, textureSwapReads %d", id, ok ? textureSwapReads(id) : -2);
+    check("W27: the reload took the plugin's swap away", ok && id > 0 && textureSwapReads(id) == -1, d);
+    const Vehicle v = texswapCar();
+    check("W27: a banshee after 60 s away", v.valid(), "");
+    if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);
+    shot("texswap-back");
+}
+
+// ---- part "plates": W23, license plates. vehiclePlateSet gives a car made now its own text before the game draws the
+// plate (about a second after the car is made); vehiclePlateGet reads it, and the game's own plates (traffic) read like
+// "AH3  76Y". After the game has drawn the plate a second set is refused. The drawn plate itself is a picture, taken by
+// hand (docs/compat/larp-20261219-w23-plates.txt).
+bool plateLooksReal(const char* t) {  // 3 of A-Z 0-9, 2 spaces, 3 of A-Z 0-9
+    if (strlen(t) != 8 || t[3] != ' ' || t[4] != ' ') return false;
+    for (int i : {0, 1, 2, 5, 6, 7})
+        if (!((t[i] >= 'A' && t[i] <= 'Z') || (t[i] >= '0' && t[i] <= '9'))) return false;
+    return true;
+}
+void selftestPlates() {
+    char d[500], t[16] = {};
+    check("W23: the plate calls are known on this build", getHookFeature("vehiclePlateSet") != 0 && getHookFeature("vehiclePlateGet") != 0, "");
+    Vehicle ambient[64];
+    const int n = worldGetAll(VH_WORLD_VEHICLES, ambient, 64);
+    int real = 0, readable = 0;
+    char sample[16] = {};
+    for (int i = 0; i < n && i < 64; i++)
+        if (vehiclePlateGet(ambient[i], t, sizeof(t))) {
+            readable++;
+            if (plateLooksReal(t)) real++, memcpy(sample, t, sizeof(sample));
+        }
+    snprintf(d, sizeof(d), "%d vehicles in the world, %d plates read, %d of the game's own form, e.g. '%s'", n, readable, real, sample);
+    check("W23: vehiclePlateGet reads the game's own plates", n > 0 && readable > 0 && real > 0, d);
+    const SpawnModel* car = findModel("banshee");
+    if (!car) return check("W23: a car to spawn", false, "not in the model list");
+    Vehicle v{};
+    const bool made = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+    check("W23: a car is made", made, "");
+    if (!made) return;
+    const BOOL refusedEmpty = vehiclePlateSet(v, ""), refusedLong = vehiclePlateSet(v, "ABCDEFGHI"), refusedChar = vehiclePlateSet(v, "AB-12");
+    const BOOL set = vehiclePlateSet(v, "kt7  42z");
+    BOOL got = vehiclePlateGet(v, t, sizeof(t));
+    snprintf(d, sizeof(d), "empty %d, 9 characters %d, a '-' %d refused; set %d, read %d '%s'", refusedEmpty, refusedLong, refusedChar, set, got, t);
+    check("W23: text that isn't valid is refused, a valid text is taken (lower case made upper) and reads back",
+          !refusedEmpty && !refusedLong && !refusedChar && set && got && !strcmp(t, "KT7  42Z"), d);
+    WAIT(4000);  // the game makes and draws the plate in about a second
+    got = vehiclePlateGet(v, t, sizeof(t));
+    const BOOL second = vehiclePlateSet(v, "NEW  123");
+    char t2[16] = {};
+    vehiclePlateGet(v, t2, sizeof(t2));
+    snprintf(d, sizeof(d), "after 4 s the plate reads '%s'; a second set returned %d and it still reads '%s'", t, second, t2);
+    check("W23: the text is still there once the game has drawn the plate, and a second set is refused",
+          got && !strcmp(t, "KT7  42Z") && !second && !strcmp(t2, "KT7  42Z"), d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "updates": B34, the update check. With the answer off nothing goes online (no request, updatesCheck says FALSE).
+// With it on, a pass asks for ViceHook's latest release and for the plugin that names a repo in its manifest; with
+// ViceHookTest.asi loaded the answers are updates-fixture\OWNER-REPO.json beside ViceHook.dll (the part writes them), so the
+// run needs no network, and a self-test run never goes online even for a repo with no file. The pass lists a newer ViceHook
+// and a newer plugin with the release file and the full SHA-256; a plugin on its latest version isn't marked newer.
+bool writeText(const std::wstring& path, const std::string& text) {
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+    return true;
+}
+void selftestUpdates() {
+    char d[800];
+    wchar_t dll[MAX_PATH] = L"";
+    GetModuleFileNameW(GetModuleHandleW(L"ViceHook.dll"), dll, MAX_PATH);
+    std::wstring dir(dll);
+    dir.resize(dir.find_last_of(L'\\'));
+    wchar_t me[MAX_PATH] = L"";
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&selftestUpdates), &self);
+    GetModuleFileNameW(self, me, MAX_PATH);
+    std::wstring mine(me);
+    const std::wstring base = mine.substr(mine.find_last_of(L'\\') + 1, mine.size() - mine.find_last_of(L'\\') - 1 - 4);  // without .asi
+    const std::wstring manifest = dir + L"\\" + base + L".manifest.ini", fixtures = dir + L"\\updates-fixture";
+
+    // off: no request
+    updatesAnswer(FALSE);
+    int r0 = 0, r1 = 0;
+    updatesStatus(&r0);
+    const BOOL offStart = updatesCheck();
+    WAIT(1500);
+    updatesStatus(&r1);
+    snprintf(d, sizeof(d), "answer %d, updatesCheck %d, requests %d -> %d", updatesState(), offStart, r0, r1);
+    check("B34: with the check off nothing goes online (no request, updatesCheck says FALSE)", updatesState() == 0 && !offStart && r1 == r0, d);
+
+    // on, with the self-test's files
+    CreateDirectoryW(fixtures.c_str(), nullptr);
+    const std::string shaHv(64, 'a'), shaPl(64, 'b');
+    const bool wrote =
+        writeText(fixtures + L"\\0x000NULL-vicehook.json", std::string("{\"tag_name\":\"v9.9.9\",\"assets\":[{\"name\":\"ViceHook-9.9.9-windows-x64.zip\",\"digest\":\"sha256:") + shaHv +
+                                                              "\"},{\"name\":\"ViceHook-9.9.9-windows-x64.zip.sha256\"}]}") &&
+        writeText(fixtures + L"\\vhtest-plugin.json", std::string("{\"tag_name\":\"v1.2.0\",\"assets\":[{\"name\":\"VhTestPlugin-1.2.0.asi.sha256\"},{\"name\":\"VhTestPlugin-1.2.0.asi\",\"digest\":\"sha256:") + shaPl + "\"}]}") &&
+        writeText(manifest, "[plugin]\r\nversion = 1.0.0\r\ngithub = vhtest/plugin\r\nasset = VhTestPlugin-\r\n");
+    check("B34: the part's fixture files are written", wrote, "");
+    if (!wrote) return;
+    updatesAnswer(TRUE);
+    int q0 = 0;
+    updatesStatus(&q0);
+    const BOOL started = updatesCheck();
+    int status = 0;
+    for (int i = 0; i < 100 && status != 2; i++) {
+        WAIT(100);
+        status = updatesStatus(nullptr);
+    }
+    int q1 = 0;
+    updatesStatus(&q1);
+    VhUpdate list[16] = {};
+    const int n = updatesList(list, 16);
+    const VhUpdate* hv = nullptr;
+    const VhUpdate* pl = nullptr;
+    for (int i = 0; i < n && i < 16; i++) {
+        if (!strcmp(list[i].name, "ViceHook")) hv = &list[i];
+        if (strstr(list[i].file, "VhTestPlugin-1.2.0.asi") && !strstr(list[i].file, ".sha256")) pl = &list[i];
+    }
+    snprintf(d, sizeof(d), "started %d, status %d, %d entries, requests %d -> %d; ViceHook %s newer %d file %s; plugin %s newer %d file %s sha %.8s...", started, status, n, q0, q1,
+             hv ? hv->latest : "-", hv ? hv->newer : -1, hv ? hv->file : "-", pl ? pl->latest : "-", pl ? pl->newer : -1, pl ? pl->file : "-", pl ? pl->sha256 : "-");
+    check("B34: with the check on, a pass lists the newer ViceHook and the newer plugin with the release file and the full SHA-256",
+          started && status == 2 && hv && hv->newer && hv->answered && !strcmp(hv->latest, "v9.9.9") && !strcmp(hv->file, "ViceHook-9.9.9-windows-x64.zip") && shaHv == hv->sha256 && pl &&
+              pl->newer && !strcmp(pl->latest, "v1.2.0") && shaPl == pl->sha256 && q1 - q0 == n && strlen(hv->url) > 20, d);
+
+    // clean up: the files, and the answer back to off
+    DeleteFileW(manifest.c_str());
+    DeleteFileW((fixtures + L"\\0x000NULL-vicehook.json").c_str());
+    DeleteFileW((fixtures + L"\\vhtest-plugin.json").c_str());
+    RemoveDirectoryW(fixtures.c_str());
+    updatesAnswer(FALSE);
+}
+
+// ---- part "vehmods": W24, vehicle parts. A banshee: vehicleModFits says a roof siren (a part only four other models name)
+// doesn't fit it, says every part the car came with does, and vehiclePartValue gives its rim, wheel size and width steps as
+// numbers; then addVehiclePart puts the siren on, getVehicleParts lists it, and removeVehiclePart takes it off. The fit and the
+// values come from vicerpf's catalogues (vicerpf 0.7.0 or newer, made the first time they are asked for).
+bool hasPart(const uint32_t* p, int n, uint32_t id) { return std::find(p, p + std::max(n, 0), id) != p + std::max(n, 0); }
+void selftestVehMods() {
+    constexpr uint32_t kRoofSiren = 0x5D95D924u;
+    char d[900];
+    const SpawnModel* car = findModel("banshee");
+    if (!car) return check("W24: a car to spawn", false, "not in the model list");
+    Vehicle v{};
+    const bool made = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+    check("W24: a car is made", made, "");
+    if (!made) return;
+    WAIT(2000);  // its parts are on
+    int fit = -1;
+    for (ULONGLONG end = GetTickCount64() + 180000; GetTickCount64() < end && (fit = vehicleModFits(v, kRoofSiren)) == -1; WAIT(200)) {}
+    uint32_t parts[512];
+    const int n = getVehicleParts(v, parts, 512);
+    int own1 = 0, own0 = 0, ownUnknown = 0;
+    std::string misfit;
+    for (int i = 0; i < n; i++) {
+        const int f = vehicleModFits(v, parts[i]);
+        (f == 1 ? own1 : f == 0 ? own0 : ownUnknown)++;
+        if (f != 1 && misfit.size() < 120) {
+            char b[16];
+            snprintf(b, sizeof(b), " %08X", parts[i]);
+            misfit += b;
+        }
+    }
+    snprintf(d, sizeof(d), "roof siren %08X: fits %d; the car's own %d parts: %d fit, %d don't, %d can't tell; not fitting:%s", kRoofSiren, fit, n, own1, own0, ownUnknown, misfit.c_str());
+    // most of the car's parts are in its own list; some it wears are parts dozens of other models name and its own list doesn't (a
+    // 0 means "not in this model's list", and addVehiclePart takes them anyway)
+    check("W24: vehicleModFits says a roof siren doesn't fit a banshee, and that most of the parts it came with do", fit == 0 && n > 20 && own1 * 10 >= n * 7 && ownUnknown == 0, d);
+    // the game's data: rim step 3459b82d is 0.7, wheel size step d360c53d 1.2, width step cca266ec 1.0; a siren is no step
+    float rim = -9, size = -9, width = -9, none = -9;
+    const BOOL gotRim = vehiclePartValue(0x3459B82Du, VH_PART_RIM_SIZE, &rim), gotSize = vehiclePartValue(0xD360C53Du, VH_PART_WHEEL_SIZE, &size),
+               gotWidth = vehiclePartValue(0xCCA266ECu, VH_PART_WHEEL_WIDTH, &width), noValue = vehiclePartValue(kRoofSiren, VH_PART_RIM_SIZE, &none);
+    int ownRims = 0;
+    std::string rimList;
+    for (int i = 0; i < n; i++) {
+        float x;
+        if (vehiclePartValue(parts[i], VH_PART_RIM_SIZE, &x)) {
+            ownRims++;
+            char b[32];
+            snprintf(b, sizeof(b), " %08X=%.2f", parts[i], x);
+            rimList += b;
+        }
+    }
+    snprintf(d, sizeof(d), "rim step 3459b82d %d %.3f, wheel size step d360c53d %d %.3f, width step cca266ec %d %.3f; the siren has a rim value: %d; the car's own rim-field parts: %d%s",
+             gotRim, rim, gotSize, size, gotWidth, width, noValue, ownRims, rimList.c_str());
+    check("W24: vehiclePartValue gives wheel steps as the game's numbers, none for a part that isn't a step, and the car's own steps are there",
+          gotRim && std::fabs(rim - 0.7f) < 0.001f && gotSize && std::fabs(size - 1.2f) < 0.001f && gotWidth && std::fabs(width - 1.0f) < 0.001f && !noValue && ownRims >= 1, d);
+    const BOOL added = addVehiclePart(v, kRoofSiren);
+    WAIT(700);
+    uint32_t after[512];
+    const int na = getVehicleParts(v, after, 512);
+    const bool listed = hasPart(after, na, kRoofSiren);
+    const BOOL removed = removeVehiclePart(v, kRoofSiren);
+    WAIT(700);
+    uint32_t gone[512];
+    const int ng = getVehicleParts(v, gone, 512);
+    snprintf(d, sizeof(d), "added %d, listed %d (%d parts); removed %d, then listed %d (%d parts)", added, listed, na, removed, hasPart(gone, ng, kRoofSiren), ng);
+    check("W24: a siren part added with the game's add routine is listed, and removeVehiclePart takes it off",
+          added && listed && removed && !hasPart(gone, ng, kRoofSiren), d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "updatesreal": B34, the one real request. Run with ViceHook.ini [updates] fixtures=0, so that no fixture file is read and ViceHook asks
+// GitHub itself: GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest, twice (once as ViceHook's own check, once for the
+// part's own manifest naming that same repo at version 0.0.1). Needs the owner's OK before it runs (it goes online).
+void selftestUpdatesReal() {
+    char d[900];
+    wchar_t dll[MAX_PATH] = L"";
+    GetModuleFileNameW(GetModuleHandleW(L"ViceHook.dll"), dll, MAX_PATH);
+    std::wstring dir(dll);
+    dir.resize(dir.find_last_of(L'\\'));
+    wchar_t me[MAX_PATH] = L"";
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&selftestUpdatesReal), &self);
+    GetModuleFileNameW(self, me, MAX_PATH);
+    std::wstring mine(me);
+    const std::wstring base = mine.substr(mine.find_last_of(L'\\') + 1, mine.size() - mine.find_last_of(L'\\') - 1 - 4);
+    const std::wstring manifest = dir + L"\\" + base + L".manifest.ini";
+    const bool wrote = writeText(manifest, "[plugin]\r\nversion = 0.0.1\r\ngithub = 0x000NULL/vicehook\r\nasset = ViceHook-\r\n");
+    check("B34: the part's manifest is written", wrote, "");
+    if (!wrote) return;
+    updatesAnswer(TRUE);
+    int q0 = 0;
+    updatesStatus(&q0);
+    const BOOL started = updatesCheck();
+    int status = 0;
+    for (int i = 0; i < 300 && status != 2; i++) {  // 30 s: two requests with 5 s timeouts
+        WAIT(100);
+        status = updatesStatus(nullptr);
+    }
+    int q1 = 0;
+    updatesStatus(&q1);
+    VhUpdate list[16] = {};
+    const int n = updatesList(list, 16);
+    const VhUpdate* hv = nullptr;
+    const VhUpdate* pl = nullptr;
+    for (int i = 0; i < n && i < 16; i++) (!strcmp(list[i].name, "ViceHook") ? hv : pl) = &list[i];
+    auto hex64 = [](const char* s) {
+        if (strlen(s) != 64) return false;
+        for (const char* c = s; *c; c++)
+            if (!isxdigit(static_cast<unsigned char>(*c))) return false;
+        return true;
+    };
+    snprintf(d, sizeof(d), "started %d, status %d, %d entries, requests %d -> %d; ViceHook answered %d latest %s file %s sha %.12s... newer %d; plugin answered %d latest %s file %s newer %d",
+             started, status, n, q0, q1, hv ? hv->answered : -1, hv ? hv->latest : "-", hv ? hv->file : "-", hv ? hv->sha256 : "-", hv ? hv->newer : -1,
+             pl ? pl->answered : -1, pl ? pl->latest : "-", pl ? pl->file : "-", pl ? pl->newer : -1);
+    check("B34: asking GitHub for real lists the real latest release for ViceHook and for a plugin whose manifest names the repo, with the release file and its SHA-256",
+          started && status == 2 && q1 - q0 == 2 && hv && hv->answered && strlen(hv->latest) > 1 && !strncmp(hv->file, "ViceHook-", 9) && hex64(hv->sha256) && pl && pl->answered &&
+              pl->newer && !strcmp(pl->latest, hv->latest) && !strncmp(pl->file, "ViceHook-", 9) && hex64(pl->sha256) && strstr(hv->url, "github.com/0x000NULL/vicehook"), d);
+    DeleteFileW(manifest.c_str());
+    updatesAnswer(FALSE);
+}
+
+// ---- part "scriptcounts": B27 reworked, what a script owns against the game's limit. scriptSpawnCount reads how many vehicles and
+// peds this script owns (mission entities it made) and the limit (98 cars, 120 peds); three of each make the count three more, letting one go
+// makes it one less, scriptSpawnCounts lists this script among those that own something; then cars are made until the game's limit and
+// the spawn refuses at once (not after 300 frames) with the count at 98 of 98; everything is deleted after and the count is back.
+void selftestScriptCounts() {
+    char d[900];
+    const SpawnModel *car = findModel("banshee"), *ped = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    if (!car || !ped) return check("B27: a car and a ped to spawn", false, "not in the model list");
+    std::string trail;  // is the player's ped a mission entity of this thread, at each step
+    auto playerOwn = [&](const char* step) {
+        const Ped pl = PLAYER::PLAYER_PED_ID();
+        nativeInit(0xB24B442EEC7E6F09ull), nativePush64(pl.a), nativePush64(pl.b);
+        const int mission = static_cast<int>(nativeCall()[0] & 0xFF);
+        nativeInit(0x5B4D4934A2E49B9Eull), nativePush64(pl.a), nativePush64(pl.b);
+        char one[80];
+        snprintf(one, sizeof(one), "%s mission %d thread %llu; ", step, mission, static_cast<unsigned long long>(nativeCall()[0]));
+        trail += one;
+    };
+    std::string ownedTrail;
+    // every ped this thread owns now: pool index (from the handle), model, whether the player's, at each step
+    auto ownedPeds = [&](const char* step) {
+        const uint32_t myThread = vh::invoke<uint32_t>(0x9410969FAAADA3CBull);
+        const Ped pl = PLAYER::PLAYER_PED_ID();
+        std::vector<Entity> ps(700);
+        const int np = worldGetAll(VH_WORLD_PEDS, ps.data(), 700);
+        std::string one = std::string(step) + ":";
+        for (int i = 0; i < np && i < 700; i++) {
+            nativeInit(0xB24B442EEC7E6F09ull), nativePush64(ps[i].a), nativePush64(ps[i].b);
+            if (!(nativeCall()[0] & 0xFF)) continue;
+            nativeInit(0x5B4D4934A2E49B9Eull), nativePush64(ps[i].a), nativePush64(ps[i].b);
+            if (static_cast<uint32_t>(nativeCall()[0]) != myThread) continue;
+            char b[80];
+            snprintf(b, sizeof(b), " [%llx model %08X%s]", static_cast<unsigned long long>(ps[i].b), static_cast<unsigned>(ENTITY::GET_ENTITY_MODEL(ps[i])),
+                     ps[i].a == pl.a && ps[i].b == pl.b ? " PLAYER" : "");
+            one += b;
+        }
+        ownedTrail += one + "; ";
+    };
+    playerOwn("start");
+    ownedPeds("start");
+    int c0 = -1, l0 = -1, p0 = -1, pl0 = -1;
+    const BOOL okV = scriptSpawnCount(VH_WORLD_VEHICLES, &c0, &l0), okP = scriptSpawnCount(VH_WORLD_PEDS, &p0, &pl0);
+    int objCount = -1, objLimit = -1;
+    const BOOL okO = scriptSpawnCount(VH_WORLD_OBJECTS, &objCount, &objLimit);
+    snprintf(d, sizeof(d), "vehicles %d (limit %d), peds %d (limit %d), objects %d (limit %d)", c0, l0, p0, pl0, objCount, objLimit);
+    check("B27: scriptSpawnCount reads what this script owns and the limits (98 cars, 120 peds, none seen for objects)",
+          okV && okP && okO && l0 == 98 && pl0 == 120 && objLimit == 0 && c0 >= 0 && p0 >= 0, d);
+    std::vector<Vehicle> cars;
+    std::vector<Ped> peds;
+    for (int i = 0; i < 3; i++) {
+        Vehicle v{};
+        if (spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 3.f, 12, 0)), 0.f, &v) && v.valid()) cars.push_back(v);
+        Ped p{};
+        if (spawnPed(ped->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 3.f, 7, 0)), 0.f, &p) && p.valid()) peds.push_back(p);
+    }
+    WAIT(500);
+    playerOwn("after 3 spawns");
+    ownedPeds("after 3 spawns");
+    int c1 = 0, p1 = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &c1, nullptr);
+    scriptSpawnCount(VH_WORLD_PEDS, &p1, nullptr);
+    snprintf(d, sizeof(d), "3 cars and 3 peds made (%zu, %zu): vehicles %d -> %d, peds %d -> %d", cars.size(), peds.size(), c0, c1, p0, p1);
+    check("B27: three spawns make the script's count three more", cars.size() == 3 && peds.size() == 3 && c1 == c0 + 3 && p1 == p0 + 3, d);
+    if (cars.size() < 3 || peds.size() < 3) return;
+    ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&cars[0]));
+    ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&peds[0]));
+    WAIT(500);
+    playerOwn("after a release");
+    ownedPeds("after a release");
+    int c2 = 0, p2 = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &c2, nullptr);
+    scriptSpawnCount(VH_WORLD_PEDS, &p2, nullptr);
+    VhScriptSpawns list[64] = {};
+    const int n = scriptSpawnCounts(list, 64);
+    const uint32_t myHash = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull), myThread = vh::invoke<uint32_t>(0x9410969FAAADA3CBull);
+    const VhScriptSpawns* mine = nullptr;
+    for (int i = 0; i < n && i < 64; i++)
+        if (list[i].thread == myThread) mine = &list[i];
+    snprintf(d, sizeof(d), "after letting one car and one ped go: vehicles %d, peds %d; %d script threads own something, this one (thread %u, script %08X, listed as %08X): %d cars, %d peds", c2, p2, n,
+             myThread, myHash, mine ? mine->script : 0, mine ? mine->vehicles : -1, mine ? mine->peds : -1);
+    check("B27: letting one go makes the count one less, and scriptSpawnCounts lists this script",
+          c2 == c1 - 1 && p2 == p1 - 1 && n >= 1 && mine && mine->script == myHash && mine->vehicles == c2 && mine->peds == p2, d);
+    // up to the limit
+    int made = 0;
+    ULONGLONG slowest = 0;
+    bool refusedFast = false;
+    std::vector<Vehicle> all = cars;
+    for (int i = 0; i < 130; i++) {
+        Vehicle v{};
+        const ULONGLONG t0 = GetTickCount64();
+        const BOOL ok = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-30.f + (i % 20) * 3.f, 20.f + (i / 20) * 6.f, 0)), 0.f, &v);
+        const ULONGLONG took = GetTickCount64() - t0;
+        if (!ok) {
+            refusedFast = took < 1500;
+            slowest = std::max(slowest, took);
+            break;
+        }
+        made++;
+        all.push_back(v);
+    }
+    playerOwn("after the limit loop");
+    ownedPeds("after the limit loop");
+    int cl = 0, lim = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &cl, &lim);
+    snprintf(d, sizeof(d), "made %d more cars until a spawn failed; count %d of %d; the failing call took %llu ms", made, cl, lim, static_cast<unsigned long long>(slowest));
+    check("B27: at the limit the count reads 98 of 98 and the next spawn is refused at once", cl == 98 && lim == 98 && refusedFast, d);
+    for (Vehicle& v : all) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    for (Ped& p : peds) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+    WAIT(1500);
+    playerOwn("after the deletes");
+    ownedPeds("after the deletes");
+    stInfo("B27: the player ped's ownership", trail.c_str());
+    stInfo("B27: the peds this thread owns at each step", ownedTrail.c_str());
+    int cf = 0, pf = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &cf, nullptr);
+    scriptSpawnCount(VH_WORLD_PEDS, &pf, nullptr);
+    snprintf(d, sizeof(d), "after deleting them all: vehicles %d (was %d), peds %d (was %d)", cf, c0, pf, p0);
+    // A resident ped (pool index 7, the model key ending 3F959856) joins this thread's count while the limit loop runs and stays; it is
+    // no spawn of this part, so the check below counts only the peds this part made (found by handle) and says what else is counted
+    int ours = 0, others = 0;
+    {
+        const uint32_t myThread = vh::invoke<uint32_t>(0x9410969FAAADA3CBull);
+        std::vector<Entity> ps(700);
+        const int np = worldGetAll(VH_WORLD_PEDS, ps.data(), 700);
+        for (int i = 0; i < np && i < 700; i++) {
+            nativeInit(0xB24B442EEC7E6F09ull), nativePush64(ps[i].a), nativePush64(ps[i].b);
+            if (!(nativeCall()[0] & 0xFF)) continue;
+            nativeInit(0x5B4D4934A2E49B9Eull), nativePush64(ps[i].a), nativePush64(ps[i].b);
+            if (static_cast<uint32_t>(nativeCall()[0]) != myThread) continue;
+            bool mine = false;
+            for (const Ped& q : peds)
+                if (q.a == ps[i].a && q.b == ps[i].b) mine = true;
+            (mine ? ours : others)++;
+        }
+    }
+    snprintf(d + strlen(d), sizeof(d) - strlen(d), "; of the %d peds the thread owns, %d are this part's and %d are others (not made here)", pf, ours, others);
+    check("B27: the count is back after the deletes (the peds this part made are off it)", cf <= c0 && ours == 0 && pf - others <= p0, d);
+}
+
+// ---- part "phonescreen": B14, a screen of the plugin's own on the in-game phone. phoneScreenOpen sees the phone open; a
+// recorded layer (a blue banner with text, a half-clear white box, an opaque red bar) is drawn on the phone's own screen
+// by phoneScreenShow, and a picture of the game's frame shows it (the colours the game's lighting gives them are in the
+// spec); phoneScreenShow(0) gives the game's screen back, a second picture of the same view shows that.
+void selftestPhoneScreen() {
+    char d[300];
+    const BOOL nothing = phoneScreenShow(999), back = phoneScreenShow(0);
+    snprintf(d, sizeof(d), "layer 999: %d, layer 0: %d", nothing, back);
+    check("B14: phoneScreenShow is FALSE for a layer that isn't there and TRUE for 0 (the game's own screen)", !nothing && back, d);
+    pipeAsk("phonescreen-pad", "pad CONNECT");  // as tools/live.py does: the phone key needs a pad
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    check("B14: phoneScreenOpen sees the phone once it is open", open, open ? "open" : "not seen open in 6 tries");
+    if (!open) return;
+    const int layer = layerBegin(0);
+    drawRect(0.f, 0.f, 1.f, 0.16f, 0x2040C0FF);  // an opaque blue banner (RRGGBBAA)
+    drawText("ViceHook layer", 0.06f, 0.04f, 0.035f, 0xFFFFFFFF, 0);
+    drawRect(0.2f, 0.3f, 0.6f, 0.2f, 0xFFFFFF80);  // half-clear white: the game's screen shows through
+    drawRect(0.1f, 0.6f, 0.8f, 0.1f, 0xE02020FF);  // an opaque red bar
+    layerEnd();
+    const BOOL shown = phoneScreenShow(layer);
+    WAIT(2500);
+    shot("phone-screen-on", "frame");
+    snprintf(d, sizeof(d), "layer %d, phoneScreenShow %d", layer, shown);
+    check("B14: phoneScreenShow takes a recorded layer for the phone's screen", layer > 0 && shown, d);
+    phoneScreenShow(0);
+    WAIT(2500);
+    shot("phone-screen-off", "frame");
+    // The phone can be inside an app (a message thread), where cancel only goes back one screen: cancel on each pad, a few times.
+    bool closed = false;
+    int cancels = 0;
+    for (; cancels < 6 && !closed; cancels++) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+    }
+    snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
+    check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
+    layerFree(layer);
+}
+
+// ---- part "phoneread": B14, reading the phone's home screen. phoneHomeApps (called before the phone opens, which starts the
+// looking) lists the game's tiles, phoneFocusedApp follows the focus as the controls move it, and the event phone_select says
+// which tile had focus when one was chosen. The tile chosen is Settings, which only opens the phone's own settings app.
+std::atomic<uint32_t> g_readSelFocused{0}, g_readSelItem{0};
+std::atomic<int> g_readSelN{0};
+void selftestPhoneRead() {
+    char d[400];
+    constexpr uint32_t kSettings = 0xA4FEB6F7;  // joaat("settings")
+    const int first = phoneHomeApps(nullptr, 0);   // starts the looking
+    snprintf(d, sizeof(d), "the first call said %d (0 = nothing seen yet, -1 = not known here)", first);
+    check("B14: phoneHomeApps starts the looking and has nothing to say before the phone opens", first == 0, d);
+    if (first < 0) return;
+    eventSubscribe(g_module, "phone_select", [](const char*, const char* json, void*) {
+        const std::string s = json ? json : "";
+        auto num = [&](const char* key) { const size_t k = s.find(key); return k == std::string::npos ? 0u : static_cast<uint32_t>(strtoul(s.c_str() + k + strlen(key), nullptr, 10)); };
+        g_readSelFocused = num("\"focused\":"), g_readSelItem = num("\"item\":"), g_readSelN++;
+    }, nullptr);
+    pipeAsk("phoneread-pad", "pad CONNECT");
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    WAIT(1500);  // the home list is built as the phone opens
+    uint32_t ids[64] = {};
+    const int n = phoneHomeApps(ids, 64);
+    std::string list;
+    bool hasSettings = false;
+    for (int i = 0; i < n && i < 64; i++) {
+        char b[16];
+        snprintf(b, sizeof(b), "%s%08X", i ? "," : "", ids[i]);
+        list += b;
+        hasSettings |= ids[i] == kSettings;
+    }
+    snprintf(d, sizeof(d), "open %d, %d tiles: %s", open, n, list.c_str());
+    check("B14: phoneHomeApps lists the game's tiles once the phone is open, Settings among them", open && n >= 5 && n <= 64 && hasSettings, d);
+    // the focus follows the controls: move right until Settings has it
+    auto press = [](const char* control) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        WAIT(400);
+    };
+    std::string path;
+    // The phone opens in the screen it was left in (a message thread), so step back one screen at a time until a move gives a home tile focus.
+    for (int step = 0; step < 6 && phoneFocusedApp() == 0; step++) {
+        press("INPUT_GAME_MENU_LEFT");
+        char b[40];
+        snprintf(b, sizeof(b), " L>%08X", phoneFocusedApp());
+        path += b;
+        if (phoneFocusedApp() == 0) {
+            press("INPUT_GAME_MENU_CANCEL");
+            path += " B";
+        }
+    }
+    for (int m = 0; m < 16 && phoneFocusedApp() != kSettings; m++) {
+        press("INPUT_GAME_MENU_RIGHT");
+        char b[24];
+        snprintf(b, sizeof(b), " %08X", phoneFocusedApp());
+        path += b;
+    }
+    const uint32_t focus = phoneFocusedApp();
+    bool inList = false;
+    for (int i = 0; i < n && i < 64; i++) inList |= ids[i] == focus;
+    snprintf(d, sizeof(d), "focus %08X (in the list: %d) after:%s", focus, inList, path.c_str());
+    check("B14: phoneFocusedApp follows the focus and it is one of the listed tiles", focus == kSettings && inList, d);
+    g_readSelN = 0;
+    press("INPUT_GAME_MENU_ACCEPT");
+    for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 4000 && g_readSelN == 0;) WAIT(100);
+    snprintf(d, sizeof(d), "%d phone_select events: focused %08X, item %08X", g_readSelN.load(), g_readSelFocused.load(), g_readSelItem.load());
+    check("B14: choosing a tile emits phone_select with the tile that had focus", g_readSelN >= 1 && g_readSelFocused == kSettings, d);
+    bool closed = false;
+    int cancels = 0;
+    for (; cancels < 8 && !closed; cancels++) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+    }
+    snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
+    check("B14: the phone closes again after the select", closed, d);
+}
+
+// ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,
+// this plugin among the plugins), mods.txt (the mods folder, ViceHook.dll with a file version), ViceHook.log, the crash
+// report, a settings file, and another log of the mods folder in which the user's profile folder is written as
+// %USERPROFILE%. The crash report and the log are made here for the check, and taken away after.
+std::wstring widen(const char* utf8) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+    std::wstring w(n > 0 ? static_cast<size_t>(n) - 1 : 0, L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w.data(), n);
+    return w;
+}
+std::string readWholeFile(const std::wstring& path, bool* ok) {  // no size limit (a zip can pass readFileText's 1 MB)
+    std::string text;
+    *ok = false;
+    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char b[65536];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, n);
+        fclose(f);
+        *ok = true;
+    }
+    return text;
+}
+std::string zipEntry(const std::string& z, const char* name, bool* found) {  // a stored entry of a zip, by name
+    *found = false;
+    if (z.size() < 22) return "";
+    size_t eocd = z.rfind("PK\x05\x06");
+    if (eocd == std::string::npos) return "";
+    const auto u16 = [&](size_t at) { return static_cast<unsigned>(static_cast<unsigned char>(z[at]) | static_cast<unsigned char>(z[at + 1]) << 8); };
+    const auto u32 = [&](size_t at) { return u16(at) | u16(at + 2) << 16; };
+    size_t at = u32(eocd + 16);
+    for (unsigned i = 0, n = u16(eocd + 10); i < n && at + 46 <= z.size(); i++) {
+        const unsigned method = u16(at + 10), size = u32(at + 24), nameLen = u16(at + 28), extra = u16(at + 30), comment = u16(at + 32), local = u32(at + 42);
+        if (z.compare(at + 46, nameLen, name) == 0 && nameLen == strlen(name) && method == 0 && local + 30 <= z.size()) {
+            const size_t data = local + 30 + u16(local + 26) + u16(local + 28);
+            if (data + size > z.size()) return "";
+            *found = true;
+            return z.substr(data, size);
+        }
+        at += 46 + nameLen + extra + comment;
+    }
+    return "";
+}
+void selftestBundle() {
+    char d[900];
+    if (lacks("supportBundle")) return check("B35: this ViceHook has supportBundle", false, "an older ViceHook.dll");
+    const std::wstring crash = besideMe(L"ViceHook-crash.txt"), noted = besideMe(L"ViceBundleTest.log");
+    const bool hadCrash = GetFileAttributesW(crash.c_str()) != INVALID_FILE_ATTRIBUTES;
+    wchar_t prof[MAX_PATH] = L"";
+    GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH);
+    if (!hadCrash) {
+        const std::string body = "bundle test crash report\n";
+        HANDLE f = CreateFileW(crash.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD w = 0;
+        if (f != INVALID_HANDLE_VALUE) WriteFile(f, body.data(), static_cast<DWORD>(body.size()), &w, nullptr), CloseHandle(f);
+    }
+    {
+        const std::string body = "a path of the user: " + narrow(prof) + "\\Documents\\x.txt\n";
+        HANDLE f = CreateFileW(noted.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD w = 0;
+        if (f != INVALID_HANDLE_VALUE) WriteFile(f, body.data(), static_cast<DWORD>(body.size()), &w, nullptr), CloseHandle(f);
+    }
+    char path[MAX_PATH * 3] = "";
+    const BOOL made = supportBundle(path, sizeof(path));
+    bool ok = false;
+    const std::string zip = made ? readWholeFile(widen(path), &ok) : "";
+    bool fInfo = false, fMods = false, fLog = false, fIni = false, fCrash = false, fNote = false;
+    const std::string info = zipEntry(zip, "info.txt", &fInfo), mods = zipEntry(zip, "mods.txt", &fMods);
+    zipEntry(zip, "ViceHook.log", &fLog), zipEntry(zip, "ViceHook.ini", &fIni);
+    const std::string crashText = zipEntry(zip, "ViceHook-crash.txt", &fCrash), note = zipEntry(zip, "ViceBundleTest.log", &fNote);
+    DeleteFileW(noted.c_str());
+    if (!hadCrash) DeleteFileW(crash.c_str());
+    const bool infoOk = info.find("ViceHook: ") != std::string::npos && info.find("game: ") != std::string::npos && info.find("layer: ") != std::string::npos &&
+                        info.find("runner: ") != std::string::npos && info.find("ViceHookTest.asi") != std::string::npos;
+    const bool modsOk = mods.find("ViceHook.dll") != std::string::npos && mods.find("version ") != std::string::npos;
+    const bool redacted = note.find("%USERPROFILE%\\Documents\\x.txt") != std::string::npos && (prof[0] == 0 || note.find(narrow(prof)) == std::string::npos);
+    snprintf(d, sizeof(d), "made %d at %s, %zu bytes; info.txt %d (ok %d), mods.txt %d (ok %d), ViceHook.log %d, ViceHook.ini %d, crash report %d (%zu bytes), "
+             "a log with the profile folder %d (written as %%USERPROFILE%% %d)", made, path, zip.size(), fInfo, infoOk, fMods, modsOk, fLog, fIni, fCrash,
+             crashText.size(), fNote, redacted);
+    check("B35: supportBundle writes one zip with the info, the mods folder, the log, the settings, the crash report and a redacted log",
+          made && ok && fInfo && infoOk && fMods && modsOk && fLog && fCrash && !crashText.empty() && fNote && redacted, d);
+    if (made) DeleteFileW(widen(path).c_str());
+    // the console's `bundle`, through the pipe (selftest: pipeask), makes one too, and says where
+    logLine("selftest: pipeask bundle-1 bundle");
+    const std::wstring shots = besideMe(L"shots\\");
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((shots + L"bundle-1.done").c_str()) != 0;
+    bool readOk = false;
+    std::string reply = answered ? readFileText(shots + L"bundle-1.txt", &readOk) : "";
+    std::string where;
+    if (const size_t s = reply.find("support bundle: "); s != std::string::npos) {
+        const size_t e = reply.find('"', s);
+        where = reply.substr(s + 16, e == std::string::npos ? std::string::npos : e - s - 16);
+        for (size_t i = 0; (i = where.find("\\\\", i)) != std::string::npos; i++) where.erase(i, 1);  // JSON's doubled backslashes
+    }
+    const bool there = !where.empty() && GetFileAttributesW(widen(where.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES;
+    bool fInfo2 = false;
+    if (there) {
+        bool ok2 = false;
+        zipEntry(readWholeFile(widen(where.c_str()), &ok2), "info.txt", &fInfo2);
+        DeleteFileW(widen(where.c_str()).c_str());
+    }
+    snprintf(d, sizeof(d), "the console's bundle answered %d: %s; the zip is there %d with an info.txt %d", answered, reply.substr(0, 300).c_str(), there, fInfo2);
+    check("B35: the console's bundle line makes the zip and says where it is", answered && there && fInfo2, d);
+}
+
 void scriptMain() {
     if (GetFileAttributesW(besideMe(kWordFile).c_str()) != INVALID_FILE_ATTRIBUTES) selftest();
     for (;;) WAIT(1000);
@@ -2587,6 +3928,215 @@ void selftestSprite() {
     phoneAppRemove(tile);
 }
 
+// ---- part "thumbs": W19, catalogue thumbnails. thumbGet for a vehicle (the banshee) and a weapon (the Kozlov Hind, the
+// W18 sample's first) at 256 px: -2 at first, then a texture (try 1: 0 is a texture id, so -2 means not yet) once vicerpf has written the model and ViceHook has drawn it;
+// both drawn side by side on the overlay for the picture; a kind it doesn't take is refused. Needs a vicerpf with
+// `catalog glb` ([vicerpf] exe= in ViceHook.ini).
+void selftestThumbs() {
+    char d[600];
+    const struct { const char* kind; const char* key; } want[2] = {{"vehicle", "4892be1f9e76de37"}, {"weapon", "01b42dd9"}};
+    int tex[2] = {}, first[2] = {};
+    ULONGLONG took[2] = {};
+    for (int i = 0; i < 2; i++) {
+        const ULONGLONG t0 = GetTickCount64();
+        first[i] = thumbGet(want[i].kind, want[i].key, 256);
+        while ((tex[i] = thumbGet(want[i].kind, want[i].key, 256)) == -2 && GetTickCount64() - t0 < 60000) WAIT(100);
+        took[i] = GetTickCount64() - t0;
+    }
+    char why[300] = "";
+    thumbGetError(why, sizeof(why));
+    snprintf(d, sizeof(d), "vehicle %s: first %d, then texture %d in %llu ms; weapon %s: first %d, then texture %d in %llu ms; a ped refused %d; last error '%s'",
+             want[0].key, first[0], tex[0], took[0], want[1].key, first[1], tex[1], took[1], thumbGet("ped", "01b42dd9", 256) == -1, why);
+    check("W19: thumbGet makes a vehicle's and a weapon's picture from the game's files (-2 first, then a texture)",
+          first[0] == -2 && first[1] == -2 && tex[0] >= 0 && tex[1] >= 0 && tex[0] != tex[1], d);
+    auto draw = [&]() {
+        drawImage(tex[0], 0.10f, 0.20f, 0.20f, 0.f, 1.f);
+        drawImage(tex[1], 0.40f, 0.20f, 0.20f, 0.f, 1.f);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("thumbs-drawn", "overlay", draw);
+}
+
+// ---- part "dressed": W20, a ped's look saved and given back, and the peds the game dresses itself. pedsDressed is
+// started, then two peds are spawned (the game dresses each as it makes it): both show up in pedsDressed within 3 s
+// and ped_dressed is raised. Ped A's look is saved, ped B's put on it and A's own put back: outfitApply's own changes
+// aren't in pedsDressed, and an outfit saved again holds the same pieces as the first (the outfit store's record,
+// read here as research w20dbg-24dae8d did: game+0x78A34D8 + index*0x80, {key, value} entries at +0x50).
+namespace {
+int g_dressedEvents;
+Entity g_dressedSeen[512];
+int g_dressedCount;
+bool inList(const Entity* v, int n, Entity e) {
+    for (int i = 0; i < n; i++)
+        if (v[i] == e) return true;
+    return false;
+}
+std::vector<std::pair<uint32_t, uint32_t>> outfitEntries(uint32_t handle) {
+    std::vector<std::pair<uint32_t, uint32_t>> out;
+    const uintptr_t rec = (uintptr_t)getGameBase() + 0x78A34D8 + (handle & 0xFFFF) * 0x80;
+    uint16_t gen = 0;
+    uint32_t n = 0;
+    uintptr_t arr = 0;
+    SIZE_T got = 0;
+    const HANDLE me = GetCurrentProcess();
+    if (!ReadProcessMemory(me, (void*)(rec + 0x78), &gen, 2, &got) || gen != (handle >> 16)) return out;
+    if (!ReadProcessMemory(me, (void*)(rec + 0x4C), &n, 4, &got) || n > 512 || !ReadProcessMemory(me, (void*)(rec + 0x50), &arr, 8, &got)) return out;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t kv[2];
+        if (ReadProcessMemory(me, (void*)(arr + i * 8), kv, 8, &got)) out.push_back({kv[0], kv[1]});
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+}  // namespace
+
+void selftestDressed() {
+    char d[600];
+    static Entity seen[256];
+    const int started = pedsDressed(seen, 256);
+    // as a plugin would: on each ped_dressed, the list of that frame (w20dbg-fc37395: ped A was dressed while spawnPed
+    // waited, before the part could ask, so asking only afterwards missed it)
+    const int sub = eventSubscribe(g_module, "ped_dressed", [](const char*, const char*, void*) {
+        g_dressedEvents++;
+        static Entity now[256];
+        const int n = std::min(pedsDressed(now, 256), 256);
+        for (int i = 0; i < n && g_dressedCount < 512; i++) g_dressedSeen[g_dressedCount++] = now[i];
+    }, nullptr);
+    WAIT(500);
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped a{}, b{};
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), 0.f, &a);
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(2, 3, 0)), 0.f, &b);
+    bool gotA = false, gotB = false;
+    int frames = 0;
+    for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000 && !(gotA && gotB); frames++) {
+        WAIT(0);
+        gotA |= inList(g_dressedSeen, g_dressedCount, a), gotB |= inList(g_dressedSeen, g_dressedCount, b);
+    }
+    snprintf(d, sizeof(d), "first call %d; peds spawned %d %d; in pedsDressed: A %d, B %d (after %d frames); ped_dressed raised %d times", started, a.valid(), b.valid(),
+             gotA, gotB, frames, g_dressedEvents);
+    check("W20: the peds the game dresses as it makes them show up in pedsDressed, and ped_dressed is raised",
+          started == 0 && a.valid() && b.valid() && gotA && gotB && g_dressedEvents > 0, d);
+    WAIT(1500);
+    const uint32_t sa = outfitSave(a), sb = outfitSave(b);
+    const auto first = outfitEntries(sa);
+    bool ownSeen = false;
+    g_dressedCount = 0;
+    const BOOL on = sb && outfitApply(a, sb);
+    WAIT(1000);
+    const BOOL back = sa && outfitApply(a, sa);
+    WAIT(1000);
+    ownSeen = inList(g_dressedSeen, g_dressedCount, a);
+    WAIT(1000);
+    const uint32_t sa2 = outfitSave(a);
+    const auto again = outfitEntries(sa2);
+    snprintf(d, sizeof(d), "outfits %08X %08X; B's on A %d, A's own back %d; A in pedsDressed after those %d; A's outfit %zu pieces, saved again %zu, %s",
+             sa, sb, on, back, ownSeen, first.size(), again.size(), first == again ? "the same" : "NOT the same");
+    check("W20: a ped's saved look comes back piece for piece, and outfitApply's own changes aren't counted as the game's",
+          on && back && !ownSeen && first.size() > 5 && first == again, d);
+    eventUnsubscribe(sub);
+    for (uint32_t o : {sa, sb, sa2})
+        if (o) outfitRelease(o);
+    for (Ped* p : {&a, &b})
+        if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
+}
+
+// ---- part "catalog": W18, catalogGet. Each kind is waited for (vicerpf makes the files the first time, a few
+// seconds), read, and counted; weapons, clothing and kits are counted again in the game's own item database (by
+// group), and vehicles and peds in its model table (by type), with build 1.0.2.1's addresses (vh-reach's
+// work/w18-catalog-research.md; the test only reads them). A weapon's name must be the game's own text for its label.
+namespace catalogcheck {
+bool readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+int count(const std::string& json) {
+    int n = 0;
+    for (size_t at = 0; (at = json.find("{\"kind\":", at)) != std::string::npos; at++) n++;
+    return n;
+}
+}  // namespace catalogcheck
+void selftestCatalog() {
+    using namespace catalogcheck;
+    if (lacks("catalogGet")) return check("W18: catalogGet", false, "this ViceHook.dll has no catalogGet");
+    char d[900];
+    // the game's own counts
+    const uintptr_t game = (uintptr_t)getGameBase();
+    std::map<uint32_t, int> groups;
+    const uint8_t* mgr = readable((void*)(game + 0xABB75A0), 8) ? *(const uint8_t* const*)(game + 0xABB75A0) : nullptr;
+    if (mgr && readable(mgr, 0x68)) {
+        const uint8_t* arr = *(const uint8_t* const*)(mgr + 0x58);
+        const int n = *(const uint16_t*)(mgr + 0x60);
+        for (int i = 0; i < n && arr && readable(arr + i * 0x68, 0x68); i++) {
+            if (i % 2000 == 1999) WAIT(0);
+            groups[*(const uint32_t*)(arr + i * 0x68 + 0x18)]++;
+        }
+    }
+    std::map<int, int> types;
+    const uint8_t* tab = (const uint8_t*)(game + 0x76D5CD0);
+    const uint32_t buckets = readable(tab, 8) ? *(const uint32_t*)(tab + 4) : 0;
+    for (uint32_t b = 0; b < buckets && b < 100000; b++) {
+        if (b % 500 == 499) WAIT(0);
+        const uint8_t* bk = tab + 8 + b * 0x58;
+        if (!readable(bk, 0x58)) break;
+        const int kc = *(const int*)(bk + 4);
+        const uint32_t* idx = *(const uint32_t* const*)(bk + 0x18);
+        for (int i = 0; i < kc && idx; i++) {
+            using ArchFn = const uint8_t* (*)(uint32_t);
+            const uint8_t* a = ((ArchFn)(game + 0x4E929D0))(idx[i]);
+            types[a && readable(a + 0x99, 1) ? a[0x99] & 7 : -1]++;
+        }
+    }
+    // catalogGet, each kind
+    std::map<std::string, std::string> got;
+    const ULONGLONG t0 = GetTickCount64();
+    int first = 0;
+    for (const char* k : {"weapon", "vehicle", "ped", "clothing", "kit", "part", "paint", "shopitem"}) {
+        int n = 0;
+        for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && (n = catalogGet(k, nullptr, 0)) == 0; WAIT(100)) {}
+        if (!first) first = static_cast<int>(GetTickCount64() - t0);
+        if (n <= 0) {
+            char why[400] = "";
+            catalogGetError(why, sizeof(why));
+            snprintf(d, sizeof(d), "%s: %d (%s)", k, n, why);
+            return check("W18: catalogGet gives every kind", false, d);
+        }
+        std::string s(static_cast<size_t>(n) + 1, 0);
+        catalogGet(k, s.data(), n + 1);
+        s.resize(n);
+        got[k] = s;
+    }
+    auto line = [&](const char* k, int live) {
+        char b[96];
+        snprintf(b, sizeof(b), "%s %d (game %d); ", k, count(got[k]), live);
+        return std::string(b);
+    };
+    const int weapons = count(got["weapon"]), clothing = count(got["clothing"]), kits = count(got["kit"]), vehicles = count(got["vehicle"]),
+              peds = count(got["ped"]);
+    std::string c = line("weapon", groups[0xE68A4A98]) + line("clothing", groups[0xC2286F01]) + line("kit", groups[0xB9B40A57]) +
+                    line("vehicle", types[5]) + line("ped", types[6]);
+    char rest[200];
+    snprintf(rest, sizeof(rest), "part %d, paint %d, shopitem %d; the files ready after %d ms", count(got["part"]), count(got["paint"]),
+             count(got["shopitem"]), first);
+    c += rest;
+    const bool wellFormed = std::all_of(got.begin(), got.end(), [](auto& kv) { return kv.second.front() == '[' && kv.second.back() == ']'; });
+    check("W18: catalogGet gives each kind, and the counts are the game's own (items by group, models by type)",
+          wellFormed && weapons == groups[0xE68A4A98] && clothing == groups[0xC2286F01] && kits == groups[0xB9B40A57] && vehicles == types[5] &&
+              weapons > 100 && vehicles > 300 && count(got["part"]) > 40000 && count(got["paint"]) > 500 && count(got["shopitem"]) > 1000,
+          c.c_str());
+    // peds: vicerpf lists the .zkit files, one more than the model table holds
+    checkAccepted("W18: the ped count is the game's own, give or take the one .zkit the model table doesn't hold", std::abs(peds - types[6]) <= 1,
+                  c.c_str(), peds == types[6] ? nullptr : "vicerpf counts 2715 .zkit files, the game's model table 2714 peds");
+    // a weapon's name is the game's text for its label, in the language the game shows
+    char text[256] = "";
+    textLabelGet(0x01B42DD9, text, sizeof(text));
+    const bool named = text[0] && got["weapon"].find(std::string("\"label\":\"01b42dd9\",\"name\":\"") + text + "\"") != std::string::npos;
+    snprintf(d, sizeof(d), "the game's text for 01b42dd9: '%s'; in the weapon list: %s", text, named ? "yes" : "no");
+    check("W18: a weapon's name is the game's own text for its label", named, d);
+}
+
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
@@ -2675,6 +4225,411 @@ void selftestFields() {
 }  // namespace
 
 namespace {
+// ---- part "textstyle": B28, styled text. On a dark box: VICEHOOK with a white to orange gradient, a black outline
+// and a soft magenta shadow (Bahnschrift); a paragraph wrapped in a box on the right in green; a long line shrunk to
+// fit a short box in yellow; VICE CITY in the game's pricedown (drawGameText) pink to purple with a white outline; and
+// the Lua mod scripts\vh-textstyle's red text with a blue outline and LUA in green pricedown along the bottom.
+// tests/shots/textstyle-drawn.json checks each colour where it belongs (and no yellow below the shrink box).
+void selftestTextStyle() {
+    char d[400];
+    int tex = -1, w = 0, h = 0, state = 0;
+    float em = 0, spread = 0;
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end && (state = gameAtlasSdf("pricedown", &tex, &w, &h, &em, &spread)) == 0;) WAIT(100);
+    VhTextStyle title{sizeof(VhTextStyle)};
+    title.font = 2, title.textSize = 0.12f, title.rgba = 0xFFFFFFFF, title.rgbaBottom = 0xFF8020FF;
+    title.outline = 0.006f, title.outlineRgba = 0x000000FF;
+    title.shadowX = title.shadowY = 0.012f, title.shadowBlur = 0.006f, title.shadowRgba = 0xFF20C0FF;
+    title.tracking = 0.05f;
+    VhTextStyle para{sizeof(VhTextStyle)};
+    para.textSize = 0.032f, para.rgba = 0x40FF60FF, para.fit = VH_TEXT_WRAP, para.lineSpacing = 1.1f;
+    VhTextStyle shrink{sizeof(VhTextStyle)};
+    shrink.textSize = 0.06f, shrink.rgba = 0xFFE020FF, shrink.fit = VH_TEXT_SHRINK, shrink.align = 1;
+    VhTextStyle game{sizeof(VhTextStyle)};
+    game.textSize = 0.14f, game.rgba = 0xFF40A0FF, game.rgbaBottom = 0x8040FFFF, game.outline = 0.004f, game.outlineRgba = 0xFFFFFFFF;
+    const int ts = textStyleCreate(&title), ps = textStyleCreate(&para), ss = textStyleCreate(&shrink), gs = textStyleCreate(&game);
+    snprintf(d, sizeof(d), "styles %d %d %d %d, again %d; pricedown atlas state %d", ts, ps, ss, gs, textStyleCreate(&title), state);
+    check("B28: four styles made, the same values give the same style, pricedown's atlas is ready",
+          ts >= 0 && ps >= 0 && ss >= 0 && gs >= 0 && textStyleCreate(&title) == ts && state == 1, d);
+    bool lua = false;
+    if (GetModuleHandleW(L"ViceLua.asi")) {
+        for (const char* ev : {"vhtext.check", "vhtext.ready"})
+            eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                           nullptr);
+        size_t at = g_luaEvents.size(), from = at;
+        eventEmit("vhtext.start", "{}");
+        lua = luaEvent("vhtext.ready", &at, 30000);
+        int checks = 0;
+        for (size_t i = from; i < g_luaEvents.size(); i++) {
+            const auto& [name, text] = g_luaEvents[i];
+            if (name != "vhtext.check") continue;
+            const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+            if (x == std::string::npos || y == std::string::npos) continue;
+            checks++;
+            check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+        }
+        snprintf(d, sizeof(d), "ready %d, %d checks", lua, checks);
+        check("B28: the Lua mod made its styles and draws", lua && checks == 2, d);
+    } else {
+        stInfo("B28 lua", "no ViceLua.asi: the Lua half was not run");
+    }
+    auto draw = [&]() {
+        drawRect(0.f, 0.03f, 1.f, 0.94f, 0x101828FF);
+        drawTextStyled("VICEHOOK", 0.05f, 0.06f, 0, 0, ts);
+        drawRect(0.55f, 0.06f, 0.40f, 0.002f, 0x405070FF);
+        drawTextStyled("Text in a box breaks into lines at the box's width, so a long sentence like this one takes three or four lines.",
+                       0.55f, 0.07f, 0.40f, 0, ps);
+        drawRect(0.55f, 0.30f, 0.40f, 0.06f, 0x202838FF);
+        drawTextStyled("This line is far too long for its box, so it shrinks until it fits inside it.", 0.55f, 0.30f, 0.40f, 0.06f, ss);
+        drawGameText("pricedown", "VICE CITY", 0.05f, 0.45f, 0, 0, gs);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("textstyle-drawn", "overlay", draw);
+    if (lua) eventEmit("vhtext.stop", "{}");
+}
+
+// ---- part "layers": B29, cached layers and blur. A panel of 40 text rows and 1200 small squares is drawn each frame
+// for 60 frames, then recorded once as a layer and drawn with layerDraw for 60: the plugin's time in the drawing calls is
+// timed for both, and the layer must cost a tenth or less. The two look the same (tests/shots/layers-cached.json against
+// layers-direct). With in_frame on: a tinted panel with drawBlur under it over the left of the game's picture. The same
+// frame is saved without the overlay and with it (captureScreen, both in one present): with it, the game behind the
+// panel is much smoother, and the game outside it is the same pixels. blur-drawn is the picture to look at.
+// The rows' roughness: the mean change in brightness from each pixel to the next across and down, in a box of the
+// picture (fractions); and how many of its pixels differ by more than TOL between two pictures of the same size.
+double roughness(const std::vector<uint32_t>& px, int w, int h, float bx, float by, float bw, float bh) {
+    const int x0 = int(bx * w), y0 = int(by * h), x1 = std::min(w - 1, int((bx + bw) * w)), y1 = std::min(h - 1, int((by + bh) * h));
+    auto lum = [&](int x, int y) {
+        const uint32_t v = px[size_t(y) * w + x];
+        return (((v >> 16) & 255) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 1000.0;
+    };
+    double total = 0;
+    long n = 0;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) total += std::abs(lum(x + 1, y) - lum(x, y)) + std::abs(lum(x, y + 1) - lum(x, y)), n += 2;
+    return n ? total / n : 0;
+}
+double differing(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b, int w, int h, float bx, float by, float bw, float bh, int tol) {
+    const int x0 = int(bx * w), y0 = int(by * h), x1 = std::min(w, int((bx + bw) * w)), y1 = std::min(h, int((by + bh) * h));
+    long n = 0, d = 0;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++, n++) {
+            const uint32_t p = a[size_t(y) * w + x], q = b[size_t(y) * w + x];
+            for (int sh = 0; sh < 24; sh += 8)
+                if (std::abs(int((p >> sh) & 255) - int((q >> sh) & 255)) > tol) { d++; break; }
+        }
+    return n ? double(d) / n : 1;
+}
+// A whole PNG as 0xAARRGGBB with Windows' imaging; empty when it can't be read
+std::vector<uint32_t> pngPixels(const std::wstring& path, int* w, int* h) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWICImagingFactory* f = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* fr = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    std::vector<uint32_t> px;
+    UINT pw = 0, ph = 0;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+        SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(&pw, &ph)) && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
+        SUCCEEDED(conv->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) {
+        px.resize(size_t(pw) * ph);
+        if (FAILED(conv->CopyPixels(nullptr, pw * 4, pw * ph * 4, reinterpret_cast<BYTE*>(px.data())))) px.clear();
+    }
+    for (IUnknown* u : {static_cast<IUnknown*>(conv), static_cast<IUnknown*>(fr), static_cast<IUnknown*>(dec), static_cast<IUnknown*>(f)})
+        if (u) u->Release();
+    *w = int(pw), *h = int(ph);
+    return px;
+}
+void layerPanel(float dx) {
+    drawRect(0.55f + dx, 0.1f, 0.4f, 0.8f, 0x101828E0);
+    for (int r = 0; r < 40; r++) {
+        char t[40];
+        snprintf(t, sizeof t, "Row %d of the cached panel", r + 1);
+        drawText(t, 0.57f + dx, 0.12f + r * 0.018f, 0.016f, r % 2 ? 0xFFFFFFFF : 0x3E9AFFFF, 0);
+    }
+    for (int i = 0; i < 1200; i++)
+        drawRect(0.80f + dx + (i % 30) * 0.005f, 0.12f + (i / 30) * 0.018f, 0.003f, 0.012f, 0xFF8020FF);
+}
+void selftestLayers() {
+    char d[300];
+    LARGE_INTEGER f, a, b;
+    QueryPerformanceFrequency(&f);
+    double direct = 0, cached = 0;
+    auto timed = [&](double* total, const std::function<void()>& draw) {
+        QueryPerformanceCounter(&a);
+        draw();
+        QueryPerformanceCounter(&b);
+        *total += 1000.0 * (b.QuadPart - a.QuadPart) / f.QuadPart;
+        WAIT(0);
+    };
+    for (int i = 0; i < 60; i++) timed(&direct, [] { layerPanel(0); });
+    shot("layers-direct", "overlay", [] { layerPanel(0); WAIT(0); });
+    const int layer = layerBegin(0);
+    layerPanel(0);
+    layerEnd();
+    for (int i = 0; i < 60; i++) timed(&cached, [&] { layerDraw(layer, 0, 0); });
+    shot("layers-cached", "overlay", [&] { layerDraw(layer, 0, 0); WAIT(0); });
+    snprintf(d, sizeof(d), "layer %d; in all over 60 frames: %.2f ms drawing it each frame, %.3f ms drawing it as a layer (%.0f times less)", layer, direct, cached,
+             cached > 0 ? direct / cached : 0.0);
+    check("B29: a cached layer costs the plugin a tenth of drawing it each frame, or less", layer > 0 && cached * 10 < direct, d);
+    // waiting while recording ends it: the next script's drawing isn't taken
+    const int open = layerBegin(0);
+    WAIT(0);
+    const int again = layerBegin(0);
+    layerEnd();
+    snprintf(d, sizeof(d), "began %d, waited, began %d", open, again);
+    check("B29: a recording left open over a wait is ended there", open > 0 && again > 0, d);
+    layerFree(open), layerFree(again), layerFree(layer);
+    const bool inFrame = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    if (!inFrame) return stInfo("B29 blur", "ViceHook.ini [overlay] in_frame is 0: the blur shows only its tint, no pictures");
+    auto panel = [](bool blur) {
+        if (blur) drawBlur(0.05f, 0.15f, 0.40f, 0.70f, 0.02f, 0);
+        drawRect(0.05f, 0.15f, 0.40f, 0.70f, 0x10182850);
+        drawText("Blur behind a panel", 0.07f, 0.17f, 0.035f, 0xFFFFFFFF, 0);
+        WAIT(0);
+    };
+    for (int i = 0; i < 30; i++) panel(true);
+    const std::wstring dir = besideMe(L"shots\\");
+    const std::wstring plain = dir + L"blur-plain.png", full = dir + L"blur-full.png";
+    DeleteFileW(plain.c_str()), DeleteFileW(full.c_str());
+    const int idPlain = captureScreen(narrow(plain).c_str(), FALSE), idFull = captureScreen(narrow(full).c_str(), TRUE);
+    int sPlain = 0, sFull = 0;
+    for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end && (!sPlain || !sFull);) {
+        panel(true);
+        sPlain = captureScreenState(idPlain), sFull = captureScreenState(idFull);
+    }
+    int pw = 0, ph = 0, fw = 0, fh = 0;
+    const auto pa = pngPixels(plain, &pw, &ph), pb = pngPixels(full, &fw, &fh);
+    const bool same = !pa.empty() && pa.size() == pb.size() && pw == fw && ph == fh;
+    const double inPlain = same ? roughness(pa, pw, ph, 0.07f, 0.30f, 0.36f, 0.50f) : 0, inFull = same ? roughness(pb, fw, fh, 0.07f, 0.30f, 0.36f, 0.50f) : 0;
+    const double outPlain = same ? roughness(pa, pw, ph, 0.55f, 0.15f, 0.40f, 0.70f) : 0, outFull = same ? roughness(pb, fw, fh, 0.55f, 0.15f, 0.40f, 0.70f) : 0;
+    const double outDiff = same ? differing(pa, pb, pw, ph, 0.55f, 0.15f, 0.40f, 0.70f, 8) : 1;
+    snprintf(d, sizeof(d), "captures %d %d (states %d %d), %dx%d; behind the panel roughness %.2f without the overlay, %.2f with it; "
+             "outside it %.2f and %.2f, %.2f%% of pixels differ", idPlain, idFull, sPlain, sFull, pw, ph, inPlain, inFull, outPlain, outFull, 100 * outDiff);
+    check("B29: drawBlur blurs the game's picture behind the panel and nowhere else (one frame, without and with the overlay)",
+          same && sPlain == 1 && sFull == 1 && inPlain > 1 && inFull <= 0.6 * inPlain && outDiff <= 0.01, d);
+    shot("blur-drawn", "frame", [&] { panel(true); });
+}
+
+// ---- part "shapes": B36, gradients, clip rectangles and a canvas. On the left a gradient box, red at the top to blue
+// at the bottom with rounded corners, and under it the outline of a box fading green to yellow. In the middle a list
+// of 20 white rows scrolled half a row up, inside a clip box: no row shows above or below the box. On the right the
+// gradient box again, recorded once in a layer and drawn with layerDraw (the canvas). Along the bottom the Lua mod
+// scripts\vh-shapes (with ViceLua.asi) draws a magenta to cyan gradient and an orange rectangle clipped to a box, and
+// leaves its clip open; the yellow square this part draws in the bottom right shows anyway. tests/shots/shapes-drawn.json
+// checks each region.
+void shapesBox(float dx) { drawGradient(0.05f + dx, 0.10f, 0.25f, 0.30f, 0xFF0000FF, 0x0000FFFF, 0, 0.03f, 0); }
+void selftestShapes() {
+    char d[200];
+    const int canvas = layerBegin(0);
+    shapesBox(0.60f);
+    layerEnd();
+    check("B36: the canvas is a layer recorded once", canvas > 0, std::to_string(canvas).c_str());
+    bool lua = false;
+    if (GetModuleHandleW(L"ViceLua.asi")) {
+        eventSubscribe(g_module, "vhshapes.ready", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+        size_t at = g_luaEvents.size();
+        eventEmit("vhshapes.start", "{}");
+        lua = luaEvent("vhshapes.ready", &at, 30000);
+        snprintf(d, sizeof(d), "ready %d", lua);
+        check("B36: the Lua mod draws its gradient and clipped rectangle", lua, d);
+    } else {
+        stInfo("B36 lua", "no ViceLua.asi: the Lua half was not run");
+    }
+    auto draw = [&]() {
+        shapesBox(0);
+        drawGradient(0.05f, 0.45f, 0.25f, 0.15f, 0x00FF00FF, 0xFFFF00FF, 1, 0, 0.006f);
+        drawRect(0.40f, 0.10f, 0.25f, 0.30f, 0x101828FF);
+        clipBegin(0.40f, 0.10f, 0.25f, 0.30f);
+        for (int r = 0; r < 20; r++) drawRect(0.41f, 0.10f - 0.02f + r * 0.04f, 0.23f, 0.03f, 0xFFFFFFFF);
+        clipEnd();
+        layerDraw(canvas, 0, 0);
+        drawRect(0.90f, 0.90f, 0.04f, 0.05f, 0xFFFF00FF);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("shapes-drawn", "overlay", draw);
+    if (lua) eventEmit("vhshapes.stop", "{}");
+    layerFree(canvas);
+}
+
+// ---- part "framegen": B37, the overlay with frame generation on (run under VIctory-NVIDIA started with DLSS frame
+// generation, or without it to compare). A magenta square is drawn in the top right every frame. For 5 s the presents
+// ViceHook's hook sees are counted against the game's own frames (GET_FRAME_COUNT): about 2 to 1 when the hook is on
+// the swap chain that shows the generated frames too, 1 to 1 when it sees only the game's. Then 8 window pictures
+// (PrintWindow: whichever frame was shown last, generated or not) at uneven times: tests/shots/framegen-w*.json want
+// the square in each, so a square drawn only on the game's own frames shows up as missing in some.
+// Then 8 more with the square changing colour every game frame, which a generator that blends frames turns grey.
+std::atomic<int> g_fgPresents{0};
+void fgCount(const VhPresent*, void*) { g_fgPresents++; }
+void fgSquare() { drawRect(0.88f, 0.04f, 0.08f, 0.10f, 0xFF00FFFF); }
+void selftestFramegen() {
+    char d[300];
+    const bool inFrame = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const int id = presentRegister(fgCount, nullptr);
+    for (int i = 0; i < 60; i++) fgSquare(), WAIT(0);
+    g_fgPresents = 0;
+    const int f0 = MISC::GET_FRAME_COUNT();
+    const ULONGLONG t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < 5000) fgSquare(), WAIT(0);
+    const int frames = MISC::GET_FRAME_COUNT() - f0, presents = g_fgPresents.load();
+    presentUnregister(id);
+    snprintf(d, sizeof(d), "in_frame %d; over 5 s the hook saw %d presents for %d game frames (%.2f to 1)", inFrame, presents, frames,
+             frames > 0 ? double(presents) / frames : 0.0);
+    check("B37: the present hook runs while the game shows frames", id > 0 && presents > 0 && frames > 0, d);
+    for (int i = 1; i <= 8; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "framegen-w%d", i);
+        for (int k = 0; k < 3 + i % 4; k++) fgSquare(), WAIT(0);  // uneven, so the pictures don't all land on one kind of frame
+        shot(name, "window", [] { fgSquare(); WAIT(0); });
+    }
+    if (inFrame) shot("framegen-frame", "frame", [] { fgSquare(); WAIT(0); });
+    // The square now changes colour every game frame, magenta then green. Drawn on each shown frame after frame
+    // generation, a picture has one or the other; a square the generator blended from two frames comes out grey
+    // between them (tests/shots/framegen-flip*.json: almost no grey).
+    static int flip = 0;
+    auto flipSquare = [] { drawRect(0.88f, 0.04f, 0.08f, 0.10f, (flip++ & 1) ? 0x00FF00FF : 0xFF00FFFF); };
+    for (int i = 1; i <= 8; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "framegen-flip%d", i);
+        for (int k = 0; k < 3 + i % 4; k++) flipSquare(), WAIT(0);
+        shot(name, "window", [&] { flipSquare(); WAIT(0); });
+    }
+}
+
+// ---- part "owners": B30, one stack of who has input, with ViceMenu.asi loaded beside this plugin. F4 opens ViceMenu
+// (its owner goes on top); this plugin then opens a menu of its own over it (inputOwnerPush, keyboard and pad kept from
+// the game). A Down press goes to this plugin's menu only: ViceMenu's highlighted row stays (its tree, "vicehook.menu.tree",
+// says the row and whether it has input). This plugin's menu closes, and the next Down moves ViceMenu's row. F4 closes
+// ViceMenu and the game has input again. tests/shots/owners-two.json: both menus on screen while the plugin's is on top.
+std::string g_tree;
+int g_treeId = 100;
+std::string menuTree() {
+    static bool sub = false;
+    if (!sub)
+        sub = eventSubscribe(g_module, "vicehook.menu.tree.result", [](const char*, const char* json, void*) { g_tree = json ? json : ""; }, nullptr) != 0;
+    g_tree.clear();
+    eventEmit("vicehook.menu.tree", ("{\"id\":" + std::to_string(++g_treeId) + "}").c_str());
+    for (ULONGLONG end = GetTickCount64() + 2000; g_tree.empty() && GetTickCount64() < end;) WAIT(0);
+    return g_tree;
+}
+int treeRow(const std::string& t) {
+    const size_t at = t.find("\"row\":");
+    return at == std::string::npos ? -1 : atoi(t.c_str() + at + 6);
+}
+bool treeInput(const std::string& t) { return t.find("\"input\":true") != std::string::npos; }
+std::string treeOpen(const std::string& t) {
+    const size_t at = t.find("\"open\":\"");
+    return at == std::string::npos ? "" : t.substr(at + 8, t.find('"', at + 8) - at - 8);
+}
+int g_ownerDowns;
+void ownerKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (vk == VK_DOWN && !isUpNow) g_ownerDowns++;
+}
+void selftestOwners() {
+    char d[600], top[64] = "";
+    if (!GetModuleHandleW(L"ViceMenu.asi")) return stInfo("B30", "no ViceMenu.asi beside this plugin: the part needs it");
+    press("F4");
+    std::string t = menuTree();
+    const int was = inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\", row %d, input %d", was, top, treeOpen(t).c_str(), treeRow(t), treeInput(t));
+    check("B30: F4 opens ViceMenu, which takes input (its owner on top)", was > 0 && !strcmp(top, "ViceMenu") && !treeOpen(t).empty() && treeInput(t), d);
+    const int row0 = treeRow(t);
+    keyboardHandlerRegister(ownerKeys);
+    const int mine = inputOwnerPush(g_module, "ViceHookTest menu", VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
+    auto panel = [] {
+        drawRect(0.62f, 0.2f, 0.33f, 0.3f, 0x101828F0);
+        drawText("ViceHookTest menu", 0.64f, 0.22f, 0.03f, 0xFF8020FF, 0);
+        drawText("has input over ViceMenu", 0.64f, 0.27f, 0.025f, 0xFFFFFFFF, 0);
+    };
+    panel(), WAIT(0), panel(), WAIT(0);
+    const int downs0 = g_ownerDowns;
+    press("DOWN");
+    t = menuTree();
+    inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "top \"%s\"; this menu got %d Down; ViceMenu row %d (was %d), input %d", top, g_ownerDowns - downs0, treeRow(t), row0, treeInput(t));
+    check("B30: with this plugin's menu over ViceMenu, a Down press reaches only it: ViceMenu's row stays",
+          mine > 0 && !strcmp(top, "ViceHookTest menu") && g_ownerDowns - downs0 == 1 && treeRow(t) == row0 && !treeInput(t), d);
+    shot("owners-two", "overlay", [&] { panel(); WAIT(0); });
+    const bool popped = inputOwnerPop(mine) != FALSE;
+    WAIT(0), WAIT(0);
+    press("DOWN");
+    t = menuTree();
+    const int after = inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "popped %d; top %d \"%s\"; ViceMenu row %d (was %d), input %d", popped, after, top, treeRow(t), row0, treeInput(t));
+    check("B30: closing this plugin's menu hands input back to ViceMenu: the next Down moves its row",
+          popped && !strcmp(top, "ViceMenu") && treeRow(t) == row0 + 1 && treeInput(t), d);
+    keyboardHandlerUnregister(ownerKeys);
+    press("F4");
+    t = menuTree();
+    const int last = inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\"", last, top, treeOpen(t).c_str());
+    check("B30: F4 closes ViceMenu and the game has input again", last == 0 && treeOpen(t).empty(), d);
+}
+
+// ---- part "entowner": B32, who an entity belongs to. This plugin spawns a car beside the player and tags it as
+// "ViceHookTest"; the Lua mod scripts\vh-owner (another plugin, ViceLua) reads the tag and tags the car as its own; this
+// plugin reads that back. Then the car is deleted, and within about a second its tag is gone.
+void selftestEntityOwner() {
+    char d[400], owner[80] = "";
+    Vehicle car{};
+    const BOOL spawned = spawnVehicle(0x4892BE1F9E76DE37ull /* banshee */, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 8, 0)), 0.f, &car);
+    const BOOL tagged = spawned ? entityOwnerSet(car, "ViceHookTest") : FALSE;
+    const int len = entityOwnerGet(car, owner, sizeof(owner));
+    Entity listed[8];
+    const int n = entitiesOwnedBy("ViceHookTest", listed, 8);
+    snprintf(d, sizeof(d), "spawned %d, tagged %d, read \"%s\" (%d), %d listed", spawned, tagged, owner, len, n);
+    check("B32: a spawned car tagged as this plugin's reads back, and is listed", spawned && tagged && !strcmp(owner, "ViceHookTest") && n == 1, d);
+    const Entity nothing{};
+    check("B32: an entity that doesn't exist can't be tagged", !entityOwnerSet(nothing, "ViceHookTest") && !entityOwnerGet(nothing, owner, sizeof(owner)), "");
+    if (!GetModuleHandleW(L"ViceLua.asi")) {
+        stInfo("B32 lua", "no ViceLua.asi: the other plugin's read was not run");
+    } else {
+        for (const char* ev : {"vhowner.result"})
+            eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+        size_t at = g_luaEvents.size();
+        char payload[120];
+        snprintf(payload, sizeof(payload), "{\"a\":\"0x%016llX\",\"b\":\"0x%016llX\"}", static_cast<unsigned long long>(car.a),
+                 static_cast<unsigned long long>(car.b));
+        eventEmit("vhowner.check", payload);
+        std::string got;
+        const bool answered = luaEvent("vhowner.result", &at, 15000, &got);
+        entityOwnerGet(car, owner, sizeof(owner));
+        snprintf(d, sizeof(d), "Lua answered %d: %s; the tag now \"%s\"", answered, got.c_str(), owner);
+        check("B32: the Lua mod (ViceLua, another plugin) reads this plugin's tag, and this plugin reads the Lua mod's tag back",
+              answered && got.find("ViceHookTest") != std::string::npos && got.find("\"listed\":1") != std::string::npos &&
+                  got.find("\"took\":true") != std::string::npos && !strcmp(owner, "lua: vh-owner"), d);
+    }
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    for (int i = 0; i < 90; i++) WAIT(0);
+    for (ULONGLONG end = GetTickCount64() + 1500; GetTickCount64() < end;) WAIT(0);
+    const int left = entitiesOwnedBy(nullptr, nullptr, 0), after = entityOwnerGet(car, owner, sizeof(owner));
+    snprintf(d, sizeof(d), "%d tagged left, the car's tag %d bytes", left, after);
+    check("B32: the car deleted, its tag is gone", left == 0 && after == 0, d);
+}
+
+// ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:
+// Needs.asi, whose Needs.manifest.ini asks for an export ViceHook hasn't (noSuchExport) and a tool that isn't there,
+// and Fine.asi, whose Fine.manifest.ini asks only for what is there. After the plugins load, the list says Needs.asi
+// wasn't loaded, with the reason, and Fine.asi was; ViceHook.log names Needs.asi and why.
+void selftestManifest() {
+    char d[700], name[64], why[512] = "";
+    int needs = -1, fine = -1;
+    uint32_t needsErr = 0, fineErr = 1;
+    for (int i = 0; i < getPluginCount(); i++) {
+        uint32_t err = 0;
+        if (getPluginInfo(i, name, sizeof(name), &err) <= 0) continue;
+        if (!_stricmp(name, "Needs.asi")) needs = i, needsErr = err;
+        if (!_stricmp(name, "Fine.asi")) fine = i, fineErr = err;
+    }
+    const int len = needs >= 0 ? getPluginNeeds(needs, why, sizeof(why)) : 0;
+    snprintf(d, sizeof(d), "Needs.asi #%d error 0x%08X: %s; Fine.asi #%d error %u", needs, needsErr, why, fine, fineErr);
+    check("B33: a plugin whose manifest needs a missing export and tool isn't loaded, and the list says why; one whose manifest is met loads",
+          needs >= 0 && needsErr == VH_PLUGIN_NEEDS && len > 0 && strstr(why, "noSuchExport") && strstr(why, "no-such-tool.exe") && fine >= 0 &&
+              fineErr == 0, d);
+}
+
 // ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys
 // claims F7 too: each side is told about the other, ViceHook.log has the conflicts, and the list the Keys in use page
 // shows has both claims of F7 and larp's own keys.
@@ -2714,6 +4669,84 @@ void selftestKeys() {
               strstr(list, "F7: lua: spawn a car (ViceHookTest key checks), also ViceHookTest.asi: test: spawn a car\n") &&
               strstr(list, "F10: its menu (larp, this runner)\n"),
           "the list's lines");
+}
+// ---- part "radio": B13, a radio station of a plugin's own. Three short tones are written as WAV files beside the plugin,
+// a station is added with them, the player sits in a car outdoors, the car's radio is tuned to it, and ViceHook plays
+// the tones while the radio is on it (its "radio: ... plays on" lines). Then the car gets its own station back and the
+// station is removed.
+void writeTone(const std::wstring& path, float hz, float seconds) {
+    const int rate = 22050, n = static_cast<int>(rate * seconds);
+    std::vector<int16_t> pcm(static_cast<size_t>(n));
+    for (int i = 0; i < n; i++) pcm[i] = static_cast<int16_t>(8000 * sinf(6.2831853f * hz * i / rate));
+    struct { char riff[4]; uint32_t size; char wave[4], fmt[4]; uint32_t fmtSize; uint16_t tag, ch; uint32_t rate, bytes;
+             uint16_t align, bits; char data[4]; uint32_t dataSize; } h = {{'R', 'I', 'F', 'F'}, 36 + 2u * n, {'W', 'A', 'V', 'E'},
+             {'f', 'm', 't', ' '}, 16, 1, 1, rate, rate * 2, 2, 16, {'d', 'a', 't', 'a'}, 2u * n};
+    if (FILE* f = _wfopen(path.c_str(), L"wb")) fwrite(&h, sizeof(h), 1, f), fwrite(pcm.data(), 2, pcm.size(), f), fclose(f);
+}
+void selftestRadio() {
+    char d[400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const int before = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    WAIT(2000);
+    const int after = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+    snprintf(d, sizeof(d), "hash 0x%08X; unlocked %d -> %d; a second add of the same id %u", ours, before, after,
+             radioStationAdd("radio_vicehook_test", "again", dir.c_str()));
+    check("B13: radioStationAdd adds a station the game counts", ours == 0x5CF9AF69u && after == before + 1, d);
+    if (!ours) return;
+    // outdoors in a car: the save starts in the penthouse, where a car can't stand (probe try 1); a seated player isn't
+    // moved (try 2)
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+    WAIT(5000);
+    Vehicle v;
+    if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
+                     ENTITY::GET_ENTITY_HEADING(me()), &v))
+        PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+    WAIT(3000);
+    const uint32_t own = radioStationNow();
+    const BOOL tuned = radioStationTune(ours);
+    uint32_t seen[3] = {};
+    for (int i = 0; i < 3; i++) WAIT(4000), seen[i] = radioStationNow();
+    snprintf(d, sizeof(d), "in a car %d; the car's own station 0x%08X; tune %d; then 0x%08X 0x%08X 0x%08X",
+             PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), own, tuned, seen[0], seen[1], seen[2]);
+    check("B13: radioStationTune puts the car's radio on it, and it stays there (ViceHook plays its files: radio: lines)",
+          tuned && seen[0] == ours && seen[1] == ours && seen[2] == ours, d);
+    radioStationTune(0);
+    WAIT(3000);
+    const uint32_t back = radioStationNow();
+    const BOOL removed = radioStationRemove(ours);
+    WAIT(2000);
+    snprintf(d, sizeof(d), "after tune 0: 0x%08X (the car's own 0x%08X); removed %d, unlocked %d (was %d), a second remove %d",
+             back, own, removed, AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS(), before, radioStationRemove(ours));
+    check("B13: tune 0 gives the car its own station back, and radioStationRemove takes ours off",
+          back != ours && back != 0 && removed && AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == before, d);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// ---- part "drill75": B39, vicehook #75. With ViceHook.ini [debug] detour_drill=1, ViceHook put pass-through detours on
+// four handlers (GET_FRAME_COUNT and GET_ID_OF_THIS_THREAD among them) before it bound the natives. That this part runs
+// at all means ViceHook came up on (its tick needs both); it checks every native bound and the detoured ones work.
+void selftestDetourDrill() {
+    char d[200];
+    const bool on = GetPrivateProfileIntW(L"debug", L"detour_drill", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const int bound = getNativeCount();
+    const int f0 = MISC::GET_FRAME_COUNT(), t0 = MISC::GET_GAME_TIMER();
+    WAIT(1000);
+    const int f1 = MISC::GET_FRAME_COUNT(), t1 = MISC::GET_GAME_TIMER();
+    snprintf(d, sizeof(d), "drill %d; natives bound %d; GET_FRAME_COUNT %d -> %d, GET_GAME_TIMER %d -> %d over 1 s; this thread %d",
+             on, bound, f0, f1, t0, t1, SCRIPT::GET_ID_OF_THIS_THREAD());
+    check("B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work",
+          on && bound == 6820 && f1 > f0 && t1 > t0, d);
+    // and the four went through the game file's bytes, not their live ones: ViceHook.log's line for it
+    bool read = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &read);
+    static const char kLine[] = "natives bound through another program's patch on their first bytes: ";
+    const size_t at = log.find(kLine);
+    const int through = at == std::string::npos ? -1 : atoi(log.c_str() + at + sizeof(kLine) - 1);
+    snprintf(d, sizeof(d), "log read %d; bound through a patch %d", read, through);
+    check("B39: the detoured handlers were bound from the game file's bytes (ViceHook.log)", through == 4, d);
 }
 }  // namespace
 

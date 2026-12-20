@@ -1,0 +1,25 @@
+larp (H:\GTA6\layers\larp build), 2026-12-19, rt.ps1 -NoMenu -Word layers -HookIni "[overlay]|in_frame=1" on ViceHook dev a865b5c with the B29 changes (branch b29). Row B29: cached layers and blur.
+Results: b29-larp-nomenu-layers-20261219-022610-run1 (one boot, all checks and picture regions passed). The times in the first line are totals over 60 frames (its wording is fixed since). Try 1 before it passed the layer checks and showed the blur, but compared pictures taken a second apart while the opening cutscene cut to another shot; the blur check now compares one frame saved without and with the overlay.
+
+== ViceHook.log
+[02:26:11.391] ViceHook 0.20.0 (dev a865b5c-dirty) in H:\GTA6\layers\larp\src\target\release\mods
+[02:26:13.214] plugin ViceHookTest.asi loaded
+[02:27:01.342] frame: the swap chain's Present is hooked
+[02:27:01.347] frame: drawing in the game's own frame (the swap chain's queue found)
+[02:27:07.056] selftest PASS [strict]: B29: a cached layer costs the plugin a tenth of drawing it each frame, or less (layer 1; 60 frames: 3.38 ms drawn each frame, 0.097 ms as a layer (35 times less))
+[02:27:07.088] selftest PASS [strict]: B29: a recording left open over a wait is ended there (began 2, waited, began 3)
+[02:27:08.166] frame: saved H:\GTA6\layers\larp\src\target\release\mods\shots\blur-full.png, 1280x720
+[02:27:08.168] frame: saved H:\GTA6\layers\larp\src\target\release\mods\shots\blur-plain.png, 1280x720
+[02:27:08.210] selftest PASS [strict]: B29: drawBlur blurs the game's picture behind the panel and nowhere else (one frame, without and with the overlay) (captures 1 2 (states 1 1), 1280x720; behind the panel roughness 5.86 without the overlay, 1.44 with it; outside it 3.39 and 3.39, 0.00% of pixels differ)
+[02:27:08.432] frame: saved H:\GTA6\layers\larp\src\target\release\mods\ViceFrame.png, 1280x720
+[02:27:08.798] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev a865b5c-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== shotcheck
+shot PASS blur-drawn: the game's picture (spread 615)
+shot PASS blur-drawn: the panel's title still sharp and white over the blur (8.0% within 40 of #FFFFFF)
+shot PASS layers-cached: the panel (100.0% drawn)
+shot PASS layers-cached: the same as drawn each frame (0.0% differs from layers-direct)
+shot PASS layers-direct: the panel (100.0% drawn)
+shot PASS layers-direct: its orange squares (30.9% within 40 of #FF8020)
+shot PASS layers-direct: its white rows (4.9% within 60 of #FFFFFF)
+shot PASS layers-direct: nothing left of it (0.0% drawn)

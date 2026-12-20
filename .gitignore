@@ -5,3 +5,4 @@ ViceHook-*.zip
 ViceHook-*.zip.sha256
 stage/
 __pycache__/
+*.vsix

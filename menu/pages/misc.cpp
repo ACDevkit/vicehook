@@ -7,6 +7,7 @@ void buildMiscPage() {
     g_pages[MISC_P] = {tr("Misc"), {
         toggle("Show position", &S.showCoords),
         toggle("Speedometer", &S.showSpeed),
+        toggle("Warn when a save starts with mods on", &S.saveWarning),
         action("Clear screen effects", [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
         action("Next radio track", [] { AUDIO::SKIP_RADIO_FORWARD(); }),
         action("Stop camera shake", [] { CAM::STOP_GAMEPLAY_CAM_SHAKING(TRUE); }),
@@ -30,9 +31,7 @@ void buildMiscPage() {
             return o;
         }(), [](int) { g_rebuildAll = true; }),
         link("Profiles", PROFILES_P),
-        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
-            g_updateAnswer = on;
-            if (on) startUpdateCheck();
-        }),
+        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) { setUpdateAnswer(on); }),
+        link("Updates", UPDATES_P),
     }};
 }

@@ -1,0 +1,23 @@
+larp on homePC (pc2-runner), 2026-12-19, job b30-a957dea: live.ps1 start -Menu (ViceMenu.asi built from this commit beside ViceHookTest), run -Part owners. Row B30: one stack of who has input. The keys went through ViceHook's pipe ("key"), not real key presses.
+Results: runner\results\b30-a957dea\live-20261219-031555-owners (one boot, all checks and picture regions passed; no crash, no device loss).
+
+== selftest lines
+[03:15:57.940] selftest: press press-1 F4
+[03:15:58.603] selftest PASS [strict]: B30: F4 opens ViceMenu, which takes input (its owner on top) (top 1 "ViceMenu"; ViceMenu open "Check for new versions at start?", row 0, input 1)
+[03:15:58.683] selftest: press press-2 DOWN
+[03:15:59.102] selftest PASS [strict]: B30: with this plugin's menu over ViceMenu, a Down press reaches only it: ViceMenu's row stays (top "ViceHookTest menu"; this menu got 1 Down; ViceMenu row 0 (was 0), input 0)
+[03:15:59.872] selftest: press press-3 DOWN
+[03:16:00.292] selftest PASS [strict]: B30: closing this plugin's menu hands input back to ViceMenu: the next Down moves its row (popped 1; top 1 "ViceMenu"; ViceMenu row 1 (was 0), input 1)
+[03:16:00.292] selftest: press press-4 F4
+[03:16:00.787] selftest PASS [strict]: B30: F4 closes ViceMenu and the game has input again (top 0 ""; ViceMenu open "")
+[03:16:00.787] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev a957dea; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== ViceHook.log, the stack
+[03:15:58.215] input: ViceMenu has input now (0 below it)
+[03:15:58.603] input: ViceHookTest menu has input now (1 below it)
+[03:15:59.753] input: ViceHookTest menu let go; ViceMenu has it now
+[03:16:00.454] input: ViceMenu let go; the game has it now
+
+== shotcheck
+shot PASS owners-two: ViceMenu on the left (100.0% drawn)
+shot PASS owners-two: the plugin's menu over it on the right, its orange title (4.9% within 40 of #FF8020)

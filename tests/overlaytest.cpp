@@ -9,6 +9,7 @@
 #include "../menu/settings.h"
 #include "../menu/theme.h"
 
+#include <functional>
 #include <thread>
 
 #include <cstdarg>
@@ -27,10 +28,37 @@ std::atomic<bool> g_perfLog{false};  // core.cpp's, which this test doesn't buil
 double perfMs() { return static_cast<double>(GetTickCount64()); }
 bool frameInFrameNow() { return false; }  // present.cpp's, which this test doesn't build: the overlay keeps its window
 void framePicture(const uint32_t*, int, int, RECT, int, int) {}
+void phonePictureSet(const uint32_t*, int, int) {}  // present.cpp's (B14)
 
 const std::wstring& vhDir() {
     static std::wstring d = L".";
     return d;
+}
+
+// gameatlas.cpp's, which this test doesn't build: a stand-in "box" font for drawGameText, every character the same
+// square glyph in a 32 x 32 distance field (4 px reach), 20 px advance at 32 px to the em
+int g_boxAtlas = -1;
+VH_API int gameAtlas(int*, int*, int*, float*) { return -1; }
+VH_API BOOL gameAtlasFont(int, char*, int, float*, float*) { return FALSE; }
+VH_API int gameAtlasSdf(const char* font, int* texture, int* width, int* height, float* em, float* spread) {
+    if (!font || strcmp(font, "box")) return -1;
+    if (g_boxAtlas < 0) {
+        std::vector<uint32_t> px(32 * 32);
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++) {
+                const float inside = std::min({x + 0.5f - 8, 24 - (x + 0.5f), y + 0.5f - 8, 24 - (y + 0.5f)});
+                const uint32_t v = static_cast<uint32_t>(std::clamp(0.5f + inside / 8, 0.f, 1.f) * 255 + 0.5f);
+                px[y * 32 + x] = v << 24 | v << 16 | v << 8 | v;
+            }
+        g_boxAtlas = createTextureFromPixels(px.data(), 32, 32);
+    }
+    *texture = g_boxAtlas, *width = 32, *height = 32, *em = 32, *spread = 4;
+    return 1;
+}
+VH_API BOOL gameAtlasSdfGlyph(const char*, const char* font, uint32_t, VhAtlasPlace* out) {
+    if (!font || strcmp(font, "box")) return FALSE;
+    *out = {0, 0, 32, 32, 8, 24, 20};
+    return TRUE;
 }
 
 namespace {
@@ -499,6 +527,48 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
              drawRect(0, 0, 1, 1, 0xFFFFFFFF);
          }),
          {{{32, 16}, 0xFFFFFFFF}}, "an endMask without a beginMask does nothing");
+
+    // B36: gradients and clips (64 x 32 window).
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFF0000FF, 0x0000FFFF, 0, 0, 0); }),
+         {{{32, 0}, 0xFFFB0004}, {{32, 16}, 0xFF7B0084}, {{32, 31}, 0xFF0400FB}}, "drawGradient fades from red at the top to blue at the bottom");
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFF0000FF, 0x0000FFFF, 1, 0, 0); }),
+         {{{0, 16}, 0xFFFD0002}, {{63, 16}, 0xFF0200FD}}, "drawGradient across fades from left to right");
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0, 2.f / 32); }),
+         {{{0, 16}, 0xFFFFFFFF}, {{1, 16}, 0xFFFFFFFF}, {{3, 16}, 0}, {{32, 16}, 0}}, "a line width draws only the outline, inside the rectangle");
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0.25f, 0); }),
+         {{{0, 0}, 0}, {{32, 16}, 0xFFFFFFFF}, {{63, 31}, 0}}, "a radius rounds the corners");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 0.5f);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             clipEnd();
+             drawRect(0.75f, 0.75f, 0.25f, 0.25f, 0xFF00FFFF);
+         }),
+         {{{8, 8}, 0xFFFFFFFF}, {{40, 8}, 0}, {{8, 24}, 0}, {{60, 28}, 0xFFFF00FF}}, "a clip keeps what is drawn inside its rectangle; after its clipEnd all shows");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
+             clipBegin(0.25f, 0, 0.75f, 1);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             clipEnd();
+             clipEnd();
+         }),
+         {{{8, 16}, 0}, {{20, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "nested clips: only where both rectangles meet");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
+             beginMask(zeros, 2, 2);
+             clipEnd();  // closes the mask opened inside it too
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{40, 16}, 0xFFFFFFFF}, {{8, 16}, 0xFFFFFFFF}}, "a clipEnd closes a mask opened inside its clip");
+    both(listOf([&] {
+             clipEnd();
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{40, 16}, 0xFFFFFFFF}}, "a clipEnd without a clipBegin does nothing");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{8, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "a clip left open clips what follows it, and the paint still works");
 
     // Additive images: a white picture.
     const std::wstring white = tempFile(L"vh-overlaytest-white.bmp");
@@ -1163,6 +1233,262 @@ int luaHudCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, 
 
 bool g_front = true;  // stands in for the game window being in front (this test has no game window)
 
+// drawTextStyled and drawGameText (B28): the picture each makes, read back from its texture.
+struct Made { int tex = -1, w = 0, h = 0; const uint32_t* px = nullptr; };
+Made lastStyled(const std::function<void()>& draw) {
+    overlayBeginFrame();
+    draw();
+    Made m;
+    if (g_building.empty() || g_building.back().kind != IMAGE_) return m;
+    m.tex = g_building.back().align;
+    std::lock_guard<std::mutex> lock(g_texLock);
+    const Texture& t = g_textures[m.tex];
+    m.w = t.pw, m.h = t.ph, m.px = t.pixels ? t.pixels->data() : nullptr;
+    return m;
+}
+// Opaque-ish pixels and their mean colour in rows [y0, y1)
+struct Ink { int n = 0; float r = 0, g = 0, b = 0; };
+Ink inkIn(const Made& m, int y0, int y1, bool (*keep)(uint32_t)) {
+    Ink k;
+    for (int y = std::max(0, y0); y < std::min(m.h, y1); y++)
+        for (int x = 0; x < m.w; x++) {
+            const uint32_t p = m.px[y * m.w + x];
+            if (!keep(p)) continue;
+            const float a = float(p >> 24);
+            k.n++, k.r += ((p >> 16) & 255) / a, k.g += ((p >> 8) & 255) / a, k.b += (p & 255) / a;
+        }
+    if (k.n) k.r /= k.n, k.g /= k.n, k.b /= k.n;
+    return k;
+}
+// The rows that hold any ink, top and bottom
+void inkRows(const Made& m, int* top, int* bottom) {
+    *top = m.h, *bottom = -1;
+    for (int y = 0; y < m.h; y++)
+        for (int x = 0; x < m.w; x++)
+            if (m.px[y * m.w + x] >> 24) *top = std::min(*top, y), *bottom = std::max(*bottom, y);
+}
+
+// layerBegin, layerEnd, layerDraw and drawBlur (B29): what overlayEndFrame publishes
+std::vector<Item> published(const std::function<void()>& draw) {
+    overlayBeginFrame();
+    draw();
+    overlayEndFrame();
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_published;
+}
+void panel(float dx, float dy, int rows) {
+    drawRect(0.1f + dx, 0.1f + dy, 0.3f, 0.5f, 0x101418E0);
+    for (int r = 0; r < rows; r++) {
+        char t[32];
+        snprintf(t, sizeof t, "Row %d", r);
+        drawText(t, 0.12f + dx, (0.12f + r * 0.001f) + dy, 0.02f, 0xFFFFFFFF, 0);  // the offset last, as layerDraw adds it
+    }
+    const float tri[] = {0.1f + dx, 0.1f + dy, 0.2f + dx, 0.1f + dy, 0.1f + dx, 0.2f + dy};
+    drawPoly(tri, 3, 0x3E9AFFFF);
+    drawLine(0.1f + dx, 0.65f + dy, 0.4f + dx, 0.65f + dy, 0.002f, 0xFF8020FF);
+}
+bool layerTests() {
+    bool all = true;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s layers: %s\n", ok ? "pass" : "FAIL", what);
+        all = all && ok;
+    };
+    const int layer = layerBegin(0);
+    check(layer >= 1 && layerBegin(0) == -1, "layerBegin(0) makes a layer; a second one on the same thread while recording is refused");
+    panel(0, 0, 50);
+    overlayBeginFrame();
+    std::thread([] { drawRect(0, 0, 1, 1, 0xFF0000FF); }).join();  // another thread draws into the frame, not the layer
+    const size_t other = g_building.size();
+    layerEnd();
+    check(other == 1, "while one thread records, another's draws go into the frame");
+    const auto direct = published([] { panel(0.05f, 0.02f, 50); });
+    const auto cached = published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(!direct.empty() && cached == direct, "layerDraw moved 0.05, 0.02 publishes what drawing it there directly does (rects, text, polygon, line)");
+    // Whether a frame was published: overlayEndFrame swaps a new list in, so the published list's storage changes. (Not
+    // g_dirty: the overlay thread, running by now, clears it after each repaint.)
+    auto list = [] {
+        std::lock_guard<std::mutex> lock(g_lock);
+        return static_cast<const void*>(g_published.data());
+    };
+    // the same layer and offset again: nothing to publish (the frame is unchanged)
+    const void* before = list();
+    published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(list() == before, "the same layer at the same place again: no repaint");
+    layerBegin(layer);
+    panel(0, 0, 50);
+    layerEnd();
+    before = list();
+    published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(list() == before, "recording the same calls again changes nothing");
+    layerBegin(layer);
+    panel(0, 0, 51);
+    layerEnd();
+    before = list();
+    const auto grown = published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(list() != before && grown.size() == direct.size() + 1, "a layer whose calls changed is painted again, with them");
+    // layers in layers, and twice in one frame
+    const int outer = layerBegin(0);
+    layerDraw(layer, 0.1f, 0);
+    drawRect(0, 0, 0.1f, 0.1f, 0x00FF00FF);
+    layerEnd();
+    const auto nested = published([&] { layerDraw(outer, 0, 0.1f); layerDraw(outer, 0, 0.2f); });
+    check(nested.size() == 2 * (grown.size() + 1) && std::abs(nested.back().y - 0.2f) < 1e-6f && std::abs(nested[0].x - 0.2f) < 1e-6f,
+          "a layer drawn inside another moves with it; a layer drawn twice is there twice");
+    // a mask doesn't move
+    const uint8_t grid[4] = {0, 255, 255, 0};
+    const int masked = layerBegin(0);
+    beginMask(grid, 2, 2);
+    drawRect(0, 0, 0.1f, 0.1f, 0xFFFFFFFF);
+    endMask();
+    layerEnd();
+    const auto m = published([&] { layerDraw(masked, 0.3f, 0.3f); });
+    check(m.size() == 3 && m[0].kind == MASK_ON_ && m[0].x == 0 && std::abs(m[1].x - 0.3f) < 1e-6f, "a mask's grid stays over the window; what is in it moves");
+    layerFree(masked);
+    check(published([&] { layerDraw(masked, 0, 0); }).empty() && layerBegin(masked) == -1, "a freed layer draws nothing and can't be recorded");
+    check(layerBegin(0) == masked, "its number is given out again");
+    layerEnd();
+    check(published([&] { layerDraw(999, 0, 0); layerDraw(-1, 0, 0); }).empty(), "a layer never made draws nothing");
+    // drawBlur: out of the painted list, into the present hook's; its tint is a rectangle
+    std::vector<OverlayBlur> blurs;
+    const auto b = published([&] { drawBlur(0.1f, 0.2f, 0.3f, 0.4f, 0.01f, 0x00000080); drawBlur(0, 0, 0, 1, 0.01f, 0); drawBlur(0, 0, 1, 1, 2, 0); });
+    overlayBlurRects(&blurs);
+    check(b.size() == 1 && b[0].kind == RECT_ && b[0].rgba == 0x00000080 && blurs.size() == 1 && blurs[0].x == 0.1f && blurs[0].h == 0.4f &&
+              blurs[0].strength == 0.01f,
+          "drawBlur: the blur goes to the frame's list, its tint is painted; no width or a strength past 1 is refused");
+    const int bl = layerBegin(0);
+    drawBlur(0.1f, 0.1f, 0.2f, 0.2f, 0.02f, 0);
+    layerEnd();
+    published([&] { layerDraw(bl, 0.5f, 0); });
+    overlayBlurRects(&blurs);
+    check(blurs.size() == 1 && std::abs(blurs[0].x - 0.6f) < 1e-6f, "a blur in a layer moves with it");
+    published([] { drawRect(0, 0, 0.1f, 0.1f, 0xFFFFFFFF); });
+    overlayBlurRects(&blurs);
+    check(blurs.empty(), "a frame with no blur has none");
+    // the plugin's cost: 2000 text rows drawn each frame against one layerDraw (the publish is ViceHook's, after it)
+    const int big = layerBegin(0);
+    panel(0, 0, 2000);
+    layerEnd();
+    LARGE_INTEGER f, t0, t1, t2;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t0);
+    for (int i = 0; i < 20; i++) overlayBeginFrame(), panel(0, 0, 2000);
+    QueryPerformanceCounter(&t1);
+    for (int i = 0; i < 20; i++) overlayBeginFrame(), layerDraw(big, 0, 0);
+    QueryPerformanceCounter(&t2);
+    const double directMs = 1000.0 * (t1.QuadPart - t0.QuadPart) / f.QuadPart / 20, layerMs = 1000.0 * (t2.QuadPart - t1.QuadPart) / f.QuadPart / 20;
+    printf("      a frame of 2000 rows: %.3f ms drawn, %.4f ms as a layer\n", directMs, layerMs);
+    check(layerMs * 20 < directMs, "a cached layer costs the plugin a twentieth of drawing it, or less");
+    overlayBeginFrame();
+    overlayEndFrame();
+    return all;
+}
+
+bool styledTextTests() {
+    overlaySizeForTest(1280, 720);
+    bool all = true;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s styled text: %s\n", ok ? "pass" : "FAIL", what);
+        all = all && ok;
+    };
+    VhTextStyle st{sizeof(VhTextStyle)};
+    st.textSize = 0.08f, st.rgba = 0xFFFFFFFF, st.rgbaBottom = 0xFF0000FF;
+    st.outline = 0.005f, st.outlineRgba = 0x000000FF;
+    const int grad = textStyleCreate(&st);
+    check(grad >= 0 && textStyleCreate(&st) == grad, "the same values give the same style");
+    VhTextStyle tiny{8};
+    check(textStyleCreate(nullptr) == -1 && textStyleCreate(&tiny) >= 0 && textStyleCreate(&tiny) != grad,
+          "a null style is refused, a short one reads as zeros");
+
+    const Made g = lastStyled([&] { drawTextStyled("HHHH", 0.1f, 0.1f, 0, 0, grad); });
+    check(g.px && g.w > 0, "drawTextStyled makes a picture and draws it");
+    if (!g.px) return false;
+    int top, bottom;
+    inkRows(g, &top, &bottom);
+    // fill: bright pixels (not the black outline); the top third whiter, the bottom third redder
+    auto fill = [](uint32_t p) { return (p >> 24) > 250 && ((p >> 16) & 255) > 128; };
+    const int third = (bottom - top) / 3;
+    const Ink up = inkIn(g, top, top + third, fill), down = inkIn(g, bottom - third, bottom + 1, fill);
+    check(up.n && down.n && up.g > down.g + 0.3f && down.r > 0.9f, "a gradient from white at the top to red at the bottom");
+    auto dark = [](uint32_t p) { return (p >> 24) > 250 && ((p >> 16) & 255) < 30 && ((p >> 8) & 255) < 30; };
+    check(inkIn(g, 0, g.h, dark).n > 100, "a black outline around it");
+    check(lastStyled([&] { drawTextStyled("HHHH", 0.1f, 0.1f, 0, 0, grad); }).tex == g.tex, "drawn again: the same picture, kept");
+
+    // a shadow 0.01 of 720 (7 px) down and right: ink below the text's own
+    VhTextStyle sh = st;
+    sh.outline = 0, sh.rgbaBottom = 0, sh.shadowX = sh.shadowY = 0.01f, sh.shadowRgba = 0x00FF00FF;
+    const Made s = lastStyled([&] { drawTextStyled("HHHH", 0.1f, 0.1f, 0, 0, textStyleCreate(&sh)); });
+    int sTop, sBottom;
+    inkRows(s, &sTop, &sBottom);
+    auto green = [](uint32_t p) { return (p >> 24) > 250 && ((p >> 8) & 255) > 250 && ((p >> 16) & 255) < 5; };
+    check(s.px && inkIn(s, sBottom - 5, sBottom + 1, green).n > 10, "a green shadow below and to the right");
+
+    // wrapping: four words in a box narrower than two of them make more lines; shrinking fits them in the box
+    VhTextStyle wr{sizeof(VhTextStyle)};
+    wr.textSize = 0.05f, wr.rgba = 0xFFFFFFFF;
+    const char* words = "one two three four";
+    const Made line = lastStyled([&] { drawTextStyled(words, 0.1f, 0.1f, 0, 0, textStyleCreate(&wr)); });
+    wr.fit = VH_TEXT_WRAP;
+    const Made wrapped = lastStyled([&] { drawTextStyled(words, 0.1f, 0.1f, 0.1f, 0, textStyleCreate(&wr)); });
+    check(line.px && wrapped.px && wrapped.h > line.h * 2 && wrapped.w < line.w, "wrapped in a box 128 px wide: 3 lines or more");
+    wr.fit = VH_TEXT_SHRINK;
+    const Made shrunk = lastStyled([&] { drawTextStyled(words, 0.1f, 0.1f, 0.1f, 0.05f, textStyleCreate(&wr)); });
+    int kTop, kBottom;
+    if (shrunk.px) inkRows(shrunk, &kTop, &kBottom);
+    check(shrunk.px && kBottom - kTop <= 36 + 2, "shrunk to fit a box 128 x 36 px");
+
+    // tracking widens; kerning off widens AVAVAV (Segoe UI kerns AV)
+    wr.fit = VH_TEXT_ONE_LINE;
+    const Made plain = lastStyled([&] { drawTextStyled("AVAVAV", 0.1f, 0.1f, 0, 0, textStyleCreate(&wr)); });
+    wr.tracking = 0.2f;
+    const Made tracked = lastStyled([&] { drawTextStyled("AVAVAV", 0.1f, 0.1f, 0, 0, textStyleCreate(&wr)); });
+    wr.tracking = 0, wr.noKerning = 1;
+    const Made unkerned = lastStyled([&] { drawTextStyled("AVAVAV", 0.1f, 0.1f, 0, 0, textStyleCreate(&wr)); });
+    check(plain.px && tracked.w >= plain.w + 30 && unkerned.w > plain.w, "tracking spreads the letters, no kerning widens AVAVAV");
+    printf("      widths: plain %d, tracked %d, unkerned %d\n", plain.w, tracked.w, unkerned.w);
+
+    // centred on its point with no box; right-aligned ends there
+    wr.noKerning = 0, wr.align = 1;
+    overlayBeginFrame();
+    drawTextStyled("Centre", 0.5f, 0.5f, 0, 0, textStyleCreate(&wr));
+    const Item centred = g_building.empty() ? Item{} : g_building.back();
+    check(!g_building.empty() && std::abs((centred.x + centred.w / 2) - 0.5f) < 0.01f, "centred on x with no box");
+
+    // the software path's text (GDI)
+    g_softText = true;
+    const Made soft = lastStyled([&] { drawTextStyled("Soft HHHH", 0.1f, 0.1f, 0, 0, grad); });
+    g_softText = false;
+    check(soft.px && soft.tex != g.tex && inkIn(soft, 0, soft.h, dark).n > 50, "the software path draws it too, outlined");
+
+    // the game's font: "box" squares, 5 glyphs in two words; wrapped in a box 3 glyphs wide, the second word moves down
+    VhTextStyle gs{sizeof(VhTextStyle)};
+    gs.textSize = 32.f / 720, gs.rgba = 0xFFFFFFFF;
+    const int gstyle = textStyleCreate(&gs);
+    const Made one = lastStyled([&] { drawGameText("box", "AB CDE", 0.1f, 0.1f, 0, 0, gstyle); });
+    gs.fit = VH_TEXT_WRAP;
+    const Made two = lastStyled([&] { drawGameText("box", "AB CDE", 0.1f, 0.1f, 64.f / 1280, 0, textStyleCreate(&gs)); });
+    int oTop, oBottom, tTop, tBottom;
+    if (one.px) inkRows(one, &oTop, &oBottom);
+    if (two.px) inkRows(two, &tTop, &tBottom);
+    // each square is 16 px on a 20 px pen step; a row across the first line's middle crosses 5 squares
+    int runs = 0;
+    if (one.px)
+        for (int x = 1, y = (oTop + oBottom) / 2; x < one.w; x++)
+            runs += (one.px[y * one.w + x] >> 24) > 128 && (one.px[y * one.w + x - 1] >> 24) <= 128;
+    check(one.px && runs == 5 && oBottom - oTop >= 14 && oBottom - oTop <= 18, "game text: 5 squares 16 px high on one line");
+    check(two.px && tBottom - tTop > 2 * 16, "game text wrapped: the second word on a line of its own");
+    lastStyled([&] { drawGameText("nofont", "AB", 0.1f, 0.1f, 0, 0, gstyle); });
+    check(g_building.empty(), "a font with no atlas draws nothing");
+
+    // styleDilate: one pixel grown by 2 covers what is 2 px from it, part of what is 2.2 px, and nothing 3 px away
+    std::vector<uint8_t> dot(11 * 11, 0);
+    dot[5 * 11 + 5] = 255;
+    const std::vector<uint8_t> grown = styleDilate(dot, 11, 11, 2);
+    check(grown[5 * 11 + 7] == 255 && grown[5 * 11 + 8] == 0 && grown[6 * 11 + 7] > 0 && grown[6 * 11 + 7] < 255,
+          "the outline grows the text by its width, antialiased at the edge");
+    overlaySizeForTest(0, 0);
+    return all;
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { fprintf(stderr, "usage: overlaytest <image> <out.png>\n"); return 2; }
     g_toastsSeen = [] { return g_front; };
@@ -1362,6 +1688,8 @@ int wmain(int argc, wchar_t** argv) {
     printf("%s toasts are seen only while the window the overlay thread found is in front or in plain view\n",
            front && none && published && behind ? "pass" : "FAIL");
     ok = ok && front && none && published && behind;
+    ok = styledTextTests() && ok;
+    ok = layerTests() && ok;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;
 }

@@ -1,0 +1,3 @@
+{"kind": "overlay", "regions": [
+  {"name": "the banshee's picture", "box": [0.10, 0.20, 0.20, 0.36], "expect": "drawn"},
+  {"name": "the Kozlov Hind's picture", "box": [0.40, 0.20, 0.20, 0.36], "expect": "drawn"}]}

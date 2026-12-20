@@ -1,0 +1,29 @@
+name: Test a ViceHook mod
+description: Runs a ViceHook mod's tests with vh test, on Linux or Windows. A Lua mod (mod/manifest.ini) gets Lua 5.4 first on Linux.
+inputs:
+  path:
+    description: The mod's folder, from the repository's root
+    default: .
+  lua:
+    description: A Lua 5.4 to run a Lua mod's tests with (default lua5.4, which this action installs on Linux)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Lua 5.4 for a Lua mod
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        VH_MOD: ${{ inputs.path }}
+      run: |
+        if [ -f "$VH_MOD/mod/manifest.ini" ] && ! command -v lua5.4 > /dev/null; then
+          sudo apt-get update && sudo apt-get install -y lua5.4
+        fi
+    - name: vh test
+      shell: pwsh
+      env:
+        VH_MOD: ${{ inputs.path }}
+        VH_LUA: ${{ inputs.lua }}
+      run: |
+        $vh = Join-Path $env:GITHUB_ACTION_PATH '../../../tools/vh.ps1'
+        if ($env:VH_LUA) { & $vh test $env:VH_MOD -Lua $env:VH_LUA } else { & $vh test $env:VH_MOD }

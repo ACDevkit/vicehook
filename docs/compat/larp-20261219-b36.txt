@@ -1,0 +1,82 @@
+larp (LarpCity) 3384f9f, 2026-12-19, rt.ps1 -NoMenu -Word shapes on a dev build of branch b36 (on main f86e17a), with ViceLua.asi beside it and scripts\vh-shapes (tests/luamods) in the mods folder. Row B36: gradients, clip rectangles and a canvas (a layer). One boot: 2 checks PASS, and tools/shotcheck.py passed all 16 regions of tests/shots/shapes-drawn.json (gradient colours top and bottom, rounded corner, outline, list rows only inside the clip box, the canvas, the Lua gradient and the Lua clip).
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[15:08:22.234] ViceHook 0.23.0 (dev f86e17a-dirty) in <mods>
+[15:08:24.207] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[15:08:24.207] natives bound: 6820
+[15:08:24.226] pattern pin: game+0x381A110
+[15:08:24.242] pattern unpin: game+0x205D410
+[15:08:24.257] pattern script_call: game+0x3DE1F10
+[15:08:24.269] pattern newobj: game+0x7CD470
+[15:08:24.279] pattern young_space: game+0xABCE178
+[15:08:24.279] pattern old_space: game+0xABCE1E8
+[15:08:24.307] pattern autosave_job: game+0x78B2680
+[15:08:24.324] pattern outfit_request: game+0x27993D0
+[15:08:24.362] pattern pay_credit: game+0x11FC930
+[15:08:24.401] pattern no_transaction: game+0xAB3CD80
+[15:08:24.411] pattern local_inventory: game+0x2EDE700
+[15:08:24.427] pattern pay_out: game+0x11FC840
+[15:08:24.451] pattern ped_pool: game+0xABB6918
+[15:08:24.467] pattern vehicle_pool: game+0xABBE8C8
+[15:08:24.483] pattern object_pool: game+0xABBE2E8
+[15:08:24.491] pattern entity_handle: game+0x2A6520
+[15:08:24.505] pattern pickup_resolve: game+0x5897A00
+[15:08:24.526] pattern item_definition: game+0x3338D40
+[15:08:24.540] pattern objective_set: game+0x44CD584
+[15:08:24.555] pattern objective_clear: game+0x44BC7A0
+[15:08:24.567] pattern hint_builder: game+0x44F2520
+[15:08:24.578] pattern subtitle_add: game+0x27F76F0
+[15:08:24.604] pattern subtitle_remove: game+0x27F7D40
+[15:08:24.625] pattern subtitle_data: game+0xAB83DC8
+[15:08:24.636] pattern tip_ctor: game+0x237EA50
+[15:08:24.646] pattern toast_ctor: game+0x5A7A130
+[15:08:24.658] pattern prompt_lookup: game+0x29E8D30
+[15:08:24.676] pattern prompt_set_text: game+0x508D30
+[15:08:24.693] pattern blip_pool: game+0x7BC6828
+[15:08:24.704] pattern text_lookup: game+0x37580D0
+[15:08:24.718] pattern text_of_label: game+0xB85CF0
+[15:08:24.730] pattern inventory_for_each: game+0x2EB7360
+[15:08:24.740] pattern item_lookup: game+0x2EB6CA0
+[15:08:24.755] pattern inventory_ready: game+0x129270
+[15:08:24.764] pattern tc_vars: game+0xAB7ED20
+[15:08:24.773] pattern tc_manager: game+0xAB468C0
+[15:08:24.780] pattern tc_push: game+0x52A9890
+[15:08:24.794] pattern new_array: game+0xAEB590
+[15:08:24.806] pattern shop_catalog: game+0xABB8E50
+[15:08:24.816] pattern entity_ref: game+0x526E340
+[15:08:24.825] pattern skeleton: game+0x4E258A0
+[15:08:24.828] pattern pose_pass: game+0x4DA5740
+[15:08:24.837] pattern pose_local: game+0x4DA5A80
+[15:08:24.849] pattern txd_image: game+0x1A2FED0
+[15:08:24.859] pattern ui_store_image: game+0x4037A10
+[15:08:24.875] pattern sprite_record: game+0x1CC3750
+[15:08:24.882] pattern plate_setup: game+0x1293F30
+[15:08:24.912] pattern radio_manager: game+0xAB5CDF8
+[15:08:24.944] pattern radio_build: game+0x19843AC
+[15:08:24.956] pattern radio_emitter: game+0x4FD4560
+[15:08:25.049] tick on PLAYER_PED_ID at game+0x4504480
+[15:08:25.569] plugin ViceHookTest.asi loaded
+[15:08:25.692] plugin ViceLua.asi loaded
+[15:09:12.336] selftest: waiting for the player ped
+[15:09:12.343] selftest: player ped found, checking in 1 s (loaded into a running world)
+[15:09:12.343] selftest: the start: 12:00, weather sunny
+[15:09:13.372] selftest PASS [strict]: B36: the canvas is a layer recorded once (1)
+[15:09:13.433] selftest PASS [strict]: B36: the Lua mod draws its gradient and clipped rectangle (ready 1)
+[15:09:13.767] selftest: picture shapes-drawn overlay
+[15:09:14.333] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.23.0 dev f86e17a-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

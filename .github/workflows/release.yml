@@ -77,12 +77,13 @@ jobs:
             build/loader/Release/xinput1_4.dll
             build/Release/ViceHookKelvaroq.dll
             ViceHook-*.zip
+            vicehook-*.vsix
             vicehook-bundle.json
             examples/garage/dist/*.zip
       - name: Draft release
         shell: pwsh
         run: |
-          $files = (Get-ChildItem ViceHook-*.zip, ViceHook-*.zip.sha256, vicehook-bundle.json, vicehook-bundle.json.sha256, examples/garage/dist/*.zip, examples/garage/dist/*.zip.sha256).FullName
+          $files = (Get-ChildItem ViceHook-*.zip, ViceHook-*.zip.sha256, vicehook-*.vsix, vicehook-*.vsix.sha256, vicehook-bundle.json, vicehook-bundle.json.sha256, examples/garage/dist/*.zip, examples/garage/dist/*.zip.sha256).FullName
           # A dry run's tag does not exist, and a draft makes none
           $how = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { '--title', "DRY RUN v$env:VERSION (delete me)" } else { '--verify-tag', '--title', "ViceHook $env:VERSION" }
           gh release create $env:TAG --draft @how --notes-file build/release-page.md @files

@@ -18,3 +18,9 @@ target_include_directories(MyPlugin PRIVATE "${VICEHOOK_SDK}/inc")
 target_link_libraries(MyPlugin PRIVATE "${VICEHOOK_SDK}/lib/ViceHook.lib")
 target_compile_definitions(MyPlugin PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(MyPlugin PRIVATE /W4 /WX /utf-8)
+
+# vhsim, the plugin simulator, in build/vhsim: it runs the plugin with no game (SDK/sim/README.md).
+option(VICEHOOK_SIM "Build vhsim, the plugin simulator" ON)
+if(VICEHOOK_SIM AND EXISTS "${VICEHOOK_SDK}/sim/CMakeLists.txt")
+  add_subdirectory("${VICEHOOK_SDK}/sim" vhsim-build)
+endif()

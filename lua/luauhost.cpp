@@ -140,7 +140,7 @@ constexpr const char* kNotYet = "not in ViceHook yet";
 bool encode(lua_State* L, int i, std::string& out, int depth, std::string* why) {
     i = lua_absindex(L, i);
     switch (lua_type(L, i)) {
-    case LUA_TNIL: out += "null"; return true;
+    case LUA_TNIL: case LUA_TNONE: out += "null"; return true;  // an emit with no payload at all is a null one
     case LUA_TBOOLEAN: out += lua_toboolean(L, i) ? "true" : "false"; return true;
     case LUA_TNUMBER: {
         const double d = lua_tonumber(L, i);

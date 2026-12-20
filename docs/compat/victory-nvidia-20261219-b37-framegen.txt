@@ -1,0 +1,96 @@
+VIctory-NVIDIA c71899d, 2026-12-19, B37: ViceHookTest part framegen on a dev build of branch b37, ViceHook.ini [overlay] in_frame=1, the layer started with --dlss quality --framegen 2 (DLSS frame generation 2x on an RTX 5060 Ti, NVIDIA's Streamline files from the layer repository's nvidia-sdk). 8 window pictures (PrintWindow: the frame shown last, generated or not) with a still magenta square: the square in all 8 (this boot and b37-fg-...-180735). 8 more with the square changing between magenta and green every game frame: each picture pure magenta or pure green, measured over the square's box (G G M M M G M M), never the grey a blend of the two would give. The same with no frame generation: M G G M M M G G. So the overlay is drawn on each shown frame after frame generation, not blended by it.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[18:20:07.897] ViceHook 0.25.0 (dev 926d1e9-dirty) in <mods>
+[18:20:10.245] game image at <addr> (victory-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[18:20:10.245] natives bound: 6820
+[18:20:10.262] pattern pin: game+0x381A110
+[18:20:10.275] pattern unpin: game+0x205D410
+[18:20:10.286] pattern script_call: game+0x3DE1F10
+[18:20:10.296] pattern newobj: game+0x7CD470
+[18:20:10.305] pattern young_space: game+0xABCE178
+[18:20:10.305] pattern old_space: game+0xABCE1E8
+[18:20:10.328] pattern autosave_job: game+0x78B2680
+[18:20:10.342] pattern outfit_request: game+0x27993D0
+[18:20:10.380] pattern pay_credit: game+0x11FC930
+[18:20:10.418] pattern no_transaction: game+0xAB3CD80
+[18:20:10.427] pattern local_inventory: game+0x2EDE700
+[18:20:10.442] pattern pay_out: game+0x11FC840
+[18:20:10.467] pattern ped_pool: game+0xABB6918
+[18:20:10.482] pattern vehicle_pool: game+0xABBE8C8
+[18:20:10.497] pattern object_pool: game+0xABBE2E8
+[18:20:10.503] pattern entity_handle: game+0x2A6520
+[18:20:10.517] pattern pickup_resolve: game+0x5897A00
+[18:20:10.538] pattern item_definition: game+0x3338D40
+[18:20:10.551] pattern objective_set: game+0x44CD584
+[18:20:10.564] pattern objective_clear: game+0x44BC7A0
+[18:20:10.575] pattern hint_builder: game+0x44F2520
+[18:20:10.586] pattern subtitle_add: game+0x27F76F0
+[18:20:10.613] pattern subtitle_remove: game+0x27F7D40
+[18:20:10.633] pattern subtitle_data: game+0xAB83DC8
+[18:20:10.643] pattern tip_ctor: game+0x237EA50
+[18:20:10.653] pattern toast_ctor: game+0x5A7A130
+[18:20:10.664] pattern prompt_lookup: game+0x29E8D30
+[18:20:10.683] pattern prompt_set_text: game+0x508D30
+[18:20:10.699] pattern blip_pool: game+0x7BC6828
+[18:20:10.711] pattern text_lookup: game+0x37580D0
+[18:20:10.727] pattern text_of_label: game+0xB85CF0
+[18:20:10.738] pattern inventory_for_each: game+0x2EB7360
+[18:20:10.747] pattern item_lookup: game+0x2EB6CA0
+[18:20:10.763] pattern inventory_ready: game+0x129270
+[18:20:10.772] pattern tc_vars: game+0xAB7ED20
+[18:20:10.781] pattern tc_manager: game+0xAB468C0
+[18:20:10.788] pattern tc_push: game+0x52A9890
+[18:20:10.803] pattern new_array: game+0xAEB590
+[18:20:10.817] pattern shop_catalog: game+0xABB8E50
+[18:20:10.827] pattern entity_ref: game+0x526E340
+[18:20:10.837] pattern skeleton: game+0x4E258A0
+[18:20:10.843] pattern pose_pass: game+0x4DA5740
+[18:20:10.855] pattern pose_local: game+0x4DA5A80
+[18:20:10.869] pattern txd_image: game+0x1A2FED0
+[18:20:10.882] pattern ui_store_image: game+0x4037A10
+[18:20:10.901] pattern sprite_record: game+0x1CC3750
+[18:20:10.910] pattern plate_setup: game+0x1293F30
+[18:20:10.947] pattern radio_manager: game+0xAB5CDF8
+[18:20:10.986] pattern radio_build: game+0x19843AC
+[18:20:11.006] pattern radio_emitter: game+0x4FD4560
+[18:20:11.129] tick on PLAYER_PED_ID at game+0x4504480
+[18:20:11.743] plugin ViceHookTest.asi loaded
+[18:20:47.212] selftest: waiting for the player ped
+[18:20:47.216] selftest: player ped found, checking in 1 s (loaded into a running world)
+[18:20:47.216] selftest: the start: 12:00, weather sunny
+[18:20:55.706] selftest PASS [strict]: B37: the present hook runs while the game shows frames (in_frame 1; over 5 s the hook saw 730 presents for 87 game frames (8.39 to 1))
+[18:20:56.269] selftest: picture framegen-w1 window
+[18:20:58.501] selftest: picture framegen-w2 window
+[18:21:00.541] selftest: picture framegen-w3 window
+[18:21:02.324] selftest: picture framegen-w4 window
+[18:21:07.401] selftest: picture framegen-w5 window
+[18:21:10.130] selftest: picture framegen-w6 window
+[18:21:12.305] selftest: picture framegen-w7 window
+[18:21:14.338] selftest: picture framegen-w8 window
+[18:21:16.108] selftest: picture framegen-frame frame
+[18:21:18.550] selftest: picture framegen-flip1 window
+[18:21:20.646] selftest: picture framegen-flip2 window
+[18:21:22.695] selftest: picture framegen-flip3 window
+[18:21:24.759] selftest: picture framegen-flip4 window
+[18:21:26.673] selftest: picture framegen-flip5 window
+[18:21:28.822] selftest: picture framegen-flip6 window
+[18:21:30.863] selftest: picture framegen-flip7 window
+[18:21:32.808] selftest: picture framegen-flip8 window
+[18:21:34.612] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.25.0 dev 926d1e9-dirty; game build 1794606036 (Xbox Series 1.0.2.1); layer VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f.dll)
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)
+vicerpf_mods: 1 rebuilt files under <mods>\rpf
+  \common.rpf
+game image at <addr>
+original executable <game>\game_scarlett_master.exe: mapped
+entry RVA 0x56A1EC8, CreateFileW slot 0x6793900, CreateFile2 slot 0x0
+archive signature switch RVA 0x8EC200
+archive signature check off at <addr>
+entry point at <addr>: MH_OK
+CreateFileW at <addr>: MH_OK
+CreateFile2: not imported
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf
+open G:\common.rpf
+  -> <mods>\rpf\common.rpf

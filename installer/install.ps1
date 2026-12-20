@@ -63,7 +63,9 @@
 #   -Uninstall               remove what this installer put in each folder (ViceHook-installed.json; before 0.12.0,
 #                            the official builds there). A file changed since is kept, so are ViceMenu.ini and scripts\
 #   -Doctor                  check each folder and say what is wrong: a missing or unknown ViceHook.dll, a ViceMenu.asi
-#                            from another release, a second ViceHook, the loader in a mods folder, files turned off
+#                            from another release, a second ViceHook, the loader in a mods folder, files turned off,
+#                            and a plugin whose manifest (<name>.manifest.ini) asks for an export, a newer ViceHook or
+#                            a tool that isn't here
 #   -Toggle <files>          turn these files off in each folder (<file>.off, as VODKA's launcher does), or back on
 #   -Menu <name>             Kerosene, ViceMenu or None, for every folder (see above)
 #   -Mod <zips>              install these Lua mods or mod packages instead of ViceHook (VISE's .vmod too)
@@ -125,15 +127,15 @@ param(
     [switch]$GetVicerpf,
     [switch]$NoPrompt,
     [string]$VictoryHome = $env:VICTORY_HOME,
-    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.4.0/vicerpf-v0.4.0-windows-x64.zip',
-    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.1.0/vicerpf_mods.dll',
+    [string]$VicerpfUrl = 'https://github.com/0x000NULL/vicerpf/releases/download/v0.7.0/vicerpf-v0.7.0-windows-x64.zip',
+    [string]$VicerpfLoaderUrl = 'https://github.com/0x000NULL/vicerpf-modloader/releases/download/v0.2.2/vicerpf_mods.dll',
     [string[]]$GameProcess = @('game_scarlett_master', 'victory', 'larp', 'vodka', 'darner')  # a package waits for these to close
 )
 $ErrorActionPreference = 'Stop'
 # The vicerpf release a package's data\ is installed with when none is on this PC, and its zip's SHA-256. Since 0.4.0
-# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader, the release vicerpf 0.4.0 names.
-$vicerpfPin = @{ Version = '0.4.0'; Sha256 = '6a3161dfe80466b796e583e94589dca2a98610c4bb42ef494fcf3df600ca86fa' }
-$loaderPin = @{ Version = '0.1.0'; Sha256 = '0d09b392b65ce32cadcd727a5a9a7bc158ed28572deb2f0e100a0cea0310ea69' }
+# its zip has no loader: vicerpf_mods.dll comes from vicerpf-modloader, the release vicerpf 0.7.0 names (0.2.2).
+$vicerpfPin = @{ Version = '0.7.0'; Sha256 = 'a56d63d6cc338bd21b27bb1e0a93f15dcae5ba328cd3e5494e517cc2a7de9f96' }
+$loaderPin = @{ Version = '0.2.2'; Sha256 = '2726fcc232bed54659b34a2b39702d8ca5a6cbfeb3ddfaee63c2ecf7b0229473' }
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
 # bin\ViceHook.dll and bin\ViceMenu.asi of every official release zip, by SHA-256
@@ -190,6 +192,20 @@ $official = @{
     'd273893bd0c229dca991299a7cc8a32e2259a0c02d15f4f0fdadd2985845cc15' = 'ViceMenu.asi 0.18.0'
     '94ca6b73cba2758458484b5ae694b5912fc593fcf9daee14d278188276925c95' = 'ViceHook.dll 0.19.0'
     'cead51835f0a6145f8a903b8f0990af1637ce55f1ae8cf2fd893d2ac776ebb1e' = 'ViceMenu.asi 0.19.0'
+    'f16a03e7bd13735acb4af59456485b8a8000900180034a5053b4ad982c46e681' = 'ViceHook.dll 0.20.0'
+    '776124cf4debfac84401d4dd68f134149568a7a5a08ceba1e670c29d945bb406' = 'ViceMenu.asi 0.20.0'
+    '5dd41587d97260af4be7daf5b0b491b25cae72ca09d2dda0dfa56dc504cd2b17' = 'ViceHook.dll 0.21.0'
+    '417f0fef523fd481452a6fd26dc19bad5b96911f1b47838c9822487c5922257a' = 'ViceMenu.asi 0.21.0'
+    'cd519c078012dac337229508ae917533e37f1762e4fa85199edf04ef9b22cf90' = 'ViceHook.dll 0.21.1'
+    '49c0d365bef3c60ab57b6ee93a8dc041a7eb937156a20608461d8013788dbe03' = 'ViceMenu.asi 0.21.1'
+    '89ef936661d8b86cdb10eff9716e91d8ad9b599ad12d68fa0cccf08dfc2536e9' = 'ViceHook.dll 0.22.0'
+    'e915dcfc40d1e54d52c92103146424277350d242b05cbb10e1084d789e9bbcb5' = 'ViceMenu.asi 0.22.0'
+    '30ff39265c84a909d1c6bac1f4067eb90e9ae11631fd5b9db6d762da1514224b' = 'ViceHook.dll 0.23.0'
+    '91afaf6641c64432444cca5ef5966146f980751783753843e07b6664e08a9bcc' = 'ViceMenu.asi 0.23.0'
+    'bd273938460b5717cbfe666119913b0a3a0713dc3504029b7fa80a3f3e9ef16c' = 'ViceHook.dll 0.24.0'
+    '4b735d3e5d8354b87d520e6448312b0b60c6958cbf4910633edf47623162ff80' = 'ViceMenu.asi 0.24.0'
+    '522cc3fda58973da3fcd277a20b66008f09cb92fcc9fe3f63b3e99c3539626e7' = 'ViceHook.dll 0.25.0'
+    'ba003d9bc6fa8ddcfabb3df7a0f1f509da91b28916cec577c45687faf4d877e2' = 'ViceMenu.asi 0.25.0'
 }
 
 # Mods that ship their own ViceHook.dll, by the plugin they put beside it
@@ -1207,6 +1223,32 @@ function Doctor-Here([string]$dir) {
     }
     foreach ($o in @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.(asi|dll)\.(off|disabled)$' })) {
         Say $o.Name 'turned off'
+    }
+    # A plugin's manifest (<name>.manifest.ini beside <name>.asi): what it needs, as ViceHook checks it before it loads one
+    $hookPe = $(if (($hb = Read-Bytes (Join-Path $dir 'ViceHook.dll'))) { Get-PeInfo $hb })
+    foreach ($m in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.manifest.ini' -ErrorAction SilentlyContinue)) {
+        $asi = $m.Name -replace '\.manifest\.ini$', '.asi'
+        if (-not [IO.File]::Exists((Join-Path $dir $asi))) { continue }
+        $vals = @{}
+        $inPlugin = $false
+        foreach ($line in [IO.File]::ReadAllLines($m.FullName)) {
+            if ($line -match '^\s*\[(.+)\]\s*$') { $inPlugin = $Matches[1].Trim() -eq 'plugin'; continue }
+            if ($inPlugin -and $line -match '^\s*([A-Za-z_]+)\s*=\s*(.*?)\s*$') { $vals[$Matches[1].ToLower()] = $Matches[2] }
+        }
+        $why = @()
+        if ($vals.min_vicehook -and $hookPe -and $hookPe.Version -ne 'unknown') {
+            if ([version]($vals.min_vicehook) -gt [version]($hookPe.Version)) { $why += "needs ViceHook $($vals.min_vicehook) or newer (this is $($hookPe.Version))" }
+        }
+        $missing = @(@($vals.exports -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Where-Object { $hookPe -and $hookPe.Names -notcontains $_ })
+        if ($missing) { $why += "needs $(if ($missing.Count -gt 1) { 'exports' } else { 'the export' }) $($missing -join ', '), which this ViceHook doesn't have" }
+        foreach ($t in @($vals.tools -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+            $at = @((Join-Path $dir $t))
+            if ($t -eq 'vicerpf.exe') { $at += @((Join-Path $env:LOCALAPPDATA 'ViceHook\vicerpf\vicerpf.exe'), (Join-Path $dir 'vicerpf\vicerpf.exe')) }
+            if (-not (@($at | Where-Object { [IO.File]::Exists($_) }) -or (Get-Command $t -CommandType Application -ErrorAction SilentlyContinue))) {
+                $why += "needs $t, which isn't here (the mods folder, beside ViceHook.dll or on PATH)"
+            }
+        }
+        if ($why) { Say $asi "won't load: it $($why -join '; it ')" $true } else { Say $asi 'has what its manifest needs' }
     }
     $script:doctorProblems
 }

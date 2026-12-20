@@ -1,0 +1,133 @@
+larp, 2026-12-19: the 15 most used mods for other platforms, each alone beside ViceHook (self-test part others: the host check, 20 s of play with no fault, and for mods with a key a picture before and after it). Jobs g9a-eb38a3d and g9b-eb38a3d (ViceHook dev eb38a3d, after 0.20.0), and the rerun g9c-98f143d (ViceHook and ViceLuau dev 98f143d, after 0.21.0). Each mod is its author's own release, or built from its source at the release tag, read first; no installer or packager was run. The lines below are each run's ViceHook.log, cut to the plugin and self-test lines, and its picture checks.
+No run crashed, lost the GPU device or had a fault line. The host check fails, as expected, for ViceHook's own plugins (HeavyWeight, ViceWave, LARP-SpotifyRadio) and for Luau scripts, which load through ViceLuau.asi.
+
+== g9a-eb38a3d g9-coop-larp-nomenu-others F8-20261219-091536-run1
+[09:15:38.763] plugin story_probe.asi loaded
+[09:15:38.763] ScriptHook VI plugin story_probe.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:16:22.600] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin story_probe.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14); )
+[09:16:42.619] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:16:47.212] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F8 1, the key went through 1)
+[09:16:47.212] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+== g9a-eb38a3d g9-modmee-larp-nomenu-others F5-20261219-091418-run1
+[09:14:20.564] plugin modmee.asi loaded
+[09:14:20.565] VISE plugin modmee.asi: Modmee Character Editor 0.4.4 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[09:15:03.513] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin modmee.asi: Modmee Character Editor 0.4.4 by Modmee (built on KLVS and Z-ROX research), ABI 1.1, on ViceHook's VISE host (ABI 1.8); )
+[09:15:03.517] plugin modmee.asi takes 5.7 ms a frame (over 5 ms): the game may stutter (console: perf)
+[09:15:23.527] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:15:28.487] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F5 1, the key went through 1)
+[09:15:28.487] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+== g9a-eb38a3d g9-radio-larp-nomenu-others-20261219-091302-run1
+[09:13:04.748] plugin gta6-custom-radio.asi loaded
+[09:13:04.892] VISE plugin gta6-custom-radio.asi: gta6-custom-radio 1.9.2 by based on GTA6-FM by mastersword64, ABI 1.8, on ViceHook's VISE host (ABI 1.8)
+[09:13:47.387] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin gta6-custom-radio.asi: gta6-custom-radio 1.9.2 by based on GTA6-FM by mastersword64, ABI 1.8, on ViceHook's VISE host (ABI 1.8); )
+[09:14:07.438] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:14:07.438] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9a-eb38a3d g9-shops-larp-nomenu-others-20261219-091655-run1
+[09:16:58.209] plugin ExtendedShops.asi loaded
+[09:16:58.687] VISE plugin ExtendedShops.asi: ExtendedShops 1.2.1 by iMex6K, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[09:17:41.871] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin ExtendedShops.asi: ExtendedShops 1.2.1 by iMex6K, ABI 1.1, on ViceHook's VISE host (ABI 1.8); )
+[09:18:01.895] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:18:01.895] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9a-eb38a3d g9-skate-larp-nomenu-others-20261219-091930-run1
+[09:19:33.052] plugin vise-skate.asi loaded
+[09:19:33.082] VISE plugin vise-skate.asi: vise-skate 0.14.0 by vise-skate contributors, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[09:20:16.679] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vise-skate.asi: vise-skate 0.14.0 by vise-skate contributors, ABI 1.1, on ViceHook's VISE host (ABI 1.8); )
+[09:20:36.742] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:20:36.742] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9a-eb38a3d g9-vicenet-larp-nomenu-others F3-20261219-091813-run1
+[09:18:14.996] plugin ViceNet.asi loaded
+[09:18:14.996] VISE plugin ViceNet.asi: ViceNet 2.1.47 by ViceNet, ABI 1.1, on ViceHook's VISE host (ABI 1.8)
+[09:18:57.562] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin ViceNet.asi: ViceNet 2.1.47 by ViceNet, ABI 1.1, on ViceHook's VISE host (ABI 1.8); )
+[09:19:17.617] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:19:22.338] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F3 1, the key went through 1)
+[09:19:22.338] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot FAIL others-open: the plugin's menu shows after its key (0.0% differs from others-before)
+== g9b-eb38a3d g9-emotes-larp-nomenu-others-20261219-092400-run1
+[09:24:02.346] plugin vi-emotes-pose.asi loaded
+[09:24:02.555] VISE plugin vi-emotes-pose.asi: vi-emotes-pose 1.0.7 by VI Emotes, ABI 1.7, on ViceHook's VISE host (ABI 1.8)
+[09:24:02.662] plugin ViceLuau.asi loaded
+[09:24:44.963] ViceLuau: Luau scripts: 0 of 1 running
+[09:24:45.971] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vi-emotes-pose.asi: vi-emotes-pose 1.0.7 by VI Emotes, ABI 1.7, on ViceHook's VISE host (ABI 1.8); )
+[09:25:06.019] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:25:06.019] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9b-eb38a3d g9-heavyweight-larp-nomenu-others F4-20261219-092121-run1
+[09:21:23.949] plugin HeavyWeight.asi loaded
+[09:21:24.025] plugin Kerosene.asi loaded
+[09:22:07.257] plugin Kerosene.asi takes 14.3 ms a frame (over 5 ms): the game may stutter (console: perf)
+[09:22:08.252] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[09:22:28.300] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:22:32.985] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:22:32.995] selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot PASS others-open: the plugin's menu shows after its key (16.6% differs from others-before)
+== g9b-eb38a3d g9-lootgoblin-larp-nomenu-others-20261219-092751-run1
+[09:27:53.295] plugin auto_tracker.asi loaded
+[09:27:53.305] ScriptHook VI plugin auto_tracker.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14)
+[09:27:53.416] plugin ViceLuau.asi loaded
+[09:28:36.357] ViceLuau: Luau scripts: 1 of 1 running
+[09:28:37.362] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (ScriptHook VI plugin auto_tracker.asi: loaded on ViceHook's ScriptHook VI host (ABI 1.14); )
+[09:28:57.390] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:28:57.390] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9b-eb38a3d g9-luau-larp-nomenu-others-20261219-092517-run1
+[09:25:19.394] plugin ViceLuau.asi loaded
+[09:26:02.074] ViceLuau: Luau discord_rpc: discord_rpc: loaded (exporting to scripts/.data/discord_rpc.json)
+[09:26:02.437] ViceLuau: Luau scripts: 4 of 4 running
+[09:26:02.439] ViceLuau: Luau no_honor: no honor: Jason: the game set the score to -25.5, held at 4.0
+[09:26:02.439] ViceLuau: Luau no_honor: no honor: Lucia: the game set the score to -25.0, held at 4.0
+[09:26:02.480] ViceLuau: Luau palmshift_rt: [PalmshiftRT] 0.1.1 icon registered
+[09:26:02.480] plugin ViceLuau.asi takes 14.9 ms a frame (over 5 ms): the game may stutter (console: perf)
+[09:26:02.614] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: natives available, GameUI.update
+[09:26:02.614] ViceLuau: Luau script leonida_patrol turned off: lib/leonida_patrol_teleport:137: vise.events.emit: a no value can't be JSON
+[09:26:02.614] ViceLuau: Luau script leonida_patrol turned off: lib/leonida_patrol_teleport:137: vise.events.emit: a no value can't be JSON
+[09:26:03.054] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[09:26:23.228] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:26:23.228] selftest: done (part): 1 PASS (0 accepted), 1 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9b-eb38a3d g9-spotifyradio-larp-nomenu-others-20261219-092634-run1
+[09:27:20.265] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[09:27:40.301] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:27:40.301] selftest: done (part): 1 PASS (0 accepted), 1 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9b-eb38a3d g9-vicewave-larp-nomenu-others F4-20261219-092241-run1
+[09:22:43.577] plugin Kerosene.asi loaded
+[09:22:43.613] plugin SpotifyRadio.asi loaded
+[09:23:27.369] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[09:23:47.429] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[09:23:52.032] selftest PASS [strict]: others: pictures before and after its open key (compared by shotcheck) (pictures before 1, after F4 1, the key went through 1)
+[09:23:52.032] selftest: done (part): 2 PASS (0 accepted), 1 FAIL; ViceHook 0.20.0 dev eb38a3d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS others-before: nothing in the middle before the plugin's key (0.0% drawn)
+shot PASS others-open: the plugin's menu shows after its key (16.6% differs from others-before)
+== g9c-98f143d g9-emotes2-larp-nomenu-others-20261219-115335-run1
+[11:53:38.326] plugin vi-emotes-pose.asi loaded
+[11:53:38.540] VISE plugin vi-emotes-pose.asi: vi-emotes-pose 1.0.7 by VI Emotes, ABI 1.7, on ViceHook's VISE host (ABI 1.8)
+[11:53:38.653] plugin ViceLuau.asi loaded
+[11:54:20.690] ViceLuau: Luau vi_emotes: [VI Emotes] 129 emotes in 17 wheel pages
+[11:54:20.692] ViceLuau: Luau scripts: 1 of 1 running
+[11:54:21.652] selftest PASS [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (VISE plugin vi-emotes-pose.asi: vi-emotes-pose 1.0.7 by VI Emotes, ABI 1.7, on ViceHook's VISE host (ABI 1.8); )
+[11:54:41.651] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[11:54:41.651] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.21.0 dev 98f143d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== g9c-98f143d g9-luau2-larp-nomenu-others-20261219-115610-run1
+[11:56:12.234] plugin ViceLuau.asi loaded
+[11:56:54.913] ViceLuau: Luau discord_rpc: discord_rpc: loaded (exporting to scripts/.data/discord_rpc.json)
+[11:56:55.252] ViceLuau: Luau scripts: 4 of 4 running
+[11:56:55.254] ViceLuau: Luau no_honor: no honor: Jason: the game set the score to -25.5, held at 4.0
+[11:56:55.254] ViceLuau: Luau no_honor: no honor: Lucia: the game set the score to -25.0, held at 4.0
+[11:56:55.293] ViceLuau: Luau palmshift_rt: [PalmshiftRT] 0.1.1 icon registered
+[11:56:55.293] plugin ViceLuau.asi takes 14.1 ms a frame (over 5 ms): the game may stutter (console: perf)
+[11:56:55.424] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: natives available, GameUI.update
+[11:56:55.424] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: player found, ui kit waits for the loading screen to end
+[11:56:55.425] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: sweep blips
+[11:56:55.425] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: screen size
+[11:56:55.425] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: station labels
+[11:56:55.466] ViceLuau: Luau leonida_patrol: leonida_patrol: first tick: station blips
+[11:56:55.467] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 9474
+[11:56:55.880] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[11:57:07.504] ViceLuau: Luau leonida_patrol: leonida_patrol: map marker police at (-2770.5, -6238.1): blip 16386
+== g9c-98f143d g9-spotifyradio2-larp-nomenu-others-20261219-115452-run1
+[11:54:54.857] plugin zSpotifyRadioTrial.asi loaded
+[11:55:39.015] selftest FAIL [strict]: others: the plugin loaded on ViceHook's VISE or ScriptHook VI host (no plugin line says it loaded on a host)
+[11:55:59.022] selftest PASS [strict]: others: it runs 20 s with no fault (0 fault lines in ViceHook.log during 20 s of play with it)
+[11:55:59.022] selftest: done (part): 1 PASS (0 accepted), 1 FAIL; ViceHook 0.21.0 dev 98f143d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

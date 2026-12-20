@@ -18,7 +18,9 @@ box is x, y, width, height in 0..1 of the picture. drawn: in an overlay picture,
 are not transparent; in a window picture, the region is not one flat colour. empty: an overlay region with no more
 than max (0.005) of its pixels drawn. colour: at least min (0.2) of the pixels within tol (30) of the colour on each
 channel; with max instead, no more than max of them (the colour is not there). differs: at least min (0.01) of the pixels differ by more than tol (30) from the same region of shot FROM; with max
-instead, no more than max of them (the two look the same).
+instead, no more than max of them (the two look the same). smoother: the region's roughness (the mean change in
+brightness from each pixel to the next across and down) is at most max (0.6) times the same region's in shot FROM: a
+blur; with min instead, at least min times FROM's (as sharp as it was).
 A region with "accepted": "why" checks less than what a player sees (a window picture only shows the game drew a
 scene, say): its line says "[accepted: why]" and tools/runsummary.py counts it apart from the strict ones.
 A numbered picture, NAME-03, uses NAME.json when it has no spec of its own. A picture with no spec fails: every step
@@ -92,6 +94,20 @@ def region(img, box):
     return [rows[y][x] for y in range(y0, min(y1, h)) for x in range(x0, min(x1, w))]
 
 
+def roughness(img, box):
+    """The mean change in brightness (0..255) from each pixel to the one right of it and the one under it, in BOX."""
+    w, h, rows = img
+    x0, y0 = int(box[0] * w), int(box[1] * h)
+    x1, y1 = min(w, max(x0 + 2, int((box[0] + box[2]) * w))), min(h, max(y0 + 2, int((box[1] + box[3]) * h)))
+    lum = [[(p[0] * 299 + p[1] * 587 + p[2] * 114) / 1000 for p in rows[y][x0:x1]] for y in range(y0, y1)]
+    total = n = 0
+    for j in range(len(lum) - 1):
+        for i in range(len(lum[j]) - 1):
+            total += abs(lum[j][i + 1] - lum[j][i]) + abs(lum[j + 1][i] - lum[j][i])
+            n += 2
+    return total / max(n, 1)
+
+
 def check(name, spec, shots):
     img = read_png(os.path.join(shots, name + ".png"))
     overlay = spec.get("kind", "overlay") == "overlay"
@@ -122,6 +138,10 @@ def check(name, spec, shots):
             share = sum(1 for a, b in zip(px, other) if max(abs(a[i] - b[i]) for i in range(4)) > tol) / max(n, 1)
             ok = share <= r["max"] if "max" in r else share >= r.get("min", 0.01)
             out.append((ok, f"{what} ({share:.1%} differs from {r['from']})"))
+        elif e == "smoother":
+            mine, theirs = roughness(img, r["box"]), roughness(read_png(os.path.join(shots, r["from"] + ".png")), r["box"])
+            ok = mine >= r["min"] * theirs if "min" in r else mine <= r.get("max", 0.6) * theirs
+            out.append((ok, f"{what} (roughness {mine:.1f} against {theirs:.1f} in {r['from']})"))
         else:
             out.append((False, f"{what}: unknown expect {e}"))
     return out
@@ -196,6 +216,14 @@ def selftest():
                   open(os.path.join(specs, "blank.json"), "w"))
         r = check("hud", good, shots)
         ok1 = all(ok for ok, _ in r) and r[-1][1].startswith("[accepted: only that something is there] anything")
+        write_png(os.path.join(shots, "stripes.png"), 20, 20, lambda x, y: (255, 255, 255, 255) if x % 2 else (0, 0, 0, 255))
+        write_png(os.path.join(shots, "grey.png"), 20, 20, lambda x, y: (128, 128, 128, 255))
+        smooth = {"regions": [{"box": [0, 0, 1, 1], "expect": "smoother", "from": "stripes"}]}
+        rough = {"regions": [{"box": [0, 0, 1, 1], "expect": "smoother", "from": "grey"}]}
+        sharp = {"regions": [{"box": [0, 0, 1, 1], "expect": "smoother", "from": "stripes", "min": 0.7}]}
+        ok5 = (check("grey", smooth, shots)[0][0] and not check("stripes", rough, shots)[0][0] and not check("stripes", smooth, shots)[0][0]
+               and check("stripes", sharp, shots)[0][0] and not check("grey", sharp, shots)[0][0])
+        os.remove(os.path.join(shots, "stripes.png")), os.remove(os.path.join(shots, "grey.png"))
         ok2 = (not check("blank", {"kind": "overlay", "regions": [{"box": box, "expect": "drawn"}]}, shots)[0][0] and
                not check("hud", {"regions": [{"box": box, "expect": "colour", "colour": "#FF8020", "max": 0.01}]}, shots)[0][0] and
                not check("hud", {"regions": [{"box": box, "expect": "differs", "from": "blank", "max": 0.01}]}, shots)[0][0])
@@ -211,6 +239,7 @@ def selftest():
         w, h, rows = read_png(os.path.join(shots, "hud.png"))
         ok4 = (w, h) == (100, 50) and rows[25][20] == (255, 128, 32, 255) and rows[0][0][3] == 0
     for ok, what in ((ok4, "a PNG written and read back pixel for pixel"),
+                     (ok5, "smoother: grey is smoother than stripes, stripes are not smoother than grey or themselves; with min, stripes are as sharp as themselves and grey is not"),
                      (ok1, "a picture that shows what its spec says passes every region"),
                      (ok2, "an empty overlay fails a region that should be drawn; a colour that is there, or a change, fails its max"),
                      (ok3, "a run counts the failures; no spec fails, a numbered picture uses its base spec, not taken is accepted, missing fails")):

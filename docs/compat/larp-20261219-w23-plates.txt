@@ -1,0 +1,12 @@
+W23: license plates. ViceHookTest part plates and a picture by hand, one fresh larp boot on the first game PC, 2026-12-19, ViceHook built from 81600ff (game build 1794606036, Xbox Series 1.0.2.1). What this proves: vehiclePlateGet reads the plates of the cars in the world, vehiclePlateSet puts a text on a new car before the game draws its plate, the text stays after the plate is drawn, and a plate that is drawn is refused.
+
+[04:02:38.362] selftest PASS [strict]: W23: the plate calls are known on this build ()
+[04:02:38.578] selftest PASS [strict]: W23: vehiclePlateGet reads the game's own plates (166 vehicles in the world, 64 plates read, 2 of the game's own form, e.g. 'LEP  1D5')
+[04:02:39.271] selftest PASS [strict]: W23: a car is made ()
+[04:02:39.288] selftest PASS [strict]: W23: text that isn't valid is refused, a valid text is taken (lower case made upper) and reads back (empty 0, 9 characters 0, a '-' 0 refused; set 1, read 1 'KT7  42Z')
+[04:02:43.309] selftest PASS [strict]: W23: the text is still there once the game has drawn the plate, and a second set is refused (after 4 s the plate reads 'KT7  42Z'; a second set returned 0 and it still reads 'KT7  42Z')
+[04:02:43.309] selftest: done (part): 5 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev 81600ff; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+The plate on the car, as the game draws it (window picture, same boot): the console line `spawn vehicle 0x4892BE1F9E76DE37 plate LARP__77` made a banshee and gave it the text; `plate get $1` then read 'LARP  77'; a scripted camera behind the car showed a Leonida plate (LEONIDA, GOODTIME STATE) reading LARP, the peach logo, 77.
+
+Not shown: the plate's style. It comes from the model, and nothing here changes it. A text set after the plate was drawn only changes the bytes, not the plate (docs/research/plates.md).

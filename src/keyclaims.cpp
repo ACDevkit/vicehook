@@ -184,3 +184,69 @@ VH_API int inputClaimsText(char* out, int cap) {
         if (std::find(here.begin(), here.end(), k.who) == here.end()) s += comboText(sorted(k.keys, 3)) + ": " + k.what + " (" + k.who + ")\n";
     return copyOut(s, out, cap);
 }
+
+// ---- Who has input (B30): one stack of owners (Kerosene, ViceMenu, a VISE menu, a Lua mod's window). Opening pushes,
+// closing pops, and only the owner on top gets input: ViceHook blocks the game as the top owner asks each frame, and an
+// owner below the top gets no key presses through its keyboard handler and nothing from getPadState or getMouseState
+// (key releases still reach it, so no key stays held). A plugin with no owner in the stack is left alone.
+namespace {
+struct Owner {
+    int id;
+    HMODULE module;
+    std::string name;
+    uint32_t block;
+};
+std::mutex g_ownerLock;
+std::vector<Owner> g_owners;  // bottom to top
+int g_nextOwner = 1;
+constexpr size_t kOwnersMax = 64;
+}  // namespace
+
+VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block) {
+    if (!name || !*name || strlen(name) > 100) return 0;
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    if (g_owners.size() >= kOwnersMax) return 0;
+    const int id = g_nextOwner++;
+    g_owners.push_back({id, module, name, block & (VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV | VH_BLOCK_MOUSE | VH_BLOCK_MOUSE_POINTER)});
+    vhLog("input: %s has input now (%d below it)", name, static_cast<int>(g_owners.size() - 1));
+    return id;
+}
+
+VH_API BOOL inputOwnerPop(int id) {
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    const auto it = std::find_if(g_owners.begin(), g_owners.end(), [&](const Owner& o) { return o.id == id; });
+    if (it == g_owners.end()) return FALSE;
+    const bool top = it + 1 == g_owners.end();
+    const std::string name = it->name;
+    g_owners.erase(it);
+    if (top) vhLog("input: %s let go; %s has it now", name.c_str(), g_owners.empty() ? "the game" : g_owners.back().name.c_str());
+    return TRUE;
+}
+
+VH_API BOOL inputOwnerIsTop(int id) {
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    return !g_owners.empty() && g_owners.back().id == id;
+}
+
+VH_API int inputOwnerTop(char* name, int cap) {
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    copyOut(g_owners.empty() ? "" : g_owners.back().name, name, cap);
+    return g_owners.empty() ? 0 : g_owners.back().id;
+}
+
+uint32_t inputOwnersBlock() {
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    return g_owners.empty() ? 0 : g_owners.back().block;
+}
+
+bool inputOwnerWithheld(HMODULE module) {
+    if (!module) return false;
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    if (g_owners.empty() || g_owners.back().module == module) return false;
+    return std::any_of(g_owners.begin(), g_owners.end(), [&](const Owner& o) { return o.module == module; });
+}
+
+void inputOwnersDrop(HMODULE module) {
+    std::lock_guard<std::mutex> lock(g_ownerLock);
+    g_owners.erase(std::remove_if(g_owners.begin(), g_owners.end(), [&](const Owner& o) { return o.module == module; }), g_owners.end());
+}

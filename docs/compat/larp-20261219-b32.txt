@@ -1,0 +1,9 @@
+larp on homePC (pc2-runner), 2026-12-19, job b32-79afd84: live.ps1 run -Part entowner -Asi ViceLua.asi (built from this commit) -Extra with scripts\vh-owner (tests/luamods). Row B32: who an entity belongs to.
+Results: runner\results\b32-79afd84\live-20261219-031950-entowner (one boot, all checks passed; no crash, no device loss).
+
+== selftest lines
+[03:19:53.306] selftest PASS [strict]: B32: a spawned car tagged as this plugin's reads back, and is listed (spawned 1, tagged 1, read "ViceHookTest" (12), 1 listed)
+[03:19:53.306] selftest PASS [strict]: B32: an entity that doesn't exist can't be tagged ()
+[03:19:53.389] selftest PASS [strict]: B32: the Lua mod (ViceLua, another plugin) reads this plugin's tag, and this plugin reads the Lua mod's tag back (Lua answered 1: {"read":"ViceHookTest","listed":1,"took":true}; the tag now "lua: vh-owner")
+[03:19:59.451] selftest PASS [strict]: B32: the car deleted, its tag is gone (0 tagged left, the car's tag 0 bytes)
+[03:19:59.451] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev 79afd84; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

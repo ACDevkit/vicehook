@@ -208,7 +208,7 @@
 {0x9D4A0F7F49EFE541ull, "GET_CLOCK_SECONDS", "", "i", "verified-high"},
 {0x73B5B7451EC9235Dull, "GET_CLOCK_YEAR", "", "i", "verified-high"},
 {0x80BB7D9E49B9049Aull, "GET_CLOSEST_FIRE_POS", "av", "b", "corroborated"},
-{0xB6C9BC961EBC05DDull, "GET_CLOSEST_OBJECT_OF_TYPE", "efhbbb", "e", "corroborated"},
+{0xB6C9BC961EBC05DDull, "GET_CLOSEST_OBJECT_OF_TYPE", "vfhbbb", "e", "corroborated"},
 {0x58807E9B3CC54789ull, "GET_CLOSEST_PED", "vfbbabbbb", "b", "corroborated"},
 {0x65313A107C5339A2ull, "GET_CLOSEST_POINT_ON_LINE", "vvvb", "v", "corroborated"},
 {0x5A8F016DECD0AD44ull, "GET_CLOSEST_ROAD", "vfbaaaeb", "b", "corroborated"},

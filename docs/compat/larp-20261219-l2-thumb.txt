@@ -1,0 +1,19 @@
+L2 (Lua): vh.thumb on W19's thumbGet, self-test part lua at 021bb11 under larp, 2026-12-19
+
+A fresh boot on the second test PC (homePC l2th-021bb11, rt.ps1 -NoMenu -Word lua), ViceHook built there from 021bb11, with a
+vicerpf newer than 0.7.0 (build 51d6d1b, the one W19's own run used). New in this run: the test mod asks vh.thumb for the
+banshee's picture at 256 px. The first call said nil and "pending", and a texture came 0.5 s later (0 is a real id; this one
+was 5). A ped is refused: nil and a reason. The mod then draws the picture with vh.draw.image, and one new region of
+lua-draw.json (the banshee's picture, in the overlay's picture) checks that it is there: 79.6% of the region is drawn.
+
+What this run does not show: the picture came out of the cache that W19's earlier run left (the thumb file was dated
+09:57 and was not written again), so the slow first build, vicerpf writing the model and ViceHook drawing it, was not
+done here. That path is W19's own part (part thumbs, homePC w19-74e0c2a and the try before it). The reason for a refused kind was "no picture":
+thumbGetError had no text for it, so vh.thumb gives its own fallback. A size over the int range goes on as -1 (a commit
+after this run, c02aeff on the rebased branch, covered by luatest): it doesn't change a size in range.
+
+[12:09:41.721] selftest PASS [strict]: lua: vh.thumb makes a vehicle's picture from the game's files, and gives a reason for a kind it doesn't take (first nil pending, then texture 5 after 0.5 s (nil); a ped: no picture)
+[12:09:44.852] selftest: done (part): 27 PASS (0 accepted), 0 FAIL; ViceHook 0.21.1 dev 021bb11; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS lua-draw: vh.thumb: the banshee's picture drawn with vh.draw.image (79.6% drawn)
+
+Part lua: 27 PASS, 0 accepted, 0 FAIL; picture checks 16 of 16 (lua-draw, shotcheck). No crash, no GPU device loss.

@@ -1,0 +1,11 @@
+larp on homePC (pc2-runner), 2026-12-19, job b33-61dfd61: live.ps1 run -Part manifest -Extra with Needs.asi and Fine.asi (two copies of the reloadtest stand-in plugin, tests/testplugin.cpp) and their manifests. Row B33: a plugin's manifest.
+Results: runner\results\b33-61dfd61\live-20261219-035909-manifest (one boot, the check passed; no crash, no device loss).
+
+== ViceHook.log
+[03:59:09.446] plugin Fine.asi loaded, calling its ViceHookOnLoad
+[03:59:09.472] plugin Needs.asi not loaded: it needs the export noSuchExport, which this ViceHook doesn't have; it needs no-such-tool.exe, which isn't here (the mods folder, beside ViceHook.dll or on PATH)
+[03:59:11.869] selftest PASS [strict]: B33: a plugin whose manifest needs a missing export and tool isn't loaded, and the list says why; one whose manifest is met loads (Needs.asi #1 error 0x20564802: needs the export noSuchExport, which this ViceHook doesn't have; it needs no-such-tool.exe, which isn't here (the mods folder, beside ViceHook.dll or on PATH); Fine.asi #0 error 0)
+[03:59:11.870] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.20.0 dev 61dfd61; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== install.bat -Doctor (tests/installtest.ps1, offline, the same manifests in a test tree)
+pass -Doctor: a plugin whose manifest needs a missing export, a newer ViceHook and a missing tool is a problem, with each reason

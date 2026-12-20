@@ -1,0 +1,17 @@
+{"kind": "overlay", "regions": [
+  {"name": "the gradient box's top, red", "box": [0.08, 0.12, 0.19, 0.03], "expect": "colour", "colour": "#FF0000", "tol": 60, "min": 0.8},
+  {"name": "the gradient box's bottom, blue", "box": [0.08, 0.35, 0.19, 0.03], "expect": "colour", "colour": "#0000FF", "tol": 60, "min": 0.8},
+  {"name": "the gradient box's rounded top left corner, not drawn", "box": [0.05, 0.10, 0.006, 0.01], "expect": "empty", "max": 0.3},
+  {"name": "the outline box's middle, not drawn", "box": [0.09, 0.50, 0.17, 0.05], "expect": "empty"},
+  {"name": "the outline box's left edge, green", "box": [0.051, 0.48, 0.002, 0.09], "expect": "colour", "colour": "#00FF00", "tol": 70, "min": 0.5},
+  {"name": "the list's rows inside its clip box", "box": [0.41, 0.11, 0.23, 0.28], "expect": "colour", "colour": "#FFFFFF", "min": 0.3},
+  {"name": "no row below the clip box", "box": [0.40, 0.41, 0.25, 0.15], "expect": "empty"},
+  {"name": "no row above the clip box", "box": [0.40, 0.02, 0.25, 0.07], "expect": "empty"},
+  {"name": "the canvas: the gradient box drawn again from a layer, red at its top", "box": [0.68, 0.12, 0.19, 0.03], "expect": "colour", "colour": "#FF0000", "tol": 60, "min": 0.8},
+  {"name": "the canvas, blue at its bottom", "box": [0.68, 0.35, 0.19, 0.03], "expect": "colour", "colour": "#0000FF", "tol": 60, "min": 0.8},
+  {"name": "Lua: the gradient's left, magenta", "box": [0.06, 0.74, 0.03, 0.06], "expect": "colour", "colour": "#FF00FF", "tol": 60, "min": 0.8},
+  {"name": "Lua: the gradient's right, cyan", "box": [0.36, 0.74, 0.03, 0.06], "expect": "colour", "colour": "#00FFFF", "tol": 60, "min": 0.8},
+  {"name": "Lua: orange inside the clip box", "box": [0.56, 0.73, 0.18, 0.08], "expect": "colour", "colour": "#FF8020", "min": 0.9},
+  {"name": "Lua: no orange left of the clip box", "box": [0.46, 0.67, 0.08, 0.20], "expect": "colour", "colour": "#FF8020", "max": 0.01},
+  {"name": "Lua: no orange right of the clip box", "box": [0.76, 0.67, 0.18, 0.20], "expect": "colour", "colour": "#FF8020", "max": 0.01},
+  {"name": "the part's square after the Lua mod's open clip, which the host ended", "box": [0.90, 0.90, 0.04, 0.05], "expect": "colour", "colour": "#FFFF00", "min": 0.8}]}

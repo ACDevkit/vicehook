@@ -219,13 +219,11 @@ void buildAbout() {
     }));
 }
 
-void startUpdateCheck();
+void setUpdateAnswer(bool yes);
 
 void answerUpdates(bool yes) {
-    g_updateAnswer = yes;
-    g_checkUpdates = yes;
+    setUpdateAnswer(yes);
     if (yes) {
-        startUpdateCheck();
         notify("Update check on: once per start (Misc turns it off)");
     } else {
         notify("No update check (Misc turns it on)");
@@ -237,7 +235,7 @@ void buildAsk() {
     g_pages[ASK_P] = {tr("Check for new versions at start?"), {
         named(action("Yes", [] { answerUpdates(true); }), ""),
         named(action("No", [] { answerUpdates(false); }), ""),
-        info("Yes: at each start, ViceMenu asks GitHub"),
+        info("Yes: at each start, ViceHook asks GitHub"),
         info("for the latest release; nothing else is sent"),
     }};
 }

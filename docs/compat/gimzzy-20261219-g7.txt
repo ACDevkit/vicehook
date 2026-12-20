@@ -1,0 +1,56 @@
+GIMZZY's build, 2026-12-19, G7: the published ViceHook 0.20.0 files (b6b2535) with ViceHook-loader-0.20.0 (xinput1_4.dll) beside larp.exe. The loader started ViceHook, which found the game and bound its natives; the layer then ran out of memory (LLVM ERROR: out of memory), as this build does here without ViceHook too.
+
+== ViceHook.log (game, natives, patterns, plugins, every self-test line)
+[06:39:35.441] ViceHook 0.20.0 (release b6b2535) in <mods>
+[06:39:36.339] game image at <addr> (larp-image-b99f876b74d4a77f.dll, found by its PDB name), build 1794606036 (Xbox Series 1.0.2.1)
+[06:39:36.339] natives bound: 6820
+[06:39:36.354] pattern pin: game+0x381A110
+[06:39:36.368] pattern unpin: game+0x205D410
+[06:39:36.380] pattern script_call: game+0x3DE1F10
+[06:39:36.390] pattern newobj: game+0x7CD470
+[06:39:36.400] pattern young_space: game+0xABCE178
+[06:39:36.400] pattern old_space: game+0xABCE1E8
+[06:39:36.424] pattern autosave_job: game+0x78B2680
+[06:39:36.438] pattern outfit_request: game+0x27993D0
+[06:39:36.478] pattern pay_credit: game+0x11FC930
+[06:39:36.517] pattern no_transaction: game+0xAB3CD80
+[06:39:36.527] pattern local_inventory: game+0x2EDE700
+[06:39:36.542] pattern pay_out: game+0x11FC840
+[06:39:36.567] pattern ped_pool: game+0xABB6918
+[06:39:36.583] pattern vehicle_pool: game+0xABBE8C8
+[06:39:36.599] pattern object_pool: game+0xABBE2E8
+[06:39:36.606] pattern entity_handle: game+0x2A6520
+[06:39:36.620] pattern pickup_resolve: game+0x5897A00
+[06:39:36.641] pattern item_definition: game+0x3338D40
+[06:39:36.655] pattern objective_set: game+0x44CD584
+[06:39:36.668] pattern objective_clear: game+0x44BC7A0
+[06:39:36.682] pattern hint_builder: game+0x44F2520
+[06:39:36.693] pattern subtitle_add: game+0x27F76F0
+[06:39:36.719] pattern subtitle_remove: game+0x27F7D40
+[06:39:36.739] pattern subtitle_data: game+0xAB83DC8
+[06:39:36.749] pattern tip_ctor: game+0x237EA50
+[06:39:36.760] pattern toast_ctor: game+0x5A7A130
+[06:39:36.772] pattern prompt_lookup: game+0x29E8D30
+[06:39:36.791] pattern prompt_set_text: game+0x508D30
+[06:39:36.808] pattern blip_pool: game+0x7BC6828
+[06:39:36.820] pattern text_lookup: game+0x37580D0
+[06:39:36.836] pattern text_of_label: game+0xB85CF0
+[06:39:36.847] pattern inventory_for_each: game+0x2EB7360
+[06:39:36.858] pattern item_lookup: game+0x2EB6CA0
+[06:39:36.874] pattern inventory_ready: game+0x129270
+[06:39:36.883] pattern tc_vars: game+0xAB7ED20
+[06:39:36.892] pattern tc_manager: game+0xAB468C0
+[06:39:36.899] pattern tc_push: game+0x52A9890
+[06:39:36.914] pattern new_array: game+0xAEB590
+[06:39:36.928] pattern shop_catalog: game+0xABB8E50
+[06:39:36.937] pattern entity_ref: game+0x526E340
+[06:39:36.948] pattern skeleton: game+0x4E258A0
+[06:39:36.952] pattern pose_pass: game+0x4DA5740
+[06:39:36.961] pattern pose_local: game+0x4DA5A80
+[06:39:36.973] pattern txd_image: game+0x1A2FED0
+[06:39:36.985] pattern ui_store_image: game+0x4037A10
+[06:39:37.000] pattern sprite_record: game+0x1CC3750
+[06:39:37.099] tick on PLAYER_PED_ID at game+0x4504480
+[06:39:37.638] plugin ViceMenu.asi loaded
+
+== vicerpf_mods.log (the loader, and every open of common.rpf)

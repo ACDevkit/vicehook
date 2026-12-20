@@ -324,7 +324,6 @@ Vehicle repaired	Pojazd naprawiony
 Vehicles	Pojazdy
 Very low	Bardzo niski
 ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d nie uruchomi tego ViceMenu: zobacz ViceHook.log
-ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	Wyszedł ViceHook %d.%d.%d (masz %d.%d.%d): github.com/0x000NULL/vicehook/releases
 ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d wczytany: %s (lub RB + d-pad w prawo) otwiera ViceMenu
 ViceMenu	ViceMenu
 ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d wartości niezrozumiałych, zostały domyślne
@@ -340,7 +339,7 @@ Wind speed	Szybkość wiatru
 Window tint	Przyciemnienie szyb
 World	Świat
 Yes	Tak
-Yes: at each start, ViceMenu asks GitHub	Tak: przy każdym starcie ViceMenu pyta GitHub
+Yes: at each start, ViceHook asks GitHub	Tak: przy każdym starcie ViceHook pyta GitHub
 You are already your own character	Już jesteś swoją postacią
 You are now %s	Teraz jesteś: %s
 You are your own character again	Znów jesteś swoją postacią
@@ -733,3 +732,17 @@ No plugin or Lua mod has claimed a key	Żadna wtyczka ani mod Lua nie zajął kl
 ViceHook and this runner	ViceHook i ten runner
 Other runners and VISE mods	Inne runnery i mody VISE
 This ViceHook is older than the list of keys in use	Ten ViceHook jest starszy niż lista używanych klawiszy
+%s %s is out (this is %s)	%s %s jest dostępny (ten to %s)
+%s %s is the latest	%s %s jest najnowszy
+%s: no answer from GitHub	%s: brak odpowiedzi z GitHub
+Asking GitHub for updates	Pytam GitHub o aktualizacje
+Asking GitHub...	Pytam GitHub...
+Check now	Sprawdź teraz
+Misc turns it on	Włącz w Różne
+Not now: a check ran under a minute ago	Nie teraz: ostatnie sprawdzenie było mniej niż minutę temu
+The update check is off: nothing goes online	Sprawdzanie aktualizacji wył.: nic nie łączy się z siecią
+This ViceHook has no update check	Ten ViceHook nie ma sprawdzania aktualizacji
+Updates	Aktualizacje
+Warn when a save starts with mods on	Ostrzegaj, gdy zapis zaczyna się z aktywnymi modami
+Saving with mods on: %s. The save may not load without them.	Zapis z aktywnymi modami: %s. Zapis może się nie wczytać bez nich.
+and %d more	i %d więcej

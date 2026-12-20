@@ -1,0 +1,24 @@
+W18 (the game's catalogues as JSON), self-test part catalog at c767aae under larp, 2026-12-18
+
+A live run (homePC job w18-c767aae, try 2), with vicerpf 0690e51 (its catalog export, which needs no name list) as
+ViceHook.ini's [vicerpf] exe. catalogGet made vicerpf write the eight catalogue files into
+%LOCALAPPDATA%\ViceHook\cache\catalog\1794606036 the first time, ready after 7.6 s, then gave each kind as JSON. The
+part counted each kind and counted the same things again in the game's own tables, read with build 1.0.2.1's addresses:
+the item database by group for weapons, clothing and kits, and the model table by type for vehicles and peds.
+
+weapon 131 (the game's 131), clothing 4859 (4859), kit 1452 (1452), vehicle 327 (327), ped 2715 (2714); part 51953,
+paint 830, shopitem 1396. A weapon's name is the game's own text for its label: 01b42dd9 is "Kozlov Hind", read from
+the game's text table at the time of the call. Two checks are strict. The ped count is accepted one over: vicerpf counts
+the game's 2715 .zkit files, and the game's model table holds 2714 peds.
+
+Try 1 (w18-e17d3c4) failed before any count: the vicerpf then (912ad66) looked its files up by name and homePC's
+vicerpf has no name list. rpf-improve fixed that in 0690e51. ViceHook's code was the same in both tries, but for the
+wording of the error when vicerpf fails.
+
+== Self-test lines
+[23:32:45.302] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[23:33:01.749] catalogGet: 63663 entries in 8 kinds, from %LOCALAPPDATA%\ViceHook\cache\catalog\1794606036
+[23:33:01.816] selftest PASS [accepted: vicerpf counts 2715 .zkit files, the game's model table 2714 peds]: W18: the ped count is the game's own, give or take the one .zkit the model table doesn't hold (weapon 131 (game 131); clothing 4859 (game 4859); kit 1452 (game 1452); vehicle 327 (game 327); ped 2715 (game 2714); part 51953, paint 830, shopitem 1396; the files ready after 7625 ms)
+[23:33:01.816] selftest PASS [strict]: W18: a weapon's name is the game's own text for its label (the game's text for 01b42dd9: 'Kozlov Hind'; in the weapon list: yes)
+[23:33:01.816] selftest PASS [strict]: W18: catalogGet gives each kind, and the counts are the game's own (items by group, models by type) (weapon 131 (game 131); clothing 4859 (game 4859); kit 1452 (game 1452); vehicle 327 (game 327); ped 2715 (game 2714); part 51953, paint 830, shopitem 1396; the files ready after 7625 ms)
+[23:33:01.816] selftest: done (part): 3 PASS (1 accepted), 0 FAIL; ViceHook 0.19.0 dev c767aae; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

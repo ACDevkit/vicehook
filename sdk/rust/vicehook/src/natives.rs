@@ -3008,7 +3008,7 @@ pub mod OBJECT {
     /// corroborated
     #[inline] pub fn FIX_OBJECT_FRAGMENT(p0: Entity) { unsafe { invoke::<()>(0xB83742EA063E97EC, &[&p0]) } }
     /// corroborated
-    #[inline] pub fn GET_CLOSEST_OBJECT_OF_TYPE(p0: Entity, p1: f32, p2: u32, p3: bool, p4: bool, p5: bool) -> Entity { unsafe { invoke::<Entity>(0xB6C9BC961EBC05DD, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
+    #[inline] pub fn GET_CLOSEST_OBJECT_OF_TYPE(p0: Vector3, p1: f32, p2: u32, p3: bool, p4: bool, p5: bool) -> Entity { unsafe { invoke::<Entity>(0xB6C9BC961EBC05DD, &[&p0, &p1, &p2, &p3, &p4, &p5]) } }
     /// corroborated
     #[inline] pub fn GET_OBJECT_FRAGMENT_DAMAGE_HEALTH(p0: Entity, p1: bool, p2: bool) -> f32 { unsafe { invoke::<f32>(0x6472FA69490402F8, &[&p0, &p1, &p2]) } }
     /// inferred-medium

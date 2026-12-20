@@ -40,6 +40,9 @@ To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
+On a Mac, ViceHook runs under [WinMac](https://github.com/sahib453/WinMac) (preview, untested on a Mac). Run `sh install.sh`
+too, then start the game with `WINMAC_MODS=1`. [docs/INSTALL.md](docs/INSTALL.md#mac-winmac-preview) has the steps.
+
 To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
@@ -115,7 +118,10 @@ save one of its `.lua` files, and an edit with a mistake leaves the old version 
 To write one, start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
-[docs/cookbook.md](docs/cookbook.md) has 61 short mods to copy from.
+[docs/cookbook.md](docs/cookbook.md) has 61 short mods to copy from. `vh.bat` in the release zip makes, tests,
+packages and deploys a mod from the command line ([docs/vh.md](docs/vh.md)). In VS Code, the ViceHook extension
+(`vicehook-<version>.vsix` in each release, [vscode/README.md](vscode/README.md)) completes native names, shows the
+game's log beside your code and runs Lua in the game.
 
 [examples/](examples/) has 20 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
 saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".

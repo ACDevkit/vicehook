@@ -1,0 +1,187 @@
+{
+ "kind": "overlay",
+ "regions": [
+  {
+   "name": "VICEHOOK: white at the top of its letters",
+   "box": [
+    0.05,
+    0.06,
+    0.34,
+    0.07
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "tol": 45,
+   "min": 0.02
+  },
+  {
+   "name": "VICEHOOK: orange at the bottom of its letters",
+   "box": [
+    0.05,
+    0.12,
+    0.34,
+    0.08
+   ],
+   "expect": "colour",
+   "colour": "#FF8020",
+   "tol": 50,
+   "min": 0.02
+  },
+  {
+   "name": "VICEHOOK: a black outline",
+   "box": [
+    0.04,
+    0.05,
+    0.36,
+    0.16
+   ],
+   "expect": "colour",
+   "colour": "#000000",
+   "tol": 20,
+   "min": 0.02
+  },
+  {
+   "name": "VICEHOOK: a magenta shadow",
+   "box": [
+    0.05,
+    0.07,
+    0.36,
+    0.16
+   ],
+   "expect": "colour",
+   "colour": "#FF20C0",
+   "tol": 70,
+   "min": 0.005
+  },
+  {
+   "name": "the paragraph's first line, green",
+   "box": [
+    0.55,
+    0.065,
+    0.4,
+    0.045
+   ],
+   "expect": "colour",
+   "colour": "#40FF60",
+   "tol": 50,
+   "min": 0.02
+  },
+  {
+   "name": "the paragraph wrapped: its third line, the word lines.",
+   "box": [
+    0.55,
+    0.155,
+    0.07,
+    0.045
+   ],
+   "expect": "colour",
+   "colour": "#40FF60",
+   "tol": 50,
+   "min": 0.02
+  },
+  {
+   "name": "the shrunk line, yellow in its box",
+   "box": [
+    0.55,
+    0.3,
+    0.4,
+    0.06
+   ],
+   "expect": "colour",
+   "colour": "#FFE020",
+   "tol": 50,
+   "min": 0.02
+  },
+  {
+   "name": "no yellow below its box",
+   "box": [
+    0.55,
+    0.365,
+    0.4,
+    0.06
+   ],
+   "expect": "colour",
+   "colour": "#FFE020",
+   "tol": 50,
+   "max": 0.001
+  },
+  {
+   "name": "VICE CITY in pricedown: pink at the top",
+   "box": [
+    0.05,
+    0.45,
+    0.45,
+    0.07
+   ],
+   "expect": "colour",
+   "colour": "#FF40A0",
+   "tol": 50,
+   "min": 0.02
+  },
+  {
+   "name": "VICE CITY: purple lower down",
+   "box": [
+    0.05,
+    0.5,
+    0.45,
+    0.08
+   ],
+   "expect": "colour",
+   "colour": "#8040FF",
+   "tol": 55,
+   "min": 0.02
+  },
+  {
+   "name": "VICE CITY: a white outline",
+   "box": [
+    0.04,
+    0.44,
+    0.47,
+    0.18
+   ],
+   "expect": "colour",
+   "colour": "#FFFFFF",
+   "tol": 40,
+   "min": 0.005
+  },
+  {
+   "name": "Lua: red text",
+   "box": [
+    0.04,
+    0.85,
+    0.45,
+    0.11
+   ],
+   "expect": "colour",
+   "colour": "#FF3030",
+   "tol": 50,
+   "min": 0.02
+  },
+  {
+   "name": "Lua: its blue outline",
+   "box": [
+    0.04,
+    0.85,
+    0.45,
+    0.11
+   ],
+   "expect": "colour",
+   "colour": "#3060FF",
+   "tol": 50,
+   "min": 0.005
+  },
+  {
+   "name": "Lua: LUA in green pricedown, ending at the right",
+   "box": [
+    0.7,
+    0.85,
+    0.26,
+    0.12
+   ],
+   "expect": "colour",
+   "colour": "#30FF60",
+   "tol": 50,
+   "min": 0.02
+  }
+ ]
+}

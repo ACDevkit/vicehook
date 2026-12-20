@@ -93,15 +93,7 @@ std::wstring iniValue(const wchar_t* key) {
 
 std::wstring localAppData() { return gamepic::env(L"LOCALAPPDATA"); }
 
-std::wstring findExe() {
-    if (auto p = iniValue(L"exe"); !p.empty()) return isFile(p) ? p : std::wstring{};
-    if (auto l = localAppData(); !l.empty() && isFile(l + L"\\ViceHook\\vicerpf\\vicerpf.exe"))
-        return l + L"\\ViceHook\\vicerpf\\vicerpf.exe";
-    if (isFile(vhDir() + L"\\vicerpf\\vicerpf.exe")) return vhDir() + L"\\vicerpf\\vicerpf.exe";
-    wchar_t buf[MAX_PATH];
-    DWORD n = SearchPathW(nullptr, L"vicerpf.exe", nullptr, MAX_PATH, buf, nullptr);
-    return n && n < MAX_PATH ? std::wstring(buf, n) : std::wstring{};
-}
+std::wstring findExe();  // below runVicerpf: with more than one copy it asks each for its version
 
 // "gameDir" of install.bat's settings file: a JSON string, as gamepic::vodkaFolder reads VODKA's.
 std::wstring installerGameDir() {
@@ -225,6 +217,70 @@ int runVicerpf(Job& j, const std::wstring& exe) {
     return static_cast<int>(code);
 }
 
+// "vicerpf 0.7.0" as 0x000700 (a<<16 | b<<8 | c); -1 when the text isn't that
+int versionIn(const std::string& s) {
+    unsigned a = 0, b = 0, c = 0;
+    const size_t at = s.find("vicerpf ");
+    if (at == std::string::npos || sscanf_s(s.c_str() + at + 8, "%u.%u.%u", &a, &b, &c) != 3 || a > 255 || b > 255 || c > 255) return -1;
+    return static_cast<int>(a << 16 | b << 8 | c);
+}
+
+// What a copy of vicerpf.exe says it is (`--version`), asked once per file (path, size, time stamp); -1 when it doesn't answer
+int exeVersion(const std::wstring& exe) {
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (!GetFileAttributesExW(exe.c_str(), GetFileExInfoStandard, &fa)) return -1;
+    static std::mutex lock;
+    static std::vector<std::pair<std::wstring, int>> known;
+    wchar_t stamp[96];
+    swprintf_s(stamp, L"|%lu.%lu|%lu.%lu", fa.nFileSizeHigh, fa.nFileSizeLow, fa.ftLastWriteTime.dwHighDateTime, fa.ftLastWriteTime.dwLowDateTime);
+    const std::wstring key = exe + stamp;
+    {
+        std::lock_guard<std::mutex> g(lock);
+        for (auto& k : known)
+            if (k.first == key) return k.second;
+    }
+    Job j;
+    j.args = {L"--version"};
+    const int code = runVicerpf(j, exe);
+    const int v = code == 0 ? versionIn(j.output) : -1;
+    std::lock_guard<std::mutex> g(lock);
+    known.push_back({key, v});
+    return v;
+}
+
+std::wstring findExe() {
+    if (auto p = iniValue(L"exe"); !p.empty()) return isFile(p) ? p : std::wstring{};  // named by the player: used as it is
+    // The copies there may be: install.bat's in %LOCALAPPDATA%, one in vicerpf\ beside ViceHook.dll, one on PATH. One copy is
+    // used as it is; with several the newest wins (an old copy left in one place beat a newer one before), the first named on a tie.
+    std::vector<std::wstring> copies;
+    auto add = [&](const std::wstring& p) {
+        if (p.empty() || !isFile(p)) return;
+        for (auto& q : copies)
+            if (!_wcsicmp(q.c_str(), p.c_str())) return;
+        copies.push_back(p);
+    };
+    if (auto l = localAppData(); !l.empty()) add(l + L"\\ViceHook\\vicerpf\\vicerpf.exe");
+    add(vhDir() + L"\\vicerpf\\vicerpf.exe");
+    wchar_t buf[MAX_PATH];
+    DWORD n = SearchPathW(nullptr, L"vicerpf.exe", nullptr, MAX_PATH, buf, nullptr);
+    if (n && n < MAX_PATH) add(std::wstring(buf, n));
+    if (copies.empty()) return {};
+    if (copies.size() == 1) return copies[0];
+    size_t best = 0;
+    int bestVersion = -2;
+    for (size_t i = 0; i < copies.size(); i++) {
+        const int v = exeVersion(copies[i]);
+        if (v > bestVersion) best = i, bestVersion = v;
+    }
+    static std::wstring said;
+    if (said != copies[best]) {
+        said = copies[best];
+        vhLog("vicerpf: %zu copies found, using %s (%s)", copies.size(), narrow(copies[best]).c_str(),
+              bestVersion < 0 ? "it gave no version" : (std::to_string(bestVersion >> 16) + "." + std::to_string((bestVersion >> 8) & 255) + "." + std::to_string(bestVersion & 255)).c_str());
+    }
+    return copies[best];
+}
+
 void runJob(Job& j) {
     j.state = VH_RPFMOD_RUNNING;
     const std::wstring exe = findExe();
@@ -297,6 +353,8 @@ std::shared_ptr<Job> find(int id) {
 
 
 }  // namespace
+
+std::wstring vicerpfExe() { return findExe(); }
 
 // gameatlas.cpp: vicerpf.exe run with ARGS and waited for, as rpfModInstall's jobs run (its output in OUTPUT). The
 // exit code, or -1 when there is no vicerpf.exe or it didn't start; GAME gets the game's folder, empty when not found.

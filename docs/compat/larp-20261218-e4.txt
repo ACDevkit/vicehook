@@ -1,0 +1,14 @@
+larp (H:\GTA6\layers\larp build), 2026-12-18, live game (live.ps1 start -Menu) on ViceHook 0.20.0 release (b6b2535) with ViceMenu hosting Lua mods and the control pipe on. Row E4: the VS Code extension.
+node vscode/test/live.js (branch e4) drives the game through the extension's own parts, the code its commands call: lib/scaffold.create (New Lua mod), lib/log.follow (the log panel), lib/pipe.lua (Run Lua in the game).
+The first run failed: a new mod folder loads only after a reload, and the pipe was still busy from the call before. New Lua mod now reloads the plugins after it writes the mod, and the pipe client tries a busy pipe again for 3 s.
+
+== node vscode/test/live.js
+pass where: the mods folder and the log ({"mods":"H:\\GTA6\\layers\\larp\\src\\target\\release\\mods","log":"H:\\GTA6\\layers\\larp\\src\\target\\release\\mods\\ViceHook.log"})
+pass a new Lua mod from New Lua mod loads in the game (vscode-check-87136; first try: vscode-check-87136)
+pass saving an edit reloads the mod, and the log panel shows the reload and its print ([23:35:24.872] ViceMenu: Lua mod vscode-check-87136 reloaded after its files changed | [23:35:24.872] ViceMenu: Lua vscode-check-87136: vscode-check-87136: edited in the editor)
+pass Run Lua in the game: the code runs in the mod and its result comes back (55 | vscode-check-87136)
+PASS
+
+== The .vsix in VS Code
+python tools/vsix.py vicehook-0.21.0.vsix 0.21.0, then code --extensions-dir <temp> --user-data-dir <temp> --install-extension: listed as vicehook.vicehook@0.21.0.
+Not run yet: the test inside VS Code's own extension host (vscode/test/host.js). This PC's VS Code was in the middle of an update and refused a second instance.

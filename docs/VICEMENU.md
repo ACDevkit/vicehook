@@ -397,6 +397,11 @@ locationnamelookups.meta (`tools/interiorlabels.py`, 735 names).
 - Misc: show position, speedometer, clear screen effects, next radio track, stop camera shake, log position, language
   (automatic, English, Simplified Chinese), check for a new version at start.
 
+When the game's autosave starts and a mod is on (another plugin, or a Lua mod you added), ViceMenu shows a short notice
+that names up to three of them: "Saving with mods on: ... The save may not load without them." It shows at most once in
+two minutes. Misc's "Warn when a save starts with mods on" turns it off (`saveWarning=0` in ViceMenu.ini). It doesn't see
+a save made from the pause menu: ViceHook has no event for that one.
+
 ### Plugins
 
 Added in 0.12.0. The pages C++ plugins add with ViceHook's menu functions (`menuPageAdd`), each with its items.
@@ -410,7 +415,7 @@ mods, and since 0.12.0 Time per frame, which shows how long each mod takes a fra
 ## Settings (ViceMenu.ini)
 
 ViceMenu keeps its settings in `ViceMenu.ini` next to `ViceMenu.asi`. That's every toggle and choice, the saved
-positions, the keys and hotkeys, favourites, recently spawned, the garage, the language and the update check. Freeze
+positions, the keys and hotkeys, favourites, recently spawned, the garage and the language. Freeze
 and no-clip aren't kept. They always start off.
 
 It's written within 2 s of a change and when the menu closes. It goes to a temporary file first, which then gets
@@ -423,7 +428,6 @@ that setting keeps its default and ViceMenu says how many it skipped. Delete the
 ```ini
 [menu]
 language=auto            ; auto (the Windows display language), en or zh-CN
-checkUpdates=0           ; 1: ask GitHub for the latest release at start (below); no line: the menu asks once
 god=1
 runRate=2                ; choices are the option's index, 0 = the first
 [keys]                   ; F1..F24, NUMPAD0..NUMPAD9, A..Z, 0..9, RETURN, ESCAPE, SPACE, TAB, BACK, INSERT,
@@ -527,12 +531,16 @@ the way the game names them. Log lines stay in English.
 ## Update check
 
 It's off unless you say yes. The first time you open the menu, it asks "Check for new versions at start?" with Yes
-and No. That's when `ViceMenu.ini` has no `checkUpdates` line. The answer goes in the ini and it doesn't ask again.
-If you press Back it stays unanswered, and it asks again at the next start. You can change the answer later in Misc.
+and No. The answer goes in `ViceHook.ini` (`[updates]` `check`), so Kerosene and other menus share it, and the menu
+doesn't ask again. If you press Back it stays unanswered, and it asks again at the next start. You can change the
+answer later in Misc. An answer from before, in `ViceMenu.ini`'s old `checkUpdates` line, is taken over once.
 
-If you said yes, ViceMenu asks GitHub's API for the latest release once per start. The request is
-`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest` with User-Agent `ViceHook`. Nothing else is
-sent. It shows a notice when there's a newer ViceHook. If the check fails it stays quiet, with one line in the log.
+If you said yes, ViceHook asks GitHub's API for the latest release once per start. The request is
+`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest` with User-Agent `ViceHook`. It asks the same of
+each plugin whose manifest names its releases (docs/PLUGINS.md). Nothing else is sent, and nothing is downloaded.
+ViceHook shows a notice when there's a newer ViceHook or plugin. Misc > Updates lists what it found: each newer
+release with its file and that file's SHA-256, so you can check the file before you install it. Check now asks again,
+at most once a minute. With the check off, the page says so and nothing goes online.
 
 ## Notes
 

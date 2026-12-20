@@ -1,0 +1,35 @@
+L2 (Lua): reading the phone's home screen (B14), phoneHomeApps, phoneFocusedApp, phone_select and vh.phone.home_apps and selected_app at 5241b62 under larp, 2026-12-19
+
+Two runs. The engine side ran on this PC's live game (live.ps1, part phoneread, run live-20261219-152701-phoneread, built
+from the same code as 820e751). The Lua side ran on the second test PC (homePC l2pr-5241b62, rt.ps1 -NoMenu -Word lua,
+ViceHook built there from 5241b62, the mods folder as in larp-20261219-l2-phone-screen.txt).
+
+The phoneread part calls phoneHomeApps(nullptr, 0) before the phone is open, which starts the looking and says 0. It opens
+the phone (pad CONNECT, then INPUT_PHONE on pads 0 to 2), waits for the home list and reads it. It then moves the focus with
+the menu controls until Settings has it, chooses it, and waits for the event phone_select. Then it cancels until the phone
+is closed.
+
+What the run shows, on this PC: 5 PASS, 0 FAIL. The home list has 10 tiles: DE4C1007, DAAF4950, 25584DB6, 00945AD8,
+1A7E17BC, 590C3B27, 6EAF6B7D, 5E18DE2B, C55F9698 and A4FEB6F7. These are the joaat of the app names: camera is 25584DB6,
+contacts DAAF4950, gallery 1A7E17BC, news 6EAF6B7D, weather 5E18DE2B and settings A4FEB6F7. phoneFocusedApp went through
+DAAF4950, 25584DB6, 00945AD8, 1A7E17BC, 590C3B27, 6EAF6B7D, 5E18DE2B and C55F9698 to A4FEB6F7 as the part moved right, and
+each of them is in the list. Choosing the tile gave one phone_select with focused A4FEB6F7 and item E15DE0A1, the
+parameter the game uses for LaunchFocusedApp. The phone closed after 3 cancels.
+
+A first run failed on the focus checks: the phone opens in the screen it was left in (a message thread), and the items of
+that screen send ITEM_FOCUSED too (32420F57, 7CB8673B), none of them a tile. phoneFocusedApp now follows only the tiles of the
+home list, so it stays on the last home tile while the phone is in an app, and phone_select has "home": true when the
+last item focused was a home tile. The part steps back one screen at a time until a move gives a tile focus.
+
+On homePC the lua part is 29 strict PASS, 0 FAIL, shots 16/0. The new check: before the phone has been opened
+vh.phone.home_apps() is a table with 0 tiles and vh.phone.selected_app() is nil with no reason. The luatest cover the other
+two outcomes (nothing seen yet, and a ViceHook without the exports, which gives nil and "needs a newer ViceHook").
+
+The first homePC run (l2pr-820e751) passed both vh.phone checks but failed the older vh.bone_rotation check: after the clear
+the elbow read 112.3 and then 23.6, because the player's own idle animation moved it again. That check now reads the elbow
+once it has held within 3 degrees for 80 frames (155.1 then 154.9). Nothing in the phone code touches it.
+
+The first call starts two watchers on the game's UI natives (the one that tells the UI a field changed, and the UI's event
+poll). A reload takes them off. Tiles a plugin added with phoneAppAdd are not in the list.
+
+Not covered here: what the apps hold (messages, contacts, calls, wallpaper). Those come later.

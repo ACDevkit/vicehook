@@ -13,3 +13,11 @@ jobs:
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
         run: cmake --build build --config Release
+      # The plugin runs in vhsim, the simulator, with no game: "Heal me" sets the player's health to its maximum.
+      - name: Test in the simulator
+        run: >-
+          build\vhsim\vhsim.exe build\Release\MyPlugin.asi
+          --result PLAYER_PED_ID=7 --result GET_ENTITY_MAX_HEALTH=200
+          --select "My plugin/Heal me"
+          --expect "native ENTITY::SET_ENTITY_HEALTH(7, 0, 200,"
+          --expect "toast: My plugin: healed"

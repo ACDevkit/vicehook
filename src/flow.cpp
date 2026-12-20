@@ -806,7 +806,18 @@ bool g_phoneBuilding = false;        // a list not yet ending in SETTINGS was se
 bool g_phoneSaid = false;
 uint32_t g_phoneNotices = 0;         // since the first tile was added, while no list has been seen
 
-struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; };
+// Reading the phone for plugins (phoneHomeApps, phoneFocusedApp, the phone_select event): the same watcher also keeps the ids
+// of the list it finds, and a second one watches the UI's event poll for the CELLPHONE channel's ITEM_FOCUSED and ITEM_SELECTED.
+constexpr uint64_t kPollEvent = 0x0D8086C86FDC8EFCull;  // the UI's "next event" poll: (channel, &{event, param}) -> got one
+constexpr uint32_t kCellphoneChannel = 0xC44A10D7, kItemFocused = 0x984750E7, kItemSelected = 0xB841988C;
+constexpr int kHomeMax = 64;
+std::atomic<bool> g_phoneRead{false};
+uint32_t g_homeIds[kHomeMax];  // the game's tiles of the list last seen, under g_phoneMx
+int g_homeN = 0;
+std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
+std::atomic<bool> g_phoneSelectNew{false}, g_phoneSelectHome{false};
+
+struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax]; };
 bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
 
 // Whether LIST reads as the app list: every element a box of one type holding a tile of one type.
@@ -823,6 +834,7 @@ bool phoneList(uint64_t list, PhoneList& s) {
         if (i && ((box[0] & kHeaderMask) != s.boxType || (tile[0] & kHeaderMask) != tileType)) return false;
         s.boxType = box[0] & kHeaderMask, tileType = tile[0] & kHeaderMask, s.lastTile = box[1];
         s.lastId = static_cast<uint32_t>(tile[1]);
+        if (i < kHomeMax) s.ids[i] = s.lastId;
         for (int a = 0; a < g_phoneAppN; a++) s.ours |= g_phoneApps[a].id == s.lastId;
     }
     return true;
@@ -851,12 +863,36 @@ struct PhonePerf {
     }
 };
 
+// The UI's event poll: when it hands the phone script an event of the CELLPHONE channel, ITEM_FOCUSED carries the id of the
+// tile that has focus and ITEM_SELECTED says one was chosen (flowTick makes the phone_select event of it).
+void phonePoll(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
+    uint64_t cell[2];
+    if (argc < 2 || !ret || !(ret[0] & 0xFF) || static_cast<uint32_t>(args[0]) != kCellphoneChannel || !rd(args[1], cell, sizeof(cell))) return;
+    const uint32_t event = static_cast<uint32_t>(cell[0]), param = static_cast<uint32_t>(cell[1]);
+    if (event == kItemFocused) {
+        // The phone opens in the screen it was left in, and the items of its other screens (a message thread) come here too:
+        // only a tile of the home list (the game's or a plugin's) counts as the focused app.
+        bool tile = false;
+        {
+            std::lock_guard<std::mutex> lock(g_phoneMx);
+            for (int i = 0; i < g_homeN; i++) tile |= g_homeIds[i] == param;
+            for (int a = 0; a < g_phoneAppN; a++) tile |= g_phoneApps[a].id == param;
+        }
+        g_phoneRawFocus = param;
+        if (tile) g_phoneFocus = param;
+    } else if (event == kItemSelected) {
+        g_phoneSelectOn = g_phoneFocus.load(), g_phoneSelect = param;
+        g_phoneSelectHome = g_phoneRawFocus.load() == g_phoneFocus.load();  // the last item focused was a home tile
+        g_phoneSelectNew = true;
+    }
+}
+
 // After each "field changed" notice of a game script: find the list next to the announced cell, and when it is
 // complete and has none of ours, add ours. Any check that fails leaves the game's memory as it was.
 void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
-    if (!g_phoneAppN.load(std::memory_order_relaxed) || argc < 1 || !heapPtr(args[0])) return;
+    if ((!g_phoneAppN.load(std::memory_order_relaxed) && !g_phoneRead.load(std::memory_order_relaxed)) || argc < 1 || !heapPtr(args[0])) return;
     std::unique_lock<std::mutex> lock(g_phoneMx, std::try_to_lock);
-    if (!lock.owns_lock() || !g_phoneAppN) return;
+    if (!lock.owns_lock() || !(g_phoneAppN || g_phoneRead)) return;
     PhonePerf perf{g_perfLog.load(std::memory_order_relaxed) ? perfMs() : 0};
     const uint64_t youngAt = reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at);
     uint64_t around[65], field = 0, young = q64(youngAt);
@@ -874,6 +910,13 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
         return;
     }
     g_phoneField = field;
+    g_homeN = 0;  // the game's tiles: not the ones a plugin added
+    for (uint32_t i = 0; i < s.count && i < kHomeMax; i++) {
+        bool ours = false;
+        for (int a = 0; a < g_phoneAppN; a++) ours |= g_phoneApps[a].id == s.ids[i];
+        if (!ours) g_homeIds[g_homeN++] = s.ids[i];
+    }
+    if (!g_phoneAppN) return;  // only reading: nothing to add
     if (s.lastId != kSettingsApp) g_phoneBuilding = true;
     if (!g_phoneBuilding || s.ours || s.lastId != kSettingsApp) return;
     g_phoneBuilding = false;
@@ -917,6 +960,12 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
 }  // namespace
 
 void flowTick() {
+    if (g_phoneSelectNew.exchange(false)) {  // an item of the phone was chosen: tell the plugins
+        char json[80];
+        snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
+                 g_phoneSelectHome.load() ? "true" : "false");
+        eventEmit("phone_select", json);
+    }
     if (uint64_t field = g_phoneAnnounce.exchange(0)) {  // tiles were added: tell the UI, as the script does
         uint64_t ret[4] = {};
         NativeContext c{&field, ret, 1, 4};
@@ -1355,9 +1404,31 @@ VH_API int phoneAppShown(uint32_t id) {
     return -1;
 }
 
+// The ids of the game's tiles on the phone's home screen, as the list was last seen (the game builds it each time the phone
+// opens): up to CAP of them into OUT, and the number there are (count with CAP 0). 0 until the phone has been opened, -1 when
+// this build's phone is not known or this is not the script thread (the first call starts the looking).
+VH_API int phoneHomeApps(uint32_t* out, int cap) {
+    if (cap < 0 || (cap && !out) || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
+    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
+    g_phoneRead = true;
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    for (int i = 0; i < cap && i < g_homeN; i++) out[i] = g_homeIds[i];
+    return g_homeN;
+}
+
+// The tile that has focus on the phone's home screen (its app id), 0 when none has been seen. The first call starts the
+// looking; -1 values are not used: 0 also means this build's phone is not known.
+VH_API uint32_t phoneFocusedApp() {
+    if (!storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return 0;
+    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return 0;
+    g_phoneRead = true;
+    return g_phoneFocus;
+}
+
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
     std::lock_guard<std::mutex> lock(g_phoneMx);
+    g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false;
     g_phoneAppN = 0, g_phoneAnnounce = 0, g_phoneNotices = 0;
 }
 

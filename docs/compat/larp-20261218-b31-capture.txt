@@ -1,0 +1,8 @@
+B31, stage 1: captureScreen. ViceHookTest part frame with ViceHook.ini [overlay] in_frame=1, one fresh larp boot on the second game PC, 2026-12-18, ViceHook built from 0f65b52. The clean frame (the game's HUD hidden too) isn't done: see the B31 row.
+
+[23:13:51.680] frame: saved E:\GTA6\layers\larp\src\target\release\mods\ViceFrame.png, 1280x720
+[23:13:52.167] frame: saved E:\GTA6\layers\larp\src\target\release\mods\shots\capture-game.png, 1280x720
+[23:13:52.178] frame: saved E:\GTA6\layers\larp\src\target\release\mods\shots\capture-overlay.png, 1280x720
+[23:13:52.194] selftest PASS [strict]: B31: captureScreen saves the game's frame alone, or with the overlay and the callbacks drawn in it (ids 2 3, states 1 1, 1280x720 and 1280x720; corner: game 000000, with overlay 00FFFF; middle: game 948D8E, with overlay FF00FF)
+[23:13:52.194] selftest PASS [strict]: B31: captureScreen refuses a path that isn't a .png in a folder that exists ()
+[23:13:53.170] frame: saved E:\GTA6\layers\larp\src\target\release\mods\ViceFrame.png, 1280x720

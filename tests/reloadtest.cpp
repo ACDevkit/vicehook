@@ -363,6 +363,34 @@ int wmain(int argc, wchar_t** argv) {
     DeleteFileW(fake.c_str());
     RemoveDirectoryW(hostDir.c_str());
     DeleteFileW(lab.c_str());
+
+    // B33: a plugin whose manifest asks for a newer ViceHook, an export ViceHook hasn't and a tool that isn't there is
+    // not loaded; the plugin list says why. The same plugin without its manifest loads.
+    {
+        const std::wstring needs = g_dir + L"\\needs.asi", ini = g_dir + L"\\needs.manifest.ini";
+        CopyFileW(argv[1], needs.c_str(), FALSE);
+        FILE* f = _wfopen(ini.c_str(), L"w");
+        if (f) fputs("[plugin]\nmin_vicehook = 99.0.0\nexports = noSuchExport\ntools = no-such-tool.exe\n", f), fclose(f);
+        reloadPlugins();
+        int at = -1;
+        char name[64], why[512] = "";
+        uint32_t err = 0;
+        for (int i = 0; i < getPluginCount(); i++)
+            if (getPluginInfo(i, name, sizeof(name), &err) > 0 && !strcmp(name, "needs.asi")) at = i;
+        uint32_t needsErr = 0;
+        if (at >= 0) getPluginInfo(at, name, sizeof(name), &needsErr);
+        const int len = at >= 0 ? getPluginNeeds(at, why, sizeof(why)) : 0;
+        printf("  needs.asi: error 0x%08X, %s\n", needsErr, why);
+        expect(at >= 0 && needsErr == VH_PLUGIN_NEEDS && len > 0 && strstr(why, "needs ViceHook 99.0.0 or newer") &&
+                   strstr(why, "noSuchExport") && strstr(why, "no-such-tool.exe"),
+               "manifest: a plugin needing a newer ViceHook, a missing export and a missing tool isn't loaded; getPluginNeeds says each");
+        const size_t loaded = g_plugins.size();
+        DeleteFileW(ini.c_str());
+        reloadPlugins();
+        expect(g_plugins.size() == loaded + 1, "manifest: without it the same plugin loads");
+        DeleteFileW(needs.c_str());
+        reloadPlugins();
+    }
     sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());

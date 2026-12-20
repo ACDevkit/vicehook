@@ -25,6 +25,7 @@
 
 #include "core.h"
 #include "../sdk/inc/main.h"
+#include "../sdk/inc/nativecaller.h"
 
 namespace {
 
@@ -327,6 +328,14 @@ int locked(F fn, int failed) {
 }
 
 }  // namespace
+
+// From vicerpf's catalogues (src/catalog.cpp), not the game's memory: the model's own metadata names the parts it takes.
+VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) {
+    if (!vehicle.valid() || !vh::invoke<BOOL>(0xA03313B33C26950Bull, vehicle)) return -1;  // IS_ENTITY_A_VEHICLE
+    return catalogPartFits(vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, vehicle), part);   // GET_ENTITY_MODEL: 64-bit here
+}
+
+VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out) { return catalogPartValue(part, field, out); }
 
 VH_API int getVehicleParts(Vehicle vehicle, uint32_t* out, int cap) {
     if (!onScriptThread() || !ready() || !vehicle.valid() || cap < 0 || (cap && !out)) return -1;

@@ -11,6 +11,7 @@ vh.keep("loads", loads)
 vh.emit("vhlua.hello", "loads " .. loads)
 
 local drawing, tex, font, frames = false, nil, nil, 0
+local thumb  -- W19: the banshee's picture from vh.thumb, drawn with vh.draw.image
 local atlas, atlasGlyphs  -- W13: "VH" in pricedown from the game atlas, drawn with vh.draw.image_part
 local sdf, sdfGlyphs  -- W17: "VH" in pricedown from its distance field, drawn with vh.draw.image_part_sdf at 32, 96 and 200 px
 vh.on_frame(function()
@@ -21,6 +22,7 @@ vh.on_frame(function()
   vh.draw.clip()
   vh.draw.outline(0.20, 0.20, 0.10, 0.10, 0.01, 0xFFFF00FF)
   if tex then vh.draw.image(tex, 0.35, 0.20, 0.10, 0) end
+  if thumb then vh.draw.image(thumb, 0.80, 0.55, 0.12, 0) end
   if font then vh.draw.text("FONT", 0.50, 0.20, 0.06, 0xFFFFFFFF, 0, font) end
   if atlasGlyphs then  -- pen from 0.55 on a baseline at 0.48, 0.08 of the screen's height to the em, on a dark box
     vh.draw.rect(0.54, 0.38, 0.12, 0.12, 0x202020FF)
@@ -170,9 +172,34 @@ vh.on("vhlua.start", function()
         big.width, big.height, big.texture, bigV and bigV.w or 0, bigV and bigV.h or 0, all.width, all.height, all.texture, #all.icons,
         allV and allV.w or 0, allV and allV.h or 0, allIcon and (allIcon.w .. "x" .. allIcon.h) or "nil", defV and defV.w or 0, defV and defV.h or 0)
         or (tostring(bwhy) .. ", " .. tostring(awhy)))
+    -- W12 from Lua, as W12's own part: the loose dictionary vh_w12 loads, a map sprite of the mod's own takes on a marker (the
+    -- game's blip reads it back), and a stock phone icon is swapped and given back
+    local loaded, lwhy
+    for _ = 1, 200 do
+      loaded, lwhy = vh.picture_dictionary("vh_w12")
+      if loaded or lwhy ~= "loading" then break end
+      vh.wait(100)
+    end
+    local _, nowhy = vh.picture_dictionary("vh_w12_none")
+    local spr, sprWhy = vh.map_sprite("vh_w12", "player_status_cash_bag")
+    local wm = spr and vh.marker_add({x = at.x + 8, y = at.y, z = at.z})
+    local took = wm and vh.marker_sprite(wm, spr)
+    vh.wait(2000)
+    local wi = wm and vh.marker_info(wm)
+    local swapped = vh.ui_picture_swap("app_icon_default", "vh_w12", "player_status_danger")
+    local unswapped = vh.ui_picture_restore("app_icon_default")
+    local unsprited = spr and vh.map_sprite_restore(spr)
+    if wm then vh.marker_remove(wm) end
+    report("lua: vh.picture_dictionary loads vh_w12, vh.map_sprite takes on a marker, vh.ui_picture_swap and the restores answer",
+      loaded == true and nowhy == "no such dictionary" and spr ~= nil and took == true and wi ~= nil and wi.sprite == spr
+        and swapped == true and unswapped == true and unsprited == true,
+      string.format("loaded %s (%s), none: %s; sprite %s (%s), on marker %s, the game holds %s; ui swap %s, restore %s, sprite restore %s",
+        tostring(loaded), tostring(lwhy), tostring(nowhy), tostring(spr), tostring(sprWhy), tostring(took), wi and string.format("0x%08X", wi.sprite) or "nil",
+        tostring(swapped), tostring(unswapped), tostring(unsprited)))
     -- W9 from Lua, as W9's own part: the player's tasks cleared first, then the left elbow's angle (from the upper arm,
-    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 3 frames apart, both ways; the
-    -- second given-back reading shows the first turn was given back
+    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 10 frames apart (the pose shows
+    -- within a few frames, not always 3), -80 then +80. The player's own animation drifts (the elbow read 155 at the start
+    -- and 92 a minute on), so each turn is read against the reading just before it, and the last clear against the last turn
     local function bone(tag) return vh.native("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", me, vh.native("PED::GET_PED_BONE_INDEX", me, tag)) end
     local function elbow()
       local u, f, h = bone(0x93F1), bone(0xD1AB), bone(0x872E)
@@ -183,16 +210,28 @@ vh.on("vhlua.start", function()
     local function frames(n) for _ = 1, n do vh.wait(0) end end
     vh.native("TASK::CLEAR_PED_TASKS_IMMEDIATELY", me, false, false)
     vh.wait(1000)
+    -- The player's own idle animation moves the left elbow once, from about 155 to 92 degrees, a second or two after the
+    -- tasks are cleared; whether a turned reading came before or after that decided the check (12 or 75 degrees in runs of
+    -- the same code, the move coming 30 to 50 frames in). So nothing is turned until the elbow has held within 3 degrees for
+    -- 80 frames (8 readings 10 apart), which is past the move
+    local lastElbow, still, looks = elbow(), 0, 0
+    while still < 8 and looks < 40 do
+      frames(10)
+      local e = elbow()
+      still = math.abs(e - lastElbow) < 3 and still + 1 or 0
+      lastElbow, looks = e, looks + 1
+    end
+    local settled = still >= 8
     local onScreen = vh.native("ENTITY::IS_ENTITY_ON_SCREEN", me)
     local frame0 = vh.native("MISC::GET_FRAME_COUNT")
     local seen, backs, best, okName, okTag = {}, {}, 0, nil, nil
-    for i, z in ipairs({80, -80}) do
+    for i, z in ipairs({-80, 80}) do
       vh.bone_rotation_clear(me)
-      frames(3)
+      frames(10)
       local back = elbow()
       backs[i] = back
       if i == 1 then okName = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, z) else okTag = vh.bone_rotation(me, 0xD1AB, 0, 0, z) end
-      frames(3)
+      frames(10)
       local turned = elbow()
       best = math.max(best, math.abs(turned - back))
       seen[#seen + 1] = string.format("%+d: %.1f>%.1f", z, back, turned)
@@ -200,17 +239,87 @@ vh.on("vhlua.start", function()
     local none, notMine = vh.bone_rotation(me, 0x1234, 0, 0, 1), vh.bone_rotation_clear(me, "SKEL_HEAD")
     local turnedNow = elbow()
     local cleared = vh.bone_rotation_clear(me)
-    frames(3)
+    frames(10)
     local back = elbow()
-    frames(27)
-    local back30 = elbow()  -- the last turn given back too: back near the first given-back reading, 30 frames on
+    -- the last turn given back: the elbow moved off it. The player's own animation can move it again after that (112 then 24
+    -- degrees in one run), so it is read once it has held within 3 degrees for 80 frames, as before the turns
+    local back30, backStill, backLooks = elbow(), 0, 0
+    while backStill < 8 and backLooks < 40 do
+      frames(10)
+      local e = elbow()
+      backStill = math.abs(e - back30) < 3 and backStill + 1 or 0
+      back30, backLooks = e, backLooks + 1
+    end
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
-      okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
-        and math.abs(backs[2] - backs[1]) < 15 and math.abs(back30 - backs[1]) < 15,
-      string.format("set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left elbow given back>turned %s; turned %.1f, "
-        .. "given back %.1f, 30 frames on %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
+      settled and okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
+        and backStill >= 8 and math.abs(turnedNow - back30) > 30,
+      string.format("elbow still after %d readings (%s) at %.1f; set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left "
+        .. "elbow given back>turned %s; turned %.1f, given back %.1f, then still at %.1f after %d readings", looks, tostring(settled), lastElbow, tostring(okName), tostring(okTag),
+        tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
-        table.concat(seen, ", "), turnedNow, back, back30))
+        table.concat(seen, ", "), turnedNow, back, back30, backLooks))
+    -- W23 from Lua, as W23's own part: a banshee made 9 m ahead gets its text before the game draws its plate (about a
+    -- second after the car is made) and reads it back; 4 s on the text is still there and a second set says false
+    local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 9, z = 0})
+    local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, ahead, 0)
+    local what = "lua: vh.vehicle_plate_set gives a new car its own text, and says false once the plate is drawn"
+    if not car then
+      report(what, false, "no car was made")
+    else
+      local bad = vh.vehicle_plate_set(car, "AB-12")
+      local set = vh.vehicle_plate_set(car, "kt7  42z")
+      local first = vh.vehicle_plate(car)
+      vh.wait(4000)
+      local drawn = vh.vehicle_plate(car)
+      local second = vh.vehicle_plate_set(car, "NEW  123")
+      local after = vh.vehicle_plate(car)
+      report(what, bad == false and set == true and first == "KT7  42Z" and drawn == "KT7  42Z" and second == false and after == "KT7  42Z",
+        string.format("a '-' %s; set %s, read '%s'; after 4 s '%s'; a second set %s, still '%s'", tostring(bad), tostring(set),
+          tostring(first), tostring(drawn), tostring(second), tostring(after)))
+      pcall(vh.native, "ENTITY::DELETE_ENTITY", car)
+    end
+    -- W19 from Lua, as W19's own part: vh.thumb makes the banshee's picture from the game's files (the first call starts it: nil and
+    -- "pending", or the picture at once from the cache), then a texture (0 is one); a kind it doesn't take is nil and a reason
+    local firstTex, firstWhy = vh.thumb("vehicle", "4892be1f9e76de37", 256)
+    local made, madeWhy, waited = firstTex, firstWhy, 0
+    while made == nil and madeWhy == "pending" and waited < 90 do
+      vh.wait(500)
+      waited = waited + 0.5
+      made, madeWhy = vh.thumb("vehicle", "4892be1f9e76de37", 256)
+    end
+    local pedTex, pedWhy = vh.thumb("ped", "4892be1f9e76de37", 256)
+    thumb = made
+    report("lua: vh.thumb makes a vehicle's picture from the game's files, and gives a reason for a kind it doesn't take",
+      (firstTex ~= nil or firstWhy == "pending") and made ~= nil and made >= 0 and pedTex == nil and type(pedWhy) == "string",
+      string.format("first %s %s, then texture %s after %.1f s (%s); a ped: %s", tostring(firstTex), tostring(firstWhy), tostring(made), waited,
+        tostring(madeWhy), tostring(pedWhy)))
+    -- B14 from Lua: a layer of this mod's own goes on the phone's screen and comes off again; a layer that isn't this mod's is nil and a
+    -- reason (not an error); the phone isn't open in this part, so is_open is false
+    local pl = vh.layer_begin()
+    vh.draw.rect(0, 0, 1, 0.1, 0x2040C0FF)
+    vh.layer_end()
+    local closedNow = vh.phone.is_open()
+    local shown, shownWhy = vh.phone.show(pl)
+    local fakeOk, fakeWhy = vh.phone.show(987654)
+    local hidden = vh.phone.hide()
+    local hiddenAgain = vh.phone.hide()
+    local back = vh.phone.show(pl)
+    local freed = vh.layer_free(pl)
+    local afterFree = vh.phone.hide()
+    local scr = vh.phone.screen()
+    report("lua: vh.phone puts this mod's layer on the phone's screen, takes it off, and answers a layer that isn't its own with a reason",
+      pl ~= nil and closedNow == false and shown == true and fakeOk == nil and type(fakeWhy) == "string" and hidden == true and hiddenAgain == false
+        and back == true and freed == true and afterFree == false and scr.w == 512 and scr.h == 1024,
+      string.format("open %s; show %s %s; a layer it doesn't have %s %s; hide %s then %s; show again %s, freed %s, hide after %s; screen %sx%s",
+        tostring(closedNow), tostring(shown), tostring(shownWhy), tostring(fakeOk), tostring(fakeWhy), tostring(hidden), tostring(hiddenAgain),
+        tostring(back), tostring(freed), tostring(afterFree), tostring(scr.w), tostring(scr.h)))
+    -- B14 from Lua, reading the phone: before the phone has been opened home_apps is a list (empty) and selected_app is nil, with no error
+    local home, homeWhy = vh.phone.home_apps()
+    local picked, pickedWhy = vh.phone.selected_app()
+    report("lua: vh.phone.home_apps is a list and selected_app is nil while the phone has not been opened",
+      type(home) == "table" and #home == 0 and picked == nil and pickedWhy == nil,
+      string.format("home_apps %s (%s tiles) %s; selected_app %s %s", type(home), type(home) == "table" and tostring(#home) or "-", tostring(homeWhy),
+        tostring(picked), tostring(pickedWhy)))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

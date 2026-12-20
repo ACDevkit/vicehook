@@ -22,8 +22,8 @@ in each other's way.
   `handle_valid`. Handles are 16-byte strings and a `v3` is three numbers, in and out.
 - `vise.memory.read` and `read_string`, checked, so a bad address gives nil.
 - `vise.input`: keys by code or name, the pad's buttons by Xbox or PlayStation names, sticks, triggers, pad type.
-- `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too), `vise.timer`, `vise.storage` (kept
-  in `scripts\.data\<script>.json`).
+- `vise.events` (on ViceHook's event bus, so plugins and Lua mods hear them too; an emit with no payload sends `null`),
+  `vise.timer`, `vise.storage` (kept in `scripts\.data\<script>.json`).
 - `vise.audio`: `play`, `play_at`, `move`, `stop`, `playing`. ViceHook hears from the game camera, so `listener`
   does nothing.
 - `vise.ui`: drawing in pixels with colours from 0 to 1 (`draw_rect`, `draw_text`, `draw_line`, `draw_image`,

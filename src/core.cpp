@@ -43,7 +43,7 @@ void pluginTimesTick();
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x001400;  // 0.20.0
+constexpr uint32_t kHookVersion = 0x001A00;  // 0.26.0
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -295,6 +295,115 @@ IMAGE_SECTION_HEADER* textOf(uint8_t* base) {
 // with `mov r64, imm64`. Reading that id back binds natives without any
 // address from a table. Checked offline against all 6,829 handlers of 1.0.2.1:
 // 6,820 found, every id unique and at the expected address.
+// A native handler's id, from its bytes at F (BASE the image they are in, text from T0 to T1): the handler compares the
+// call's argument count (cmp dword [rcx+0x10], 0), jumps on a negative one to a block that loads its id (mov r64, imm64)
+uint64_t handlerId(const uint8_t* base, const uint8_t* f, uint32_t size, uint32_t t0, uint32_t t1) {
+    const uint32_t len = std::min<uint32_t>(size, 0x50);
+    for (uint32_t o = 0; o + 4 <= len; o++) {
+        if (f[o] != 0x83 || f[o + 1] != 0x79 || f[o + 2] != 0x10 || f[o + 3] != 0x00) continue;
+        const uint8_t* tgt = nullptr;
+        for (uint32_t k = o + 4; k < o + 16 && k + 6 <= size; k++) {
+            if (f[k] == 0x78) { tgt = f + k + 2 + static_cast<int8_t>(f[k + 1]); break; }
+            if (f[k] == 0x0F && f[k + 1] == 0x88) { tgt = f + k + 6 + *reinterpret_cast<const int32_t*>(f + k + 2); break; }
+        }
+        if (!tgt || tgt < base + t0 || tgt + 24 > base + t1) return 0;
+        for (int k = 0; k < 14; k++)
+            if ((tgt[k] == 0x48 || tgt[k] == 0x49) && tgt[k + 1] >= 0xB8 && tgt[k + 1] <= 0xBF) return *reinterpret_cast<const uint64_t*>(tgt + k + 2);
+        return 0;
+    }
+    return 0;
+}
+
+// The game image as its file has it, mapped as an image (the same RVAs, nothing patched): another program may have
+// written a jump over a handler's first bytes (#75: a mod detours four timer handlers, GET_FRAME_COUNT among them),
+// and then the handler is matched on these bytes and bound at its live address. Null when the image has no file.
+std::wstring g_imageFile;  // the game image's file; found from the module when empty (selftest sets it)
+const uint8_t* cleanImage() {
+    static const uint8_t* clean = nullptr;
+    static bool tried = false;
+    if (tried) return clean;
+    tried = true;
+    std::wstring path = g_imageFile;
+    if (path.empty()) {
+        wchar_t p[MAX_PATH];
+        if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(g_base), p, MAX_PATH)) return nullptr;
+        path = p;
+    }
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return nullptr;
+    HANDLE m = CreateFileMappingW(f, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
+    CloseHandle(f);
+    if (!m) return nullptr;
+    clean = static_cast<const uint8_t*>(MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+    CloseHandle(m);
+    return clean;
+}
+size_t g_nativesThroughDetour;  // bound from the clean image's bytes in the last scan
+
+// The #75 drill: ViceHook.ini [debug] detour_drill=1 writes a far jump (FF 25 00000000 and an 8-byte address: 14 bytes,
+// as a detour from a DLL far from the game's code is written) over four handlers before the natives are bound for good,
+// to a pass-through stub, as a mod that compensates script pauses does to its timers: GET_GAME_TIMER, GET_FRAME_COUNT,
+// GET_FRAME_TIME and GET_ID_OF_THIS_THREAD (two of the three ViceHook can't run without). The jump covers each one's
+// argument-count compare, which the scan looks for. They stay for the whole run. Test only: never in a player's ini.
+constexpr uint64_t kDrillIds[4] = {0x582C0998B0981713ull, 0x030EFF3E882056A7ull, 0xEB31C3C7A18DFDD6ull, 0x9410969FAAADA3CBull};
+Handler g_drillOrig[4];
+template <int I> void drillDetour(NativeContext* c) { g_drillOrig[I](c); }
+const Handler kDrillDetours[4] = {drillDetour<0>, drillDetour<1>, drillDetour<2>, drillDetour<3>};
+void farJump(uint8_t* at, const void* to) {
+    at[0] = 0xFF, at[1] = 0x25, memset(at + 2, 0, 4);
+    memcpy(at + 6, &to, 8);
+}
+// The instructions these handlers start with, and their lengths: pushes, sub rsp, the compare, mov r64, r64, and a jcc
+// (rewritten in the copy as an inverse jcc over a far jump). 0 for anything else: that handler is left alone.
+int drillLength(const uint8_t* p, bool* jcc8, bool* jcc32) {
+    *jcc8 = *jcc32 = false;
+    if (p[0] >= 0x50 && p[0] <= 0x57) return 1;
+    if (p[0] == 0x41 && p[1] >= 0x50 && p[1] <= 0x57) return 2;
+    if (p[0] == 0x48 && p[1] == 0x83 && p[2] == 0xEC) return 4;
+    if (p[0] == 0x48 && p[1] == 0x81 && p[2] == 0xEC) return 7;
+    if (p[0] == 0x83 && p[1] == 0x79 && p[2] == 0x10 && p[3] == 0x00) return 4;
+    if ((p[0] == 0x48 || p[0] == 0x49 || p[0] == 0x4C || p[0] == 0x4D) && p[1] == 0x89 && (p[2] & 0xC0) == 0xC0) return 3;
+    if (p[0] >= 0x70 && p[0] <= 0x7F) return *jcc8 = true, 2;
+    if (p[0] == 0x0F && p[1] >= 0x80 && p[1] <= 0x8F) return *jcc32 = true, 6;
+    return 0;
+}
+bool drillOne(uint8_t* target, int i) {
+    uint8_t* tramp = static_cast<uint8_t*>(VirtualAlloc(nullptr, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!tramp) return false;
+    int n = 0, t = 0;
+    while (n < 14) {
+        bool j8, j32;
+        const int len = drillLength(target + n, &j8, &j32);
+        if (!len) return VirtualFree(tramp, 0, MEM_RELEASE), false;
+        if (j8 || j32) {  // jcc rel: the inverse jcc over a far jump to where it went
+            const uint8_t cc = (j8 ? target[n] : target[n + 1]) & 0x0F;
+            const uint8_t* dest = target + n + len + (j8 ? static_cast<int8_t>(target[n + 1]) : *reinterpret_cast<const int32_t*>(target + n + 2));
+            tramp[t++] = static_cast<uint8_t>(0x70 | (cc ^ 1)), tramp[t++] = 14;
+            farJump(tramp + t, dest), t += 14;
+        } else {
+            memcpy(tramp + t, target + n, len), t += len;
+        }
+        n += len;
+    }
+    farJump(tramp + t, target + n);  // back to the rest of the handler
+    g_drillOrig[i] = reinterpret_cast<Handler>(tramp);
+    DWORD old;
+    if (!VirtualProtect(target, n, PAGE_EXECUTE_READWRITE, &old)) return false;
+    farJump(target, reinterpret_cast<const void*>(kDrillDetours[i]));
+    memset(target + 14, 0xCC, n - 14);  // the rest of the last instruction it covers
+    VirtualProtect(target, n, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), target, n);
+    return true;
+}
+int detourDrill() {
+    int placed = 0;
+    for (int i = 0; i < 4; i++) {
+        auto it = g_natives.find(kDrillIds[i]);
+        if (it != g_natives.end() && drillOne(static_cast<uint8_t*>(it->second), i)) placed++;
+    }
+    return placed;
+}
+
 size_t scanNatives() {
     auto nt = ntOf(g_base);
     auto& pd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
@@ -303,29 +412,19 @@ size_t scanNatives() {
     auto text = textOf(g_base);
     uint32_t t0 = text->VirtualAddress, t1 = t0 + text->Misc.VirtualSize;
     std::unordered_map<uint64_t, int> seen;
+    g_nativesThroughDetour = 0;
     for (size_t i = 0; i < count; i++) {
         uint32_t begin = funcs[i].BeginAddress, end = funcs[i].EndAddress;
         if (begin < t0 || end > t1 || end - begin < 0x10) continue;
         uint8_t* f = g_base + begin;
-        uint32_t len = std::min<uint32_t>(end - begin, 0x50);
-        for (uint32_t o = 0; o + 4 <= len; o++) {
-            if (f[o] != 0x83 || f[o + 1] != 0x79 || f[o + 2] != 0x10 || f[o + 3] != 0x00) continue;
-            uint8_t* tgt = nullptr;
-            for (uint32_t k = o + 4; k < o + 16 && k + 6 <= end - begin; k++) {
-                if (f[k] == 0x78) { tgt = f + k + 2 + static_cast<int8_t>(f[k + 1]); break; }
-                if (f[k] == 0x0F && f[k + 1] == 0x88) { tgt = f + k + 6 + *reinterpret_cast<int32_t*>(f + k + 2); break; }
-            }
-            if (!tgt || tgt < g_base + t0 || tgt + 24 > g_base + t1) break;
-            for (int k = 0; k < 14; k++) {
-                if ((tgt[k] == 0x48 || tgt[k] == 0x49) && tgt[k + 1] >= 0xB8 && tgt[k + 1] <= 0xBF) {
-                    uint64_t id = *reinterpret_cast<uint64_t*>(tgt + k + 2);
-                    if (++seen[id] == 1) g_natives[id] = f;
-                    else g_natives.erase(id);  // ambiguous: never bind
-                    break;
-                }
-            }
-            break;
+        uint64_t id = handlerId(g_base, f, end - begin, t0, t1);
+        if (!id) {  // patched over? the same function in the clean image, when its first bytes differ
+            const uint8_t* c = cleanImage();
+            if (!c || !memcmp(c + begin, f, 16) || !(id = handlerId(c, c + begin, end - begin, t0, t1))) continue;
+            g_nativesThroughDetour++;
         }
+        if (++seen[id] == 1) g_natives[id] = f;
+        else g_natives.erase(id);  // ambiguous: never bind
     }
     return g_natives.size();
 }
@@ -543,7 +642,7 @@ void pollKeyboard() {
     const bool padOk = focus || overlayGameInView();
     WORD pad = (padOk ? padButtonsRaw() : 0) | padPressedNow();  // a test script's press counts without focus too
     padPressSay();
-    uint8_t triggers = padOk ? padTriggersRaw() : 0;
+    uint8_t triggers = (padOk ? padTriggersRaw() : 0) | (padPressedNow() >> 10 & 3);  // kPadLT, kPadRT
     for (int vk = 1; vk < 255; vk++) {
         bool down;
         if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
@@ -566,7 +665,9 @@ void pollKeyboard() {
         }
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
         for (auto h : hs)
-            if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
+            if (down && inputOwnerWithheld(moduleOf(reinterpret_cast<const void*>(h)))) {
+                continue;  // B30: its owner is under another one; a release still reaches it
+            } else if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
                 {
                     std::lock_guard<std::mutex> lock(g_kbLock);
                     g_keyboard.erase(std::remove(g_keyboard.begin(), g_keyboard.end(), h), g_keyboard.end());
@@ -669,6 +770,7 @@ void runScripts() {
         g_scriptRunModule = s->module;
         g_scriptRunSince = GetTickCount64();
         SwitchToFiber(s->fiber);
+        overlayLayerStop();  // a layer left recording over a wait would take the next script's drawing
         g_scriptRunSince = 0;
         pluginTime(s->module, perfMs() - t0);
         g_current = nullptr;
@@ -862,6 +964,7 @@ void onTick() {
     pollKeyboard();
     pluginFaultsDrain();
     eventsTick(true);
+    entityOwnersTick();
     const double t1 = perf ? perfMs() : 0;
     runScripts();
     if (g_reload.exchange(false)) reloadPlugins();
@@ -872,6 +975,10 @@ void onTick() {
     asScript(audioTick);
     timecycleTick();
     asScript(bonePosesTick);
+    asScript(handlingTick);
+    asScript(pedDressTick);
+    asScript(radioTick);
+    updatesTick();
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
@@ -929,6 +1036,7 @@ struct PluginEntry {
     std::wstring file;
     DWORD error;
     float avgMs = -1, maxMs = -1;  // getPluginTime: -1 for one that isn't loaded
+    std::string needs;             // VH_PLUGIN_NEEDS: what its manifest asks for that isn't here
 };
 std::vector<PluginEntry> g_pluginList;
 std::mutex g_pluginListLock;
@@ -1101,6 +1209,12 @@ size_t loadPlugins() {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             continue;
         }
+        if (const std::string needs = pluginNeeds(g_dir, fd.cFileName, kHookVersion, g_self); !needs.empty()) {
+            vhLog("plugin %s not loaded: it %s", name, needs.c_str());
+            showNotification((std::string(name) + " not loaded: it " + needs).c_str());
+            list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, needs});
+            continue;
+        }
         if (!copies.empty()) {
             std::wstring copy = copies + L"\\" + fd.cFileName;
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
@@ -1227,7 +1341,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), inputClaimsDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), texturesDrop(p.module), inputClaimsDrop(p.module), inputOwnersDrop(p.module), radioDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
@@ -1237,6 +1351,7 @@ void reloadPlugins() {
     asScript(shopItemsDrop);
     bonePosesDrop();
     asScript(picturesDrop);
+    asScript(handlingDrop);
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
@@ -1318,6 +1433,7 @@ DWORD WINAPI start(void*) {
         vhLog("overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window");
         frameInFrameSetting(true);
     }
+    winmacStart();
     if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(L"\\\\.\\pipe\\ViceHook");
     size_t natives = 0;
     for (int i = 0;; i++) {
@@ -1352,6 +1468,12 @@ DWORD WINAPI start(void*) {
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    if (GetPrivateProfileIntW(L"debug", L"detour_drill", 0, hookIniPath().c_str())) {
+        const int placed = detourDrill();
+        g_natives.clear();
+        natives = scanNatives();
+        vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): %d of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini", placed);
+    }
     size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
     // larp-more-better sometimes finishes its handlers after the game image is mapped, and then the scan misses a few,
     // the tick's among them (#75): scan again for up to 30 s before giving up
@@ -1364,6 +1486,7 @@ DWORD WINAPI start(void*) {
         if (known && known->remaps) remapped = applyNativeRemap(known->remap, known->remaps);
     }
     vhLog("natives bound: %zu", natives);
+    if (g_nativesThroughDetour) vhLog("natives bound through another program's patch on their first bytes: %zu (matched on the game file's bytes)", g_nativesThroughDetour);
     if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", remapped, known->remaps);
     patternsResolve(g_base);
     indexTable();
@@ -1385,6 +1508,7 @@ DWORD WINAPI start(void*) {
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
 
+    texturesStart();
     inputStart();
     overlayStart();
     consoleStart();
@@ -1719,7 +1843,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), texturesDrop(module), radioDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -1829,6 +1953,82 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
     return copyOutUtf8(file, name, cap);
 }
 
+VH_API int getPluginNeeds(int index, char* out, int cap) {
+    std::string needs;
+    {
+        std::lock_guard<std::mutex> lock(g_pluginListLock);
+        if (index >= 0 && index < static_cast<int>(g_pluginList.size())) needs = g_pluginList[index].needs;
+    }
+    if (out && cap > 0) {
+        const size_t n = std::min(needs.size(), static_cast<size_t>(cap - 1));
+        memcpy(out, needs.data(), n), out[n] = 0;
+    }
+    return static_cast<int>(needs.size());
+}
+
+// ---- B33: a plugin's manifest, <name>.manifest.ini beside its .asi:
+//   [plugin]
+//   min_vicehook = 0.21.0
+//   exports = textStyleCreate, layerDraw
+//   tools = vicerpf.exe
+// A tool is found as ViceHook finds it (vicerpf.exe as the vicerpf mods do), else in the mods folder, beside
+// ViceHook.dll or on PATH.
+std::string pluginNeeds(const std::wstring& dir, const std::wstring& file, uint32_t hook, HMODULE self) {
+    const size_t dot = file.rfind(L'.');
+    const std::wstring ini = dir + L"\\" + file.substr(0, dot) + L".manifest.ini";
+    if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return "";
+    auto get = [&](const wchar_t* key) {
+        wchar_t w[2048] = L"";
+        GetPrivateProfileStringW(L"plugin", key, L"", w, 2048, ini.c_str());
+        char u[4096] = "";
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof(u), nullptr, nullptr);
+        return std::string(u);
+    };
+    auto list = [](const std::string& s) {
+        std::vector<std::string> out;
+        for (size_t at = 0; at <= s.size();) {
+            size_t end = s.find(',', at);
+            if (end == std::string::npos) end = s.size();
+            std::string w = s.substr(at, end - at);
+            w.erase(0, w.find_first_not_of(" \t"));
+            w.erase(w.find_last_not_of(" \t") + 1);
+            if (!w.empty()) out.push_back(w);
+            at = end + 1;
+        }
+        return out;
+    };
+    std::vector<std::string> why;
+    if (const std::string min = get(L"min_vicehook"); !min.empty()) {
+        unsigned a = 0, b = 0, c = 0;
+        if (sscanf_s(min.c_str(), "%u.%u.%u", &a, &b, &c) < 2) why.push_back("has a min_vicehook that isn't a version (" + min + ")");
+        else if ((a << 16 | b << 8 | c) > hook) {
+            char v[96];
+            snprintf(v, sizeof(v), "needs ViceHook %u.%u.%u or newer (this is %u.%u.%u)", a, b, c, hook >> 16, (hook >> 8) & 255, hook & 255);
+            why.push_back(v);
+        }
+    }
+    std::vector<std::string> missing;
+    for (const std::string& e : list(get(L"exports")))
+        if (!GetProcAddress(self, e.c_str())) missing.push_back(e);
+    if (!missing.empty()) {
+        std::string t = "needs " + std::string(missing.size() > 1 ? "exports" : "the export") + " ";
+        for (size_t i = 0; i < missing.size(); i++) t += (i ? ", " : "") + missing[i];
+        why.push_back(t + ", which this ViceHook doesn't have");
+    }
+    for (const std::string& tool : list(get(L"tools"))) {
+        std::wstring w(tool.begin(), tool.end());
+        bool found = _stricmp(tool.c_str(), "vicerpf.exe") == 0 && !vicerpfExe().empty();
+        for (const std::wstring& at : {dir, vhDir()})
+            found = found || GetFileAttributesW((at + L"\\" + w).c_str()) != INVALID_FILE_ATTRIBUTES;
+        wchar_t buf[MAX_PATH];
+        found = found || SearchPathW(nullptr, w.c_str(), nullptr, MAX_PATH, buf, nullptr) != 0;
+        if (!found) why.push_back("needs " + tool + ", which isn't here (the mods folder, beside ViceHook.dll or on PATH)");
+    }
+    std::string out;
+    for (size_t i = 0; i < why.size(); i++) out += (i ? "; it " : "") + why[i];
+    return out;
+}
+
 VH_API float getPluginTime(int index, float* most) {
     std::lock_guard<std::mutex> lock(g_pluginListLock);
     if (index < 0 || index >= static_cast<int>(g_pluginList.size())) return -1;
@@ -1865,6 +2065,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "pedBoneRotation", 15)) return found({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL});
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
+    if (!strncmp(name, "vehiclePlate", 12)) return found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});
+    if (!strncmp(name, "radioStation", 12)) return found({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
     if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});

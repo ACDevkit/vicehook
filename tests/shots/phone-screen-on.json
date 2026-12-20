@@ -1,0 +1,43 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the plugin's blue banner on the phone's screen",
+   "box": [
+    0.53,
+    0.185,
+    0.045,
+    0.05
+   ],
+   "expect": "colour",
+   "colour": "#003390",
+   "tol": 45,
+   "min": 0.7
+  },
+  {
+   "name": "the plugin's red bar on the phone's screen",
+   "box": [
+    0.42,
+    0.555,
+    0.11,
+    0.06
+   ],
+   "expect": "colour",
+   "colour": "#AF2B35",
+   "tol": 45,
+   "min": 0.7
+  },
+  {
+   "name": "the plugin's text on the banner",
+   "box": [
+    0.43,
+    0.205,
+    0.075,
+    0.03
+   ],
+   "expect": "differs",
+   "from": "phone-screen-off",
+   "min": 0.1
+  }
+ ]
+}
