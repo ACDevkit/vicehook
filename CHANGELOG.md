@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a crash at startup under larp on Wine (#87).** Since 0.25.0, ViceHook could crash about a second after
+  it loaded, before the game's first frame. The first scan for natives ran over larp's own exe, before larp had
+  mapped the game. ViceHook kept that exe's file and then read the game's offsets in it. It now maps the game's own
+  file for the game, and uses it only when its time stamp and size match the game in memory. `[natives]
+  file_bytes=0` in ViceHook.ini turns that step off, if a setup still crashes there.
+
 ## 0.27.0 (2026-12-20)
 
 - **Paint by RGB, to the nearest colour the game has.** `paintNearest(slot, rgb, ...)` finds the paint part whose colour is nearest to

@@ -1555,6 +1555,12 @@ int wmain(int argc, wchar_t** argv) {
         expect(exact && green && slots, "paintNearest with no game: Pink is found exactly, green gets a green one with a distance, slots 0 and 6 are refused");
     }
     if (argc >= 2) {
+        // #87: under a layer the first scan can be of the layer's own exe, before the game is mapped. That scan maps
+        // the exe's file; the game's scan must map the game's file, not read the game's offsets in the exe's
+        g_base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        const size_t own = scanNatives();
+        printf("  #87: this exe first: %zu natives\n", own);
+        g_natives.clear();
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
         g_imageFile = argv[1];  // the clean copy a patched handler is matched on (an image resource has no module name)

@@ -317,12 +317,18 @@ uint64_t handlerId(const uint8_t* base, const uint8_t* f, uint32_t size, uint32_
 // The game image as its file has it, mapped as an image (the same RVAs, nothing patched): another program may have
 // written a jump over a handler's first bytes (#75: a mod detours four timer handlers, GET_FRAME_COUNT among them),
 // and then the handler is matched on these bytes and bound at its live address. Null when the image has no file.
+// Mapped again whenever g_base changes: under a layer the first scan can be of the layer's own exe (#87, larp on Wine),
+// and the game's offsets read in that exe's file crashed. Used only when its file is this image's: the same time stamp
+// and size, and the whole size mapped.
 std::wstring g_imageFile;  // the game image's file; found from the module when empty (selftest sets it)
+bool g_fileBytes = true;   // ViceHook.ini [natives] file_bytes=0 turns the clean image off
 const uint8_t* cleanImage() {
     static const uint8_t* clean = nullptr;
-    static bool tried = false;
-    if (tried) return clean;
-    tried = true;
+    static const uint8_t* forBase = nullptr;
+    if (forBase == g_base) return clean;
+    if (clean) UnmapViewOfFile(clean), clean = nullptr;
+    forBase = g_base;
+    if (!g_fileBytes || !g_base) return nullptr;
     std::wstring path = g_imageFile;
     if (path.empty()) {
         wchar_t p[MAX_PATH];
@@ -334,9 +340,21 @@ const uint8_t* cleanImage() {
     HANDLE m = CreateFileMappingW(f, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
     CloseHandle(f);
     if (!m) return nullptr;
-    clean = static_cast<const uint8_t*>(MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+    const uint8_t* v = static_cast<const uint8_t*>(MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
     CloseHandle(m);
-    return clean;
+    if (!v) return nullptr;
+    const auto* nv = ntOf(const_cast<uint8_t*>(v));
+    const auto* ng = ntOf(const_cast<uint8_t*>(g_base));
+    MEMORY_BASIC_INFORMATION mb{};
+    const uint32_t size = ng->OptionalHeader.SizeOfImage;
+    if (nv->FileHeader.TimeDateStamp != ng->FileHeader.TimeDateStamp || nv->OptionalHeader.SizeOfImage != size ||
+        !VirtualQuery(v + size - 1, &mb, sizeof(mb)) || mb.AllocationBase != v || mb.State != MEM_COMMIT) {
+        vhLog("the game file %ls is not the mapped image (time stamp or size differ, or it is not mapped whole): "
+              "natives are matched on the mapped image only", path.c_str());
+        UnmapViewOfFile(v);
+        return nullptr;
+    }
+    return clean = v;
 }
 size_t g_nativesThroughDetour;  // bound from the clean image's bytes in the last scan
 
@@ -1429,6 +1447,10 @@ DWORD WINAPI start(void*) {
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     loadHookKeys();
     loadDebug();
+    if (!GetPrivateProfileIntW(L"natives", L"file_bytes", 1, hookIniPath().c_str())) {
+        g_fileBytes = false;
+        vhLog("natives: file_bytes=0: a handler another program patched is not matched on the game file's bytes (ViceHook.ini [natives])");
+    }
     if (GetPrivateProfileIntW(L"overlay", L"in_frame", 0, hookIniPath().c_str())) {
         vhLog("overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window");
         frameInFrameSetting(true);

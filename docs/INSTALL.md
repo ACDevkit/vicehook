@@ -272,6 +272,11 @@ the screen, instead of in a window of its own over the game. So a game capture i
 menu. It is off by default. It needs the game's frames to go through `dxgi.dll`'s swap chain: when none is seen for
 2 s, the overlay goes back to its window. HDR pictures (a 16-bit back buffer) show it too dark.
 
+`[natives] file_bytes=0` turns off one step of how ViceHook finds the game's natives. When another program has
+written a jump over a native's first bytes, ViceHook matches that native on the game file's own bytes instead
+(added in 0.25.0). It is on by default. Turn it off only if ViceHook crashes at startup and `ViceHook.log` stops
+before "natives bound". Natives that another program patched are then not found.
+
 ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key
 gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you
