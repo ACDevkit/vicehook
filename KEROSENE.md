@@ -23,8 +23,11 @@ built for or shipped with Kerosene.
 
 To follow upstream: `git fetch upstream`, `git merge upstream/main` into this branch, build, test, ship.
 
-Last merged: upstream `v0.26.0` (ViceHook 0.26.0, the release tag, not `main`), on 2026-12-20. Kerosene 0.14.1
-ships it. (Before: `v0.20.0` on 2026-12-19, shipped with Kerosene 0.14.0.)
+Last merged: upstream `v0.27.0` (ViceHook 0.27.0, the release tag, not `main`), on 2026-12-20, with one commit of
+upstream's `main` picked on top: 8459188, "Fixed startup crash under larp on Wine" (upstream #87). Without it,
+ViceHook 0.25.0 to 0.27.0 crash at start under Vodka and other layers whose own exe is the main module: the natives
+scan kept that exe's file and read the game's offsets in it. Kerosene 0.14.1 ships this. Drop the pick at the next
+upstream release that has it. (Before: `v0.20.0` on 2026-12-19, shipped with Kerosene 0.14.0.)
 
 Until 2026-12-15 this branch was Kerosene's own ViceHook 0.3.5 (tag `kerosene-vicehook-0.3.5`), forked from upstream
 0.3.2; it was then moved onto upstream with a merge that keeps that history.
